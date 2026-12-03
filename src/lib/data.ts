@@ -317,6 +317,27 @@ export async function saveDfImoveisCustomerCode(customerCode: string): Promise<v
   if (error) throw error
 }
 
+export async function getOlxContactEmail(): Promise<string> {
+  const client = requireSupabase()
+  const { data, error } = await client
+    .from('portal_configurations')
+    .select('contact_email')
+    .eq('portal', 'olx')
+    .maybeSingle()
+  if (error) throw error
+  return data?.contact_email ?? ''
+}
+
+export async function saveOlxContactEmail(contactEmail: string): Promise<void> {
+  const client = requireSupabase()
+  const { error } = await client.from('portal_configurations').upsert({
+    portal: 'olx',
+    contact_email: contactEmail.trim(),
+    updated_at: new Date().toISOString(),
+  })
+  if (error) throw error
+}
+
 export async function updateTeamMember(kind: 'captor' | 'broker', id: string, active: boolean): Promise<void> {
   const client = requireSupabase()
   const table = kind === 'captor' ? 'captors' : 'brokers'

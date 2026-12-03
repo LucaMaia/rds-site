@@ -293,7 +293,7 @@ export interface Database {
       property_status_history: DbTable<PropertyStatusHistory>
       property_interactions: DbTable<PropertyInteraction, Partial<PropertyInteraction> & Pick<PropertyInteraction, 'property_code' | 'property_title' | 'property_neighborhood' | 'property_city' | 'property_state' | 'property_type' | 'property_purpose' | 'property_status' | 'property_created_at' | 'interested_name' | 'interested_email' | 'interested_phone' | 'interaction_type'>>
       imovel_integracoes: DbTable<PropertyIntegration, Partial<PropertyIntegration> & Pick<PropertyIntegration, 'imovel_id' | 'portal'>>
-      portal_configurations: DbTable<{ portal: IntegrationPortal; customer_code: string; updated_at: string }>
+      portal_configurations: DbTable<{ portal: IntegrationPortal; customer_code: string; contact_email: string; updated_at: string }, Partial<{ portal: IntegrationPortal; customer_code: string; contact_email: string; updated_at: string }> & { portal: IntegrationPortal }>
       kenlo_listings: DbTable<KenloListingLink>
       kenlo_sync_runs: DbTable<KenloSyncRun>
       profiles: DbTable<{ id: string; role: string; full_name: string | null }>

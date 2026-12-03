@@ -6,7 +6,7 @@ import {
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Search, SlidersHorizontal, Youtube,
   Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { KenloSyncStatus, PortalListing } from './lib/data'
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
 import { suggestedVrsyncType, vrsyncMissingFields, vrsyncPropertyTypes } from './lib/vrsync'
@@ -1076,6 +1076,9 @@ function AdminPage() {
   const [dfImoveisConfigError, setDfImoveisConfigError] = useState('')
   const [dfImoveisConfigSuccess, setDfImoveisConfigSuccess] = useState('')
   const [olxCopyMessage, setOlxCopyMessage] = useState('')
+  const [olxContactEmail, setOlxContactEmail] = useState('')
+  const [olxEmailSaving, setOlxEmailSaving] = useState(false)
+  const [olxEmailError, setOlxEmailError] = useState('')
   const [kenloStatus, setKenloStatus] = useState<KenloSyncStatus | null>(null)
   const [kenloSyncing, setKenloSyncing] = useState(false)
   const [kenloError, setKenloError] = useState('')
@@ -1177,6 +1180,14 @@ function AdminPage() {
         if (active) setDfImoveisConfigError(reason instanceof Error ? reason.message : 'Não foi possível carregar a configuração do DF Imóveis.')
       })
       .finally(() => { if (active) setDfImoveisConfigLoading(false) })
+    return () => { active = false }
+  }, [authorized, view])
+  useEffect(() => {
+    if (view !== 'settings' || !authorized) return
+    let active = true
+    getOlxContactEmail()
+      .then((email) => { if (active) setOlxContactEmail(email) })
+      .catch((reason) => { if (active) setOlxEmailError(reason instanceof Error ? reason.message : 'Não foi possível carregar o e-mail dos anúncios.') })
     return () => { active = false }
   }, [authorized, view])
   useEffect(() => {
@@ -1417,6 +1428,20 @@ function AdminPage() {
       getKenloSyncStatus().then(setKenloStatus).catch(() => undefined)
     }
   }
+  async function submitOlxEmail(event: React.FormEvent) {
+    event.preventDefault()
+    setOlxEmailError('')
+    setOlxCopyMessage('')
+    setOlxEmailSaving(true)
+    try {
+      await saveOlxContactEmail(olxContactEmail)
+      setOlxCopyMessage('E-mail dos anúncios salvo. O feed já usará esse endereço.')
+    } catch (reason) {
+      setOlxEmailError(reason instanceof Error ? reason.message : 'Não foi possível salvar o e-mail dos anúncios.')
+    } finally {
+      setOlxEmailSaving(false)
+    }
+  }
   async function copyOlxFeedUrl() {
     try {
       await navigator.clipboard.writeText(olxFeedUrl)
@@ -1460,7 +1485,7 @@ function AdminPage() {
     .map((property) => ({ property, missing: vrsyncMissingFields(property) }))
     .filter(({ missing }) => missing.length > 0)
   const olxFeedUrl = `${window.location.origin}/integracoes/olx.xml`
-  const olxContactMissing = !settings.company_name.trim() || !settings.contact_email.trim()
+  const olxContactMissing = !settings.company_name.trim() || !olxContactEmail.trim()
   const statusCounts = statuses.map((status) => ({ status, count: properties.filter((property) => property.status === status).length }))
   const maxStatusCount = Math.max(1, ...statusCounts.map((item) => item.count))
   const locationCounts = Object.entries(properties.reduce<Record<string, number>>((acc, property) => { acc[property.neighborhood] = (acc[property.neighborhood] ?? 0) + 1; return acc }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5)
@@ -1752,20 +1777,23 @@ function AdminPage() {
             {settingsSuccess && <div className="admin-alert success-alert">{settingsSuccess}</div>}
             <div className="settings-submit"><button className="button button-dark">Salvar configurações</button></div>
           </form>
-          <section className="admin-panel settings-form">
+          <form className="admin-panel settings-form" onSubmit={(event) => void submitOlxEmail(event)}>
             <div className="panel-heading"><div><h2>Integração XML · Grupo OLX (ZAP Imóveis, Viva Real e OLX)</h2><p>No Canal Pro, acesse Configurações da conta → Integração de anúncios, escolha “Desenvolvedor Próprio” e cole a URL abaixo. O portal lê o arquivo a cada 12 horas.</p></div></div>
             <div className="settings-fields">
+              <label className="admin-field">E-mail exibido nos anúncios<input type="email" value={olxContactEmail} onChange={(event) => setOlxContactEmail(event.target.value)} placeholder="email@exemplo.com" /></label>
               <label className="admin-field">URL do feed XML (padrão VRSync)<input readOnly value={olxFeedUrl} /></label>
             </div>
             <div className="settings-submit">
-              <button type="button" className="button button-dark" onClick={() => void copyOlxFeedUrl()}><Clipboard size={15} /> Copiar URL</button>
+              <button type="submit" className="button button-dark" disabled={olxEmailSaving}>{olxEmailSaving ? 'Salvando...' : 'Salvar e-mail'}</button>
+              <button type="button" className="button button-outline" onClick={() => void copyOlxFeedUrl()}><Clipboard size={15} /> Copiar URL</button>
               <a className="button button-outline" href={olxFeedUrl} target="_blank" rel="noreferrer">Abrir feed</a>
             </div>
             {olxCopyMessage && <div className="admin-alert success-alert" role="status">{olxCopyMessage}</div>}
-            {olxContactMissing && <div className="admin-alert error-alert" role="alert">Preencha o nome da empresa e o e-mail de contato acima e salve: o Grupo OLX exige esses dados em todos os anúncios.</div>}
+            {olxEmailError && <div className="admin-alert error-alert" role="alert">{olxEmailError}</div>}
+            {olxContactMissing && <div className="admin-alert error-alert" role="alert">Preencha o e-mail exibido nos anúncios (e o nome da empresa, acima) e salve: o Grupo OLX exige esses dados em todos os anúncios.</div>}
             <p className="integration-notice">Selecionados: {olxSelectedProperties.length} · Publicados: {olxPublishedProperties.length} · Prontos para o feed: {olxContactMissing ? 0 : olxPublishedProperties.length - olxPendingProperties.length}. O nível de cada anúncio (Padrão, Destaque, Super destaque) é definido na página de portais e precisa caber no plano contratado.</p>
             {olxPendingProperties.length > 0 && <div className="integration-pending-list"><strong>Pendências nos imóveis publicados:</strong><ul>{olxPendingProperties.map(({ property, missing }) => <li key={property.id}>{property.code}: {missing.join(', ')}</li>)}</ul></div>}
-          </section>
+          </form>
           <form className="admin-panel settings-form" onSubmit={(event) => void submitDfImoveisSettings(event)}>
             <div className="panel-heading"><div><h2>Integração XML · DF Imóveis</h2><p>Informe o código de cliente fornecido pelo portal e compartilhe a URL do feed com o DF Imóveis.</p></div></div>
             {dfImoveisConfigLoading

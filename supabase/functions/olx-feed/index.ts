@@ -290,9 +290,16 @@ Deno.serve(async (request) => {
       'site_settings',
       new URLSearchParams({ select: 'company_name,whatsapp,contact_email', limit: '1' }),
     )
-    const contact = settings[0]
-    if (!contact?.contact_email?.trim() || !contact.company_name?.trim()) {
-      throw new FeedError(503, 'Preencha o nome da empresa e o e-mail de contato nas Configurações do painel: o Grupo OLX exige esses dados.')
+    // O e-mail dos anúncios é próprio dos portais; o do site recebe os interesses do formulário.
+    const portal = await restRows<{ contact_email: string }>(
+      baseUrl,
+      serviceKey,
+      'portal_configurations',
+      new URLSearchParams({ select: 'contact_email', portal: 'eq.olx', limit: '1' }),
+    )
+    const contact = settings[0] && { ...settings[0], contact_email: portal[0]?.contact_email?.trim() ?? '' }
+    if (!contact?.contact_email || !contact.company_name?.trim()) {
+      throw new FeedError(503, 'Preencha o e-mail dos anúncios na seção do Grupo OLX em Configurações e o nome da empresa: o portal exige esses dados.')
     }
 
     const siteUrl = siteUrlFrom(request)
