@@ -3,7 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchPara
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, DoorOpen, Download, Filter, Globe, Home, Instagram,
-  KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Search, SlidersHorizontal,
+  KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
   Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
@@ -564,10 +564,17 @@ function DetailPage() {
   ].filter((group) => group.items.length > 0)
   const groupedFeatureNames = new Set(detailFeatureGroups.flatMap((group) => group.items))
   const otherFeatures = property.features.filter((feature) => !groupedFeatureNames.has(feature))
+  const hasVideo = Boolean(property.property_videos?.some((video) => youtubeEmbed(video.url)))
   return <><Header /><main className="detail-page">
     <div className="detail-topline"><Link to="/imoveis"><ArrowLeft size={15} /> Voltar aos imóveis</Link><span>{property.code}</span></div>
     <div className="gallery">
-      <button className={watermark?.position === 'bottom_right' ? 'gallery-main count-left' : 'gallery-main'} onClick={() => setLightbox(true)} aria-label="Ampliar foto"><img src={images[photo].url} alt={`${property.title} — foto ${photo + 1}`} onError={(event) => { event.currentTarget.src = imageFallback }} /><WatermarkOverlay settings={watermark} /><span className="gallery-count">{photo + 1} / {images.length} <ArrowUpRight size={14} /></span></button>
+      <div className={watermark?.position === 'bottom_right' ? 'gallery-main-wrap count-left' : 'gallery-main-wrap'}>
+        <button className="gallery-main" onClick={() => setLightbox(true)} aria-label="Ampliar foto"><img src={images[photo].url} alt={`${property.title} — foto ${photo + 1}`} onError={(event) => { event.currentTarget.src = imageFallback }} /><WatermarkOverlay settings={watermark} /></button>
+        <div className="gallery-badges">
+          <span className="gallery-count">{photo + 1} / {images.length} <ArrowUpRight size={14} /></span>
+          {hasVideo && <button type="button" className="gallery-video-button" onClick={() => document.getElementById('video-do-imovel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Play size={13} fill="currentColor" /> Ver vídeo</button>}
+        </div>
+      </div>
       <div className="gallery-thumbs">{images.slice(0, 4).map((image, index) => <button key={image.id} className={index === photo ? 'thumb active' : 'thumb'} onClick={() => setPhoto(index)}><img src={image.url} alt={`Miniatura ${index + 1}`} /><WatermarkOverlay settings={watermark} /></button>)}{images.length > 4 && <button className="more-photos" onClick={() => setLightbox(true)}>+{images.length - 4}<span>fotos</span></button>}</div>
     </div>
     <div className="detail-grid">
@@ -587,7 +594,7 @@ function DetailPage() {
         {(property.owner_name || property.owner_phone) && <div className="detail-section"><h2>Dados do proprietário</h2><div className="detail-facts">{property.owner_name && <div><span>Nome</span><strong>{property.owner_name}</strong></div>}{property.owner_phone && <div><span>Telefone</span><strong><a href={`tel:${property.owner_phone.replace(/[^\d+]/g, '')}`}>{property.owner_phone}</a></strong></div>}</div></div>}
         {!!otherFeatures.length && <div className="detail-section"><h2>Outros diferenciais</h2><div className="feature-tags">{otherFeatures.map((feature) => <span key={feature}><Check size={14} />{feature}</span>)}</div></div>}
         {detailFeatureGroups.map((group) => <div className="detail-section" key={group.label}><h2>{group.label}</h2><div className="feature-tags">{group.items.map((feature) => <span key={feature}><Check size={14} />{feature}</span>)}</div></div>)}
-        {!!property.property_videos?.length && <div className="detail-section"><h2>Conheça por vídeo</h2><div className="video-grid">{property.property_videos.map((video) => { const embed = youtubeEmbed(video.url); return embed ? <iframe key={video.id} src={embed} title={`Vídeo de ${property.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /> : null })}</div></div>}
+        {hasVideo && <div className="detail-section" id="video-do-imovel"><h2>Conheça por vídeo</h2><div className="video-grid">{(property.property_videos ?? []).map((video) => { const embed = youtubeEmbed(video.url); return embed ? <iframe key={video.id} src={embed} title={`Vídeo de ${property.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /> : null })}</div></div>}
         {!!property.property_links?.length && <div className="detail-section"><h2>Saiba mais</h2><div className="external-links">{property.property_links.filter((link) => link.is_public).map((link) => <a key={link.id} href={link.url} target="_blank" rel="noreferrer">{link.image_url ? <img src={link.image_url} alt="" /> : <ArrowUpRight size={16} />}{link.name}</a>)}</div></div>}
       </article>
       <aside className="contact-card">
