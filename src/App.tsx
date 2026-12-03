@@ -3,7 +3,7 @@ import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchPara
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, DoorOpen, Download, Filter, Globe, Home, Instagram,
-  KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Search, SlidersHorizontal, Youtube,
+  KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Search, SlidersHorizontal,
   Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
@@ -46,12 +46,10 @@ const regionFallbackImages = [
   'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=550&q=75',
 ]
 const instagramUrl = 'https://www.instagram.com/rds.imoveis/'
-const youtubeUrl = 'https://www.youtube.com/@RDSIMOVEISimoveis'
 
 function SocialLinks({ className }: { className: string }) {
   return <div className={className}>
     <a href={instagramUrl} target="_blank" rel="noreferrer" aria-label="Acesse o Instagram da RDS Imóveis" title="Instagram da RDS Imóveis"><Instagram size={20} strokeWidth={1.8} /></a>
-    <a href={youtubeUrl} target="_blank" rel="noreferrer" aria-label="Acesse o YouTube da RDS Imóveis" title="YouTube da RDS Imóveis"><Youtube size={20} strokeWidth={1.8} /></a>
   </div>
 }
 
