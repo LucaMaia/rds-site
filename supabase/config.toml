@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.kenlo-images-copy]
 verify_jwt = false
+
+[functions.olx-feed]
+verify_jwt = false

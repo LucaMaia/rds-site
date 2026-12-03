@@ -52,6 +52,7 @@ export interface Property {
   type: string
   dfimoveis_type?: string | null
   dfimoveis_subtype?: string | null
+  olx_property_type?: string | null
   purpose: Purpose
   status: PropertyStatus
   captor_id: string | null
@@ -225,6 +226,7 @@ export interface PropertyInput {
   type: string
   dfimoveis_type: string | null
   dfimoveis_subtype: string | null
+  olx_property_type?: string | null
   purpose: Purpose
   status: PropertyStatus
   captor_id: string | null

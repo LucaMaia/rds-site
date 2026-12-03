@@ -9,6 +9,7 @@ import {
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { KenloSyncStatus, PortalListing } from './lib/data'
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
+import { suggestedVrsyncType, vrsyncMissingFields, vrsyncPropertyTypes } from './lib/vrsync'
 import { createZip, type ZipEntry } from './lib/zip'
 import { currency, numberValue, whatsappContactUrl, whatsappUrl, youtubeEmbed } from './lib/format'
 import { supabase } from './lib/supabase'
@@ -637,7 +638,7 @@ function DetailPage() {
 }
 
 const blankInput: PropertyInput = {
-  code: '', title: '', type: 'Apartamento', dfimoveis_type: null, dfimoveis_subtype: null, purpose: 'VENDA', status: 'CRIADO', captor_id: null, broker_id: null,
+  code: '', title: '', type: 'Apartamento', dfimoveis_type: null, dfimoveis_subtype: null, olx_property_type: null, purpose: 'VENDA', status: 'CRIADO', captor_id: null, broker_id: null,
   zip_code: null, state: 'Distrito Federal', city: 'Brasília', neighborhood: '', address: null, number: null, complement: null,
   sale_price: null, rent_price: null, condo_fee: null, property_tax: null, tax_frequency: null,
   total_area: null, private_area: null, land_area: null, bedrooms: 0, suites: 0, bathrooms: 0, parking_spaces: 0,
@@ -805,6 +806,12 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [links, setLinks] = useState<PropertyLink[]>(() => initialDraft?.links ?? property?.property_links ?? [])
   const [activePortals, setActivePortals] = useState<IntegrationPortal[]>(() => initialDraft?.activePortals ?? property?.integrations?.filter((integration) => integration.ativo).map((integration) => integration.portal) ?? [])
   const [draftRestored] = useState(Boolean(initialDraft))
+  const olxMissing = vrsyncMissingFields({
+    ...values,
+    code: values.code || 'novo',
+    // Fotos novas contam como JPG só se o arquivo for JPEG.
+    property_images: [...images, ...photos.filter((file) => file.type === 'image/jpeg').map(() => ({ url: 'https://upload/novo.jpg' }))],
+  })
   const [draftError, setDraftError] = useState('')
   const hadPendingPhotos = useRef(Boolean(initialDraft?.hadPendingPhotos))
   const [cepLookupStatus, setCepLookupStatus] = useState('')
@@ -1016,7 +1023,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     /></section>
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Adicione links do YouTube, um por linha</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label></section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Links externos</h2><p>Tour virtual, redes sociais ou outros portais</p></div></div><div className="link-editor-list">{links.map((link, index) => <div className="link-editor-row" key={link.id || `new-${index}`}><input placeholder="Nome do link" value={link.name} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><input placeholder="URL https://" value={link.url} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /><input placeholder="URL da imagem / logotipo (opcional)" value={link.image_url ?? ''} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, image_url: event.target.value || null } : item))} /><label className="check-field"><input type="checkbox" checked={link.is_public} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, is_public: event.target.checked } : item))} />Público</label><button type="button" className="icon-button" onClick={() => moveLink(index, -1)} aria-label="Mover link para cima"><ArrowUp size={14} /></button><button type="button" className="icon-button" onClick={() => moveLink(index, 1)} aria-label="Mover link para baixo"><ArrowDown size={14} /></button><button type="button" className="icon-button danger" onClick={() => setLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Excluir link"><Trash2 size={16} /></button></div>)}<button type="button" className="add-link" onClick={() => setLinks((current) => [...current, { id: '', property_id: property?.id ?? '', name: '', url: '', image_url: null, is_public: true, display_order: current.length }])}><Plus size={16} /> Adicionar link</button></div></section>
-    <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Selecione onde este imóvel deverá ser preparado para publicação</p></div></div><p className="integration-notice">O feed XML do DF Imóveis é atualizado automaticamente. Ele inclui somente imóveis salvos, selecionados para o portal, com status Publicado e dados obrigatórios preenchidos.</p><div className="integration-options">{([['olx', 'OLX'], ['wimoveis', 'Wimóveis'], ['dfimoveis', 'DF Imóveis']] as const).map(([portal, label]) => <label className="check-field integration-option" key={portal}><input type="checkbox" checked={activePortals.includes(portal)} onChange={(event) => setActivePortals((current) => event.target.checked ? [...current, portal] : current.filter((item) => item !== portal))} /><span><strong>{label}</strong><small>{portal === 'dfimoveis' ? 'Incluir este imóvel no feed XML' : 'Incluir este imóvel na seleção do portal'}</small></span></label>)}</div>{activePortals.includes('dfimoveis') && <div className="admin-form-grid"><label className="admin-field">Tipo no DF Imóveis<select required value={values.dfimoveis_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_type: event.target.value || null, dfimoveis_subtype: null }))}><option value="">Selecione o tipo</option>{dfImoveisTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label><label className="admin-field">Subtipo no DF Imóveis<select required disabled={!values.dfimoveis_type} value={values.dfimoveis_subtype ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_subtype: event.target.value || null }))}><option value="">Selecione o subtipo</option>{(dfImoveisSubtypes[values.dfimoveis_type ?? ''] ?? []).map((subtype) => <option key={subtype} value={subtype}>{subtype}</option>)}</select></label>{field('Área do terreno (m²)', 'land_area', 'number', true)}<p className="integration-notice">O tipo e o subtipo seguem as opções da documentação do DF Imóveis. Se faltar algum dado obrigatório, o imóvel não será salvo com a publicação marcada.</p></div>}</section>
+    <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Selecione onde este imóvel deverá ser preparado para publicação</p></div></div><p className="integration-notice">Os feeds XML do Grupo OLX e do DF Imóveis são atualizados automaticamente. Eles incluem somente imóveis salvos, selecionados para o portal, com status Publicado e dados obrigatórios preenchidos.</p><div className="integration-options">{([['olx', 'Grupo OLX'], ['wimoveis', 'Wimóveis'], ['dfimoveis', 'DF Imóveis']] as const).map(([portal, label]) => <label className="check-field integration-option" key={portal}><input type="checkbox" checked={activePortals.includes(portal)} onChange={(event) => setActivePortals((current) => event.target.checked ? [...current, portal] : current.filter((item) => item !== portal))} /><span><strong>{label}</strong><small>{portal === 'dfimoveis' ? 'Incluir este imóvel no feed XML' : portal === 'olx' ? 'ZAP Imóveis, Viva Real e OLX · feed XML' : 'Incluir este imóvel na seleção do portal'}</small></span></label>)}</div>{activePortals.includes('dfimoveis') && <div className="admin-form-grid"><label className="admin-field">Tipo no DF Imóveis<select required value={values.dfimoveis_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_type: event.target.value || null, dfimoveis_subtype: null }))}><option value="">Selecione o tipo</option>{dfImoveisTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label><label className="admin-field">Subtipo no DF Imóveis<select required disabled={!values.dfimoveis_type} value={values.dfimoveis_subtype ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_subtype: event.target.value || null }))}><option value="">Selecione o subtipo</option>{(dfImoveisSubtypes[values.dfimoveis_type ?? ''] ?? []).map((subtype) => <option key={subtype} value={subtype}>{subtype}</option>)}</select></label>{field('Área do terreno (m²)', 'land_area', 'number', true)}<p className="integration-notice">O tipo e o subtipo seguem as opções da documentação do DF Imóveis. Se faltar algum dado obrigatório, o imóvel não será salvo com a publicação marcada.</p></div>}{activePortals.includes('olx') && <div className="admin-form-grid"><label className="admin-field">Tipo no Grupo OLX<select value={values.olx_property_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, olx_property_type: event.target.value || null }))}><option value="">Automático: {vrsyncPropertyTypes.find(([value]) => value === suggestedVrsyncType(values))?.[1]}</option>{vrsyncPropertyTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{olxMissing.length > 0 ? <div className="integration-pending-list"><strong>Para entrar no feed do Grupo OLX, falta:</strong><ul>{olxMissing.map((item) => <li key={item}>{item}</li>)}</ul></div> : <p className="integration-notice">Dados completos para o feed do Grupo OLX. O imóvel entra no XML quando estiver com status Publicado.</p>}</div>}</section>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
   </form>
 }
@@ -1068,6 +1075,7 @@ function AdminPage() {
   const [dfImoveisConfigSaving, setDfImoveisConfigSaving] = useState(false)
   const [dfImoveisConfigError, setDfImoveisConfigError] = useState('')
   const [dfImoveisConfigSuccess, setDfImoveisConfigSuccess] = useState('')
+  const [olxCopyMessage, setOlxCopyMessage] = useState('')
   const [kenloStatus, setKenloStatus] = useState<KenloSyncStatus | null>(null)
   const [kenloSyncing, setKenloSyncing] = useState(false)
   const [kenloError, setKenloError] = useState('')
@@ -1409,6 +1417,14 @@ function AdminPage() {
       getKenloSyncStatus().then(setKenloStatus).catch(() => undefined)
     }
   }
+  async function copyOlxFeedUrl() {
+    try {
+      await navigator.clipboard.writeText(olxFeedUrl)
+      setOlxCopyMessage('URL do feed copiada.')
+    } catch {
+      setOlxCopyMessage('Não foi possível copiar. Selecione a URL e copie manualmente.')
+    }
+  }
   async function copyDfImoveisFeedUrl() {
     try {
       await navigator.clipboard.writeText(dfFeedUrl)
@@ -1438,6 +1454,13 @@ function AdminPage() {
     .map((property) => ({ property, missing: dfImoveisMissingFields(property) }))
     .filter(({ missing }) => missing.length > 0)
   const dfFeedUrl = `${window.location.origin}/integracoes/dfimoveis.xml`
+  const olxSelectedProperties = properties.filter((property) => property.integrations?.some((integration) => integration.portal === 'olx' && integration.ativo))
+  const olxPublishedProperties = olxSelectedProperties.filter((property) => property.status === 'PUBLICADO')
+  const olxPendingProperties = olxPublishedProperties
+    .map((property) => ({ property, missing: vrsyncMissingFields(property) }))
+    .filter(({ missing }) => missing.length > 0)
+  const olxFeedUrl = `${window.location.origin}/integracoes/olx.xml`
+  const olxContactMissing = !settings.company_name.trim() || !settings.contact_email.trim()
   const statusCounts = statuses.map((status) => ({ status, count: properties.filter((property) => property.status === status).length }))
   const maxStatusCount = Math.max(1, ...statusCounts.map((item) => item.count))
   const locationCounts = Object.entries(properties.reduce<Record<string, number>>((acc, property) => { acc[property.neighborhood] = (acc[property.neighborhood] ?? 0) + 1; return acc }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5)
@@ -1729,6 +1752,20 @@ function AdminPage() {
             {settingsSuccess && <div className="admin-alert success-alert">{settingsSuccess}</div>}
             <div className="settings-submit"><button className="button button-dark">Salvar configurações</button></div>
           </form>
+          <section className="admin-panel settings-form">
+            <div className="panel-heading"><div><h2>Integração XML · Grupo OLX (ZAP Imóveis, Viva Real e OLX)</h2><p>No Canal Pro, acesse Configurações da conta → Integração de anúncios, escolha “Desenvolvedor Próprio” e cole a URL abaixo. O portal lê o arquivo a cada 12 horas.</p></div></div>
+            <div className="settings-fields">
+              <label className="admin-field">URL do feed XML (padrão VRSync)<input readOnly value={olxFeedUrl} /></label>
+            </div>
+            <div className="settings-submit">
+              <button type="button" className="button button-dark" onClick={() => void copyOlxFeedUrl()}><Clipboard size={15} /> Copiar URL</button>
+              <a className="button button-outline" href={olxFeedUrl} target="_blank" rel="noreferrer">Abrir feed</a>
+            </div>
+            {olxCopyMessage && <div className="admin-alert success-alert" role="status">{olxCopyMessage}</div>}
+            {olxContactMissing && <div className="admin-alert error-alert" role="alert">Preencha o nome da empresa e o e-mail de contato acima e salve: o Grupo OLX exige esses dados em todos os anúncios.</div>}
+            <p className="integration-notice">Selecionados: {olxSelectedProperties.length} · Publicados: {olxPublishedProperties.length} · Prontos para o feed: {olxContactMissing ? 0 : olxPublishedProperties.length - olxPendingProperties.length}. O nível de cada anúncio (Padrão, Destaque, Super destaque) é definido na página de portais e precisa caber no plano contratado.</p>
+            {olxPendingProperties.length > 0 && <div className="integration-pending-list"><strong>Pendências nos imóveis publicados:</strong><ul>{olxPendingProperties.map(({ property, missing }) => <li key={property.id}>{property.code}: {missing.join(', ')}</li>)}</ul></div>}
+          </section>
           <form className="admin-panel settings-form" onSubmit={(event) => void submitDfImoveisSettings(event)}>
             <div className="panel-heading"><div><h2>Integração XML · DF Imóveis</h2><p>Informe o código de cliente fornecido pelo portal e compartilhe a URL do feed com o DF Imóveis.</p></div></div>
             {dfImoveisConfigLoading
@@ -1775,7 +1812,7 @@ function Metric({ label, value, icon, tone = '' }: { label: string; value: numbe
   return <div className={`metric-card ${tone}`}><div className="metric-head"><span>{label}</span>{icon && <span className="metric-icon">{icon}</span>}</div><strong>{value}</strong><span className="metric-caption">em toda a carteira</span></div>
 }
 
-const portalNames: Record<IntegrationPortal, string> = { olx: 'OLX', wimoveis: 'Wimóveis', dfimoveis: 'DF Imóveis' }
+const portalNames: Record<IntegrationPortal, string> = { olx: 'Grupo OLX', wimoveis: 'Wimóveis', dfimoveis: 'DF Imóveis' }
 
 function PortalTransmissions() {
   const [selectedPortal, setSelectedPortal] = useState<IntegrationPortal | ''>('')
@@ -1845,8 +1882,8 @@ function PortalTransmissions() {
         <div className="table-scroll"><table className="property-table portal-table"><thead><tr><th>Imóvel</th><th>Situação no portal</th><th>Status do imóvel</th><th>Atualizado em</th><th>Nível do anúncio</th></tr></thead><tbody>
           {paginatedRows.map(({ property, integration }) => {
             const level = integration.nivel_destaque ?? 'basico'
-            const missing = integration.portal === 'dfimoveis' ? dfImoveisMissingFields(property) : []
-            const feedNote = integration.portal !== 'dfimoveis' ? 'Selecionado para o portal' : property.status !== 'PUBLICADO' ? 'Fora do feed: imóvel não publicado' : missing.length ? `Fora do feed: falta ${missing.join(', ')}` : 'No feed XML'
+            const missing = integration.portal === 'dfimoveis' ? dfImoveisMissingFields(property) : integration.portal === 'olx' ? vrsyncMissingFields(property) : []
+            const feedNote = integration.portal === 'wimoveis' ? 'Selecionado para o portal' : property.status !== 'PUBLICADO' ? 'Fora do feed: imóvel não publicado' : missing.length ? `Fora do feed: falta ${missing.join(', ')}` : 'No feed XML'
             return <tr key={integration.id}><td><div className="table-property"><Photo property={property} /><div><strong>{property.title}</strong><span>{property.code} · {property.type}</span></div></div></td><td>{feedNote}</td><td>{statusNames[property.status]}</td><td>{new Date(integration.atualizado_em).toLocaleDateString('pt-BR')}</td><td><select className="portal-level-select" aria-label={`Nível do anúncio de ${property.code} no ${portalNames[integration.portal]}`} value={level} disabled={savingId === integration.id} onChange={(event) => void changeLevel(integration.id, event.target.value as PortalHighlightLevel, `${property.code} no ${portalNames[integration.portal]}`)}>{portalHighlightLevels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>
           })}
           {!filteredRows.length && <tr><td colSpan={5}><div className="table-empty">{listings.length ? 'Nenhum imóvel encontrado com estes filtros.' : `Nenhum registro encontrado para ${searchedPortal ? portalNames[searchedPortal] : 'este portal'}.`}</div></td></tr>}
