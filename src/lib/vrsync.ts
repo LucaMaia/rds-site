@@ -74,6 +74,8 @@ export function suggestedVrsyncType(property: TypeSource): VrsyncPropertyType {
       if (dfType === 'Lote' || dfType === 'Loteamento') return 'Commercial / Land Lot'
       return 'Commercial / Business'
     default:
+      // Tipos fora da lista do site (ex.: "AREA", vindo do Kenlo).
+      if (/area|terreno|lote/i.test(property.type.normalize('NFD').replace(/[̀-ͯ]/g, ''))) return 'Residential / Land Lot'
       return 'Residential / Home'
   }
 }
