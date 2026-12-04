@@ -12,3 +12,6 @@ verify_jwt = false
 
 [functions.olx-feed]
 verify_jwt = false
+
+[functions.wimoveis-feed]
+verify_jwt = false

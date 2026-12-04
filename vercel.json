@@ -9,8 +9,23 @@
       "destination": "https://hfkfmtibaezhocidxmdw.supabase.co/functions/v1/olx-feed"
     },
     {
+      "source": "/integracoes/wimoveis.xml",
+      "destination": "https://hfkfmtibaezhocidxmdw.supabase.co/functions/v1/wimoveis-feed"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/integracoes/(.*)\\.xml",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml; charset=utf-8"
+        }
+      ]
     }
   ]
 }
