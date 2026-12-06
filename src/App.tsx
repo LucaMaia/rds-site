@@ -1654,7 +1654,6 @@ function AdminPage() {
           {emailInteractionsError && <div className="admin-alert error-alert" role="alert">{emailInteractionsError}</div>}
           <div className="interaction-stats">
             <InsightStat label="E-mails recebidos" value={reportInteractions.length} icon={<Mail size={16} />} />
-            <InsightStat label="Interessados" value={new Set(reportInteractions.map((item) => (item.interested_email ?? item.interested_name ?? item.id).toLowerCase())).size} icon={<Users size={16} />} />
             <InsightStat label="Imóveis procurados" value={new Set(reportInteractions.map((item) => item.property_code)).size} icon={<Building2 size={16} />} />
             <InsightStat label="Último contato" value={reportInteractions[0] ? formatInteractionDate(reportInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
@@ -1739,7 +1738,6 @@ function AdminPage() {
           {whatsappInteractionsError && <div className="admin-alert error-alert" role="alert">{whatsappInteractionsError}</div>}
           <div className="interaction-stats">
             <InsightStat label="Cliques no período" value={reportWhatsAppInteractions.length} icon={<MessageCircle size={16} />} />
-            <InsightStat label="Imóveis clicados" value={whatsappClickCounts.length} icon={<Building2 size={16} />} />
             <InsightStat label="Mais clicado" value={whatsappClickCounts[0]?.interaction.property_code ?? '—'} icon={<BadgeCheck size={16} />} />
             <InsightStat label="Último clique" value={reportWhatsAppInteractions[0] ? formatInteractionDate(reportWhatsAppInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
