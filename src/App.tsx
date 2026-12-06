@@ -1876,7 +1876,7 @@ function AdminPage() {
             {olxEmailError && <div className="admin-alert error-alert" role="alert">{olxEmailError}</div>}
             {olxContactMissing && <div className="admin-alert error-alert" role="alert">Preencha o e-mail exibido nos anúncios (e o nome da empresa, acima) e salve: o Grupo OLX exige esses dados em todos os anúncios.</div>}
             <p className="integration-notice">Selecionados: {olxSelectedProperties.length} · Publicados: {olxPublishedProperties.length} · Prontos para o feed: {olxContactMissing ? 0 : olxPublishedProperties.length - olxPendingProperties.length}. O nível de cada anúncio (Padrão, Destaque, Super destaque) é definido na página de portais e precisa caber no plano contratado.</p>
-            {olxPendingProperties.length > 0 && <div className="integration-pending-list"><strong>Pendências nos imóveis publicados:</strong><ul>{olxPendingProperties.map(({ property, missing }) => <li key={property.id}>{property.code}: {missing.join(', ')}</li>)}</ul></div>}
+            <PendingAccordion items={olxPendingProperties} />
           </form>
           <section className="admin-panel settings-form">
             <div className="panel-heading"><div><h2>Integração XML · Wimóveis</h2><p>Envie a URL abaixo ao suporte de integração do Wimóveis (Grupo QuintoAndar). O portal baixa o arquivo, publica o que estiver nele e despublica o que sair.</p></div></div>
@@ -1888,7 +1888,7 @@ function AdminPage() {
               <a className="button button-outline" href={wimoveisFeedUrl} target="_blank" rel="noreferrer">Abrir feed</a>
             </div>
             <p className="integration-notice">Publicados e selecionados: {wimoveisPublishedProperties.length} · Prontos para o feed: {wimoveisPublishedProperties.length - wimoveisPendingProperties.length}. O plano contratado tem limite de anúncios: desmarque o Wimóveis nos imóveis que não devem ir para o portal. O nível (Básico, Destaque, Super destaque) é definido na página de portais.</p>
-            {wimoveisPendingProperties.length > 0 && <div className="integration-pending-list"><strong>Pendências nos imóveis publicados:</strong><ul>{wimoveisPendingProperties.map(({ property, missing }) => <li key={property.id}>{property.code}: {missing.join(', ')}</li>)}</ul></div>}
+            <PendingAccordion items={wimoveisPendingProperties} />
           </section>
           <form className="admin-panel settings-form" onSubmit={(event) => void submitDfImoveisSettings(event)}>
             <div className="panel-heading"><div><h2>Integração XML · DF Imóveis</h2><p>Informe o código de cliente fornecido pelo portal e compartilhe a URL do feed com o DF Imóveis.</p></div></div>
@@ -1906,7 +1906,7 @@ function AdminPage() {
             {dfImoveisConfigError && <div className="admin-alert error-alert" role="alert">{dfImoveisConfigError}</div>}
             {dfImoveisConfigSuccess && <div className="admin-alert success-alert" role="status">{dfImoveisConfigSuccess}</div>}
             <p className="integration-notice">Selecionados: {dfSelectedProperties.length} · Publicados: {dfPublishedProperties.length} · Prontos para o feed: {dfImoveisCustomerCode.trim() ? dfReadyProperties.length : 0}. O XML é gerado sob demanda; imóveis com status diferente de Publicado ou campos obrigatórios ausentes não são incluídos.</p>
-            {dfPendingProperties.length > 0 && <div className="integration-pending-list"><strong>Pendências nos imóveis publicados:</strong><ul>{dfPendingProperties.map(({ property, missing }) => <li key={property.id}>{property.code}: {missing.join(', ')}</li>)}</ul></div>}
+            <PendingAccordion items={dfPendingProperties} />
           </form>
           <section className="admin-panel settings-form">
             <div className="panel-heading"><div><h2>Importação · Kenlo Imob (Mundo-K)</h2><p>Traz os anúncios ativos do Kenlo para o site. Imóveis novos entram publicados; anúncios que saem do Kenlo são pausados aqui.</p></div></div>
@@ -1938,6 +1938,15 @@ function formatInteractionDate(value: string): { date: string; time: string } {
     date: date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
     time: date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
   }
+}
+
+/** Lista de imóveis com pendências para um portal, recolhida até o usuário abrir. */
+function PendingAccordion({ items }: { items: Array<{ property: Property; missing: string[] }> }) {
+  if (!items.length) return null
+  return <details className="pending-accordion">
+    <summary><span><strong>{items.length} {items.length === 1 ? 'imóvel publicado com pendência' : 'imóveis publicados com pendências'}</strong><small>Ficam fora do XML até serem completados</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+    <ul>{items.map(({ property, missing }) => <li key={property.id}><strong>{property.code}</strong><span>{missing.join(', ')}</span></li>)}</ul>
+  </details>
 }
 
 function InsightStat({ label, value, icon }: { label: string; value: number | string; icon: React.ReactNode }) {

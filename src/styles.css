@@ -951,3 +951,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .click-bar{grid-column:2}
 }
 .interaction-code em{font-style:normal;font-weight:500;color:#a1a29a}
+
+/* Pendências dos portais em Configurações */
+.pending-accordion{margin:0 20px 18px;border:1px solid #ece3cd;border-radius:var(--radius-small);background:#fdfaf2}
+.pending-accordion summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:10px 14px;cursor:pointer;list-style:none}
+.pending-accordion summary::-webkit-details-marker{display:none}
+.pending-accordion summary>span{display:flex;flex-direction:column;gap:3px}
+.pending-accordion summary strong{font-size:10px;font-weight:600;color:#75694f}
+.pending-accordion summary small{font-size:9px;color:#9a8f74}
+.pending-accordion summary svg{flex:none;color:#a88e60;transition:transform .2s}
+.pending-accordion[open] summary svg{transform:rotate(180deg)}
+.pending-accordion summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.pending-accordion ul{list-style:none;margin:0;padding:4px 14px 12px;max-height:320px;overflow:auto;border-top:1px solid #f1e9d6}
+.pending-accordion li{display:flex;gap:10px;padding:7px 0;font-size:9px;color:#75694f;border-bottom:1px solid #f4eedf}
+.pending-accordion li:last-child{border-bottom:0}
+.pending-accordion li strong{flex:none;min-width:58px;font-weight:600;color:#5f553f}
+@media (max-width:760px){.pending-accordion{margin:0 14px 16px}.pending-accordion li{flex-direction:column;gap:2px}}
