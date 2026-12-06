@@ -813,6 +813,21 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [activePortals, setActivePortals] = useState<IntegrationPortal[]>(() => initialDraft?.activePortals ?? property?.integrations?.filter((integration) => integration.ativo).map((integration) => integration.portal) ?? [])
   const [draftRestored] = useState(Boolean(initialDraft))
   const dfMissing = dfImoveisMissingFields({ ...values, code: values.code || 'novo' })
+  const wimoveisMissing = wimoveisMissingFields({
+    ...values,
+    code: values.code || 'novo',
+    property_images: [...images, ...photos.map(() => ({ url: 'https://upload/novo.jpg' }))],
+  })
+  // Cartões de portal abertos. Ativar um portal abre o cartão dele; desativar só recolhe
+  // (os dados preenchidos continuam no cadastro).
+  const [expandedPortals, setExpandedPortals] = useState<IntegrationPortal[]>([])
+  function togglePortal(portal: IntegrationPortal, active: boolean) {
+    setActivePortals((current) => active ? [...new Set([...current, portal])] : current.filter((item) => item !== portal))
+    setExpandedPortals((current) => active ? [...new Set([...current, portal])] : current.filter((item) => item !== portal))
+  }
+  function togglePortalExpanded(portal: IntegrationPortal) {
+    setExpandedPortals((current) => current.includes(portal) ? current.filter((item) => item !== portal) : [...current, portal])
+  }
   const olxMissing = vrsyncMissingFields({
     ...values,
     code: values.code || 'novo',
@@ -1024,7 +1039,22 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     /></section>
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Adicione links do YouTube, um por linha</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label></section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Links externos</h2><p>Tour virtual, redes sociais ou outros portais</p></div></div><div className="link-editor-list">{links.map((link, index) => <div className="link-editor-row" key={link.id || `new-${index}`}><input placeholder="Nome do link" value={link.name} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><input placeholder="URL https://" value={link.url} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /><input placeholder="URL da imagem / logotipo (opcional)" value={link.image_url ?? ''} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, image_url: event.target.value || null } : item))} /><label className="check-field"><input type="checkbox" checked={link.is_public} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, is_public: event.target.checked } : item))} />Público</label><button type="button" className="icon-button" onClick={() => moveLink(index, -1)} aria-label="Mover link para cima"><ArrowUp size={14} /></button><button type="button" className="icon-button" onClick={() => moveLink(index, 1)} aria-label="Mover link para baixo"><ArrowDown size={14} /></button><button type="button" className="icon-button danger" onClick={() => setLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Excluir link"><Trash2 size={16} /></button></div>)}<button type="button" className="add-link" onClick={() => setLinks((current) => [...current, { id: '', property_id: property?.id ?? '', name: '', url: '', image_url: null, is_public: true, display_order: current.length }])}><Plus size={16} /> Adicionar link</button></div></section>
-    <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Selecione onde este imóvel deverá ser preparado para publicação</p></div></div><p className="integration-notice">Os feeds XML do Grupo OLX e do DF Imóveis são atualizados automaticamente. Eles incluem somente imóveis salvos, selecionados para o portal, com status Publicado e dados obrigatórios preenchidos.</p><div className="integration-options">{([['olx', 'Grupo OLX'], ['wimoveis', 'Wimóveis'], ['dfimoveis', 'DF Imóveis']] as const).map(([portal, label]) => <label className="check-field integration-option" key={portal}><input type="checkbox" checked={activePortals.includes(portal)} onChange={(event) => setActivePortals((current) => event.target.checked ? [...current, portal] : current.filter((item) => item !== portal))} /><span><strong>{label}</strong><small>{portal === 'dfimoveis' ? 'Incluir este imóvel no feed XML' : portal === 'olx' ? 'ZAP Imóveis, Viva Real e OLX · feed XML' : 'Feed XML do Wimóveis'}</small></span></label>)}</div>{activePortals.includes('dfimoveis') && <div className="admin-form-grid"><label className="admin-field">Tipo no DF Imóveis<select required value={values.dfimoveis_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_type: event.target.value || null, dfimoveis_subtype: null }))}><option value="">Selecione o tipo</option>{dfImoveisTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label><label className="admin-field">Subtipo no DF Imóveis<select required disabled={!values.dfimoveis_type} value={values.dfimoveis_subtype ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_subtype: event.target.value || null }))}><option value="">Selecione o subtipo</option>{(dfImoveisSubtypes[values.dfimoveis_type ?? ''] ?? []).map((subtype) => <option key={subtype} value={subtype}>{subtype}</option>)}</select></label>{field('Área do terreno (m²)', 'land_area', 'number', true)}{dfMissing.length > 0 ? <div className="integration-pending-list"><strong>Para entrar no feed do DF Imóveis, falta:</strong><ul>{dfMissing.map((item) => <li key={item}>{item}</li>)}</ul></div> : <p className="integration-notice">Dados completos para o feed do DF Imóveis. O imóvel entra no XML quando estiver com status Publicado.</p>}</div>}{activePortals.includes('olx') && <div className="admin-form-grid"><label className="admin-field">Tipo no Grupo OLX<select value={values.olx_property_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, olx_property_type: event.target.value || null }))}><option value="">Automático: {vrsyncPropertyTypes.find(([value]) => value === suggestedVrsyncType(values))?.[1]}</option>{vrsyncPropertyTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{olxMissing.length > 0 ? <div className="integration-pending-list"><strong>Para entrar no feed do Grupo OLX, falta:</strong><ul>{olxMissing.map((item) => <li key={item}>{item}</li>)}</ul></div> : <p className="integration-notice">Dados completos para o feed do Grupo OLX. O imóvel entra no XML quando estiver com status Publicado.</p>}</div>}</section>
+    <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
+      <p className="integration-notice">Cada portal tem o próprio arquivo XML, atualizado automaticamente. Entram apenas imóveis salvos, com status Publicado e com os dados exigidos pelo portal.</p>
+      <div className="portal-cards">
+        <PortalCard portal="olx" name="Grupo OLX" badge="OLX" description="Publica no ZAP Imóveis, Viva Real e OLX pelo Canal Pro." active={activePortals.includes('olx')} expanded={expandedPortals.includes('olx')} missing={olxMissing} published={values.status === 'PUBLICADO'} onToggleActive={togglePortal} onToggleExpanded={togglePortalExpanded}>
+          <PortalField label="Tipo do imóvel no portal" required={false} hint="Já vem preenchido a partir do tipo do imóvel. Altere só se não estiver correto. Este mesmo tipo é usado no Wimóveis."><select value={values.olx_property_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, olx_property_type: event.target.value || null }))}><option value="">Automático: {vrsyncPropertyTypes.find(([value]) => value === suggestedVrsyncType(values))?.[1]}</option>{vrsyncPropertyTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></PortalField>
+        </PortalCard>
+        <PortalCard portal="dfimoveis" name="DF Imóveis" badge="DF" description="Publica no portal DF Imóveis." active={activePortals.includes('dfimoveis')} expanded={expandedPortals.includes('dfimoveis')} missing={dfMissing} published={values.status === 'PUBLICADO'} onToggleActive={togglePortal} onToggleExpanded={togglePortalExpanded}>
+          <PortalField label="Tipo no DF Imóveis" required><select value={values.dfimoveis_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_type: event.target.value || null, dfimoveis_subtype: null }))}><option value="">Selecione o tipo</option>{dfImoveisTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></PortalField>
+          <PortalField label="Subtipo no DF Imóveis" required hint={values.dfimoveis_type ? undefined : 'Escolha o tipo primeiro.'}><select disabled={!values.dfimoveis_type} value={values.dfimoveis_subtype ?? ''} onChange={(event) => setValues((current) => ({ ...current, dfimoveis_subtype: event.target.value || null }))}><option value="">Selecione o subtipo</option>{(dfImoveisSubtypes[values.dfimoveis_type ?? ''] ?? []).map((subtype) => <option key={subtype} value={subtype}>{subtype}</option>)}</select></PortalField>
+          <PortalField label="Área do terreno (m²)" required><input type="number" inputMode="decimal" min={0} step="any" value={String(values.land_area ?? '')} onChange={(event) => numeric('land_area', event.target.value)} /></PortalField>
+        </PortalCard>
+        <PortalCard portal="wimoveis" name="Wimóveis" badge="W" description="Publica no Wimóveis (Grupo QuintoAndar)." active={activePortals.includes('wimoveis')} expanded={expandedPortals.includes('wimoveis')} missing={wimoveisMissing} published={values.status === 'PUBLICADO'} onToggleActive={togglePortal} onToggleExpanded={togglePortalExpanded}>
+          <PortalField label="Tipo do imóvel no portal" required={false} hint="Campo compartilhado com o Grupo OLX: alterar aqui altera nos dois."><select value={values.olx_property_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, olx_property_type: event.target.value || null }))}><option value="">Automático: {vrsyncPropertyTypes.find(([value]) => value === suggestedVrsyncType(values))?.[1]}</option>{vrsyncPropertyTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></PortalField>
+        </PortalCard>
+      </div>
+    </section>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
   </form>
 }
@@ -1852,6 +1882,47 @@ function AdminPage() {
       </div>
     </main>
   </div>
+}
+
+function PortalCard({ portal, name, badge, description, active, expanded, missing, published, onToggleActive, onToggleExpanded, children }: {
+  portal: IntegrationPortal
+  name: string
+  badge: string
+  description: string
+  active: boolean
+  expanded: boolean
+  missing: string[]
+  published: boolean
+  onToggleActive: (portal: IntegrationPortal, active: boolean) => void
+  onToggleExpanded: (portal: IntegrationPortal) => void
+  children: React.ReactNode
+}) {
+  const panelId = `portal-panel-${portal}`
+  const tone = !active ? 'off' : missing.length ? 'pending' : 'ready'
+  const status = !active
+    ? 'Não publicar neste portal'
+    : missing.length
+      ? `Falta${missing.length > 1 ? 'm' : ''} ${missing.length} ${missing.length > 1 ? 'itens' : 'item'}`
+      : published ? 'Pronto: entra no XML' : 'Completo: entra no XML quando o imóvel for Publicado'
+  return <article className={`portal-card is-${tone}${expanded && active ? ' is-open' : ''}`}>
+    <div className="portal-card-head">
+      <span className="portal-badge" aria-hidden="true">{badge}</span>
+      <div className="portal-card-title"><strong>{name}</strong><small>{description}</small></div>
+      <label className="portal-switch"><input type="checkbox" role="switch" checked={active} onChange={(event) => onToggleActive(portal, event.target.checked)} aria-label={`Publicar no ${name}`} /><span aria-hidden="true" /></label>
+    </div>
+    <div className="portal-card-status">
+      <span className={`portal-status portal-status-${tone}`}>{tone === 'ready' ? <Check size={12} /> : null}{status}</span>
+      {active && <button type="button" className="portal-expand" aria-expanded={expanded} aria-controls={panelId} onClick={() => onToggleExpanded(portal)}>{expanded ? 'Recolher' : 'Configurar'}<ChevronDown size={14} /></button>}
+    </div>
+    {active && expanded && <div className="portal-card-body" id={panelId}>
+      <div className="portal-fields">{children}</div>
+      {missing.length > 0 && <div className="portal-missing"><strong>Para entrar no XML, falta preencher:</strong><ul>{missing.map((item) => <li key={item}>{item}</li>)}</ul></div>}
+    </div>}
+  </article>
+}
+
+function PortalField({ label, required, hint, children }: { label: string; required: boolean; hint?: string; children: React.ReactNode }) {
+  return <label className="admin-field portal-field"><span className="portal-field-label">{label}<em className={required ? 'is-required' : ''}>{required ? 'Obrigatório' : 'Opcional'}</em></span>{children}{hint && <small>{hint}</small>}</label>
 }
 
 function Metric({ label, value, icon, tone = '' }: { label: string; value: number | string; icon?: React.ReactNode; tone?: string }) {
