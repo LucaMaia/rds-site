@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
-  ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, DoorOpen, Download, Filter, Globe, Home, Instagram,
+  ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, DoorOpen, Download, Filter, Globe, Home, Instagram,
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
   Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
@@ -1585,14 +1585,15 @@ function AdminPage() {
   const reportWhatsAppPageCount = Math.max(1, Math.ceil(reportWhatsAppInteractions.length / 5))
   const currentReportWhatsAppPage = Math.min(reportWhatsAppPage, reportWhatsAppPageCount)
   const paginatedReportWhatsAppInteractions = reportWhatsAppInteractions.slice((currentReportWhatsAppPage - 1) * 5, currentReportWhatsAppPage * 5)
-  const whatsappClickCounts = Object.entries(reportWhatsAppInteractions
-    .reduce<Record<string, number>>((acc, interaction) => {
-      const propertyName = `${interaction.property_code} - ${interaction.property_title}`
-      acc[propertyName] = (acc[propertyName] ?? 0) + 1
+  const whatsappClickCounts = [...reportWhatsAppInteractions
+    .reduce((acc, interaction) => {
+      const current = acc.get(interaction.property_code)
+      acc.set(interaction.property_code, { interaction: current?.interaction ?? interaction, count: (current?.count ?? 0) + 1 })
       return acc
-    }, {}))
-    .sort((left, right) => right[1] - left[1])
-  const maxWhatsAppClicks = Math.max(1, ...whatsappClickCounts.map(([, count]) => count))
+    }, new Map<string, { interaction: PropertyInteraction; count: number }>()).values()]
+    .sort((left, right) => right.count - left.count)
+  const maxWhatsAppClicks = Math.max(1, ...whatsappClickCounts.map(({ count }) => count))
+  const propertyById = new Map(properties.map((property) => [property.id, property]))
   const captorCounts = Object.entries(reportProperties.reduce<Record<string, number>>((acc, property) => {
     const name = property.captor?.name ?? 'Sem captador'
     acc[name] = (acc[name] ?? 0) + 1
@@ -1649,9 +1650,16 @@ function AdminPage() {
             </div>
             {emailFilterDraft.from && emailFilterDraft.to && emailFilterDraft.from > emailFilterDraft.to && <p className="interaction-filter-error" role="alert">A data inicial deve ser anterior ou igual à data final.</p>}
             <p className="interaction-filter-note">Os filtros de região e período são aplicados somente ao relatório de e-mails. Cada linha corresponde a um e-mail aceito pelo serviço, sem confirmar entrega na caixa postal.</p>
-            {emailInteractionsError && <div className="admin-alert error-alert" role="alert">{emailInteractionsError}</div>}
-            {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
-            <div className="panel-heading interaction-results-heading"><div><h3>{reportInteractions.length} e-mails encontrados</h3></div><button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
+          </div>
+          {emailInteractionsError && <div className="admin-alert error-alert" role="alert">{emailInteractionsError}</div>}
+          <div className="interaction-stats">
+            <InsightStat label="E-mails recebidos" value={reportInteractions.length} icon={<Mail size={16} />} />
+            <InsightStat label="Interessados" value={new Set(reportInteractions.map((item) => (item.interested_email ?? item.interested_name ?? item.id).toLowerCase())).size} icon={<Users size={16} />} />
+            <InsightStat label="Imóveis procurados" value={new Set(reportInteractions.map((item) => item.property_code)).size} icon={<Building2 size={16} />} />
+            <InsightStat label="Último contato" value={reportInteractions[0] ? formatInteractionDate(reportInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
+          </div>
+          <div className="admin-panel interaction-results-card">
+            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Nome', 'E-mail', 'Telefone', 'Imóvel', 'Região', 'Data e horário'],
                 ...reportInteractions.map((interaction) => [
@@ -1665,10 +1673,23 @@ function AdminPage() {
               ]
               downloadCsv('relatorio-emails-enviados.csv', rows)
             }}><ArrowDown size={15} /> Exportar CSV</button></div>
-            <div className="table-scroll interaction-table-scroll"><table className="property-table interaction-table"><thead><tr><th>Interessado</th><th>E-mail</th><th>Telefone</th><th>Imóvel</th><th>Região</th><th>Data e horário</th></tr></thead><tbody>
-              {paginatedReportInteractions.map((interaction) => <tr key={interaction.id}><td>{interaction.interested_name ?? '—'}</td><td>{interaction.interested_email ?? '—'}</td><td>{interaction.interested_phone ?? '—'}</td><td><strong>{interaction.property_code}</strong><small>{interaction.property_title}</small></td><td>{interaction.property_neighborhood}<small>{interaction.property_city} - {interaction.property_state}</small></td><td>{new Date(interaction.occurred_at).toLocaleString('pt-BR')}</td></tr>)}
-              {!reportInteractions.length && !emailInteractionsLoading && <tr><td colSpan={6}><div className="table-empty">{emailInteractionsError ? 'Não foi possível carregar os e-mails.' : 'Nenhum e-mail enviado corresponde aos filtros.'}</div></td></tr>}
-            </tbody></table></div>
+            {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
+            <ul className="interaction-list">
+              {paginatedReportInteractions.map((interaction) => {
+                const when = formatInteractionDate(interaction.occurred_at)
+                const phoneDigits = (interaction.interested_phone ?? '').replace(/\D/g, '')
+                return <li className="interaction-item" key={interaction.id}>
+                  <InteractionProperty interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} />
+                  <div className="interaction-person">
+                    <strong>{interaction.interested_name ?? 'Sem nome'}</strong>
+                    {interaction.interested_email && <a href={`mailto:${interaction.interested_email}`}><Mail size={12} />{interaction.interested_email}</a>}
+                    {interaction.interested_phone && (phoneDigits.length >= 10 ? <a href={`https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : `55${phoneDigits}`}`} target="_blank" rel="noreferrer"><MessageCircle size={12} />{interaction.interested_phone}</a> : <span><MessageCircle size={12} />{interaction.interested_phone}</span>)}
+                  </div>
+                  <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
+                </li>
+              })}
+            </ul>
+            {!reportInteractions.length && !emailInteractionsLoading && <div className="interaction-empty"><Mail size={22} /><strong>{emailInteractionsError ? 'Não foi possível carregar os e-mails.' : 'Nenhum e-mail para os filtros escolhidos.'}</strong><span>Ajuste a região ou o período e filtre novamente.</span></div>}
             <div className="report-pagination">
               <span>{reportInteractions.length ? `Exibindo ${(currentReportEmailPage - 1) * 5 + 1}–${Math.min(currentReportEmailPage * 5, reportInteractions.length)} de ${reportInteractions.length} e-mails` : 'Nenhum e-mail para exibir'}</span>
               <div><button type="button" className="button button-outline" aria-label="Página anterior de e-mails" disabled={currentReportEmailPage <= 1} onClick={() => setReportEmailPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportEmailPage} de {reportEmailPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de e-mails" disabled={currentReportEmailPage >= reportEmailPageCount} onClick={() => setReportEmailPage((page) => Math.min(reportEmailPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div>
@@ -1714,10 +1735,26 @@ function AdminPage() {
             </div>
             {whatsappFilterDraft.from && whatsappFilterDraft.to && whatsappFilterDraft.from > whatsappFilterDraft.to && <p className="interaction-filter-error" role="alert">A data inicial deve ser anterior ou igual à data final.</p>}
             <p className="interaction-filter-note">O CSV e os resultados abaixo incluem somente eventos whatsapp_click dentro do período, imóvel e região selecionados. O clique não fornece nome ou telefone e não confirma o envio de uma mensagem.</p>
-            {whatsappInteractionsError && <div className="admin-alert error-alert" role="alert">{whatsappInteractionsError}</div>}
-            {whatsappInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando cliques...</div>}
-            {whatsappClickCounts.length > 0 && <div className="whatsapp-click-ranking"><h3>Imóveis com mais cliques</h3><div className="status-chart">{whatsappClickCounts.slice(0, 8).map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / maxWhatsAppClicks * 100}%` }} /></div><strong>{count}</strong></div>)}</div></div>}
-            <div className="panel-heading interaction-results-heading"><div><h3>{reportWhatsAppInteractions.length} cliques encontrados</h3></div><button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
+          </div>
+          {whatsappInteractionsError && <div className="admin-alert error-alert" role="alert">{whatsappInteractionsError}</div>}
+          <div className="interaction-stats">
+            <InsightStat label="Cliques no período" value={reportWhatsAppInteractions.length} icon={<MessageCircle size={16} />} />
+            <InsightStat label="Imóveis clicados" value={whatsappClickCounts.length} icon={<Building2 size={16} />} />
+            <InsightStat label="Mais clicado" value={whatsappClickCounts[0]?.interaction.property_code ?? '—'} icon={<BadgeCheck size={16} />} />
+            <InsightStat label="Último clique" value={reportWhatsAppInteractions[0] ? formatInteractionDate(reportWhatsAppInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
+          </div>
+          {whatsappClickCounts.length > 0 && <div className="admin-panel interaction-results-card">
+            <div className="interaction-results-head"><div><h3>Imóveis com mais cliques</h3><p>Os 8 imóveis mais procurados pelo WhatsApp no recorte</p></div></div>
+            <ol className="click-ranking">
+              {whatsappClickCounts.slice(0, 8).map(({ interaction, count }, index) => <li key={interaction.property_code}>
+                <span className="click-rank">{index + 1}</span>
+                <InteractionProperty interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} compact />
+                <div className="click-bar"><div className="bar-track"><div className="bar-fill" style={{ width: `${count / maxWhatsAppClicks * 100}%` }} /></div><strong>{count} {count === 1 ? 'clique' : 'cliques'}</strong></div>
+              </li>)}
+            </ol>
+          </div>}
+          <div className="admin-panel interaction-results-card">
+            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Imóvel', 'Captador', 'Região', 'Data e horário', 'Tipo de interação'],
                 ...reportWhatsAppInteractions.map((interaction) => [
@@ -1729,11 +1766,24 @@ function AdminPage() {
                 ]),
               ]
               downloadCsv('relatorio-cliques-whatsapp.csv', rows)
-            }}><ArrowDown size={15} /> Exportar CSV de cliques</button></div>
-            <div className="table-scroll interaction-table-scroll"><table className="property-table interaction-table"><thead><tr><th>Imóvel</th><th>Captador</th><th>Região</th><th>Data e horário</th><th>Tipo de interação</th></tr></thead><tbody>
-              {paginatedReportWhatsAppInteractions.map((interaction) => <tr key={interaction.id}><td><strong>{interaction.property_code}</strong><small>{interaction.property_title}</small></td><td>{interaction.property_captor_name ?? properties.find((property) => property.id === interaction.property_id)?.captor?.name ?? '—'}</td><td>{interaction.property_neighborhood}<small>{interaction.property_city} - {interaction.property_state}</small></td><td>{new Date(interaction.occurred_at).toLocaleString('pt-BR')}</td><td>Clique no WhatsApp</td></tr>)}
-              {!reportWhatsAppInteractions.length && !whatsappInteractionsLoading && <tr><td colSpan={5}><div className="table-empty">{whatsappInteractionsError ? 'Não foi possível carregar os cliques.' : 'Nenhum clique encontrado. Confirme se a migration e a Edge Function property-inquiry foram atualizadas no Supabase e tente novamente.'}</div></td></tr>}
-            </tbody></table></div>
+            }}><ArrowDown size={15} /> Exportar CSV</button></div>
+            {whatsappInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando cliques...</div>}
+            <ul className="interaction-list">
+              {paginatedReportWhatsAppInteractions.map((interaction) => {
+                const when = formatInteractionDate(interaction.occurred_at)
+                const captor = interaction.property_captor_name ?? propertyById.get(interaction.property_id ?? '')?.captor?.name
+                return <li className="interaction-item" key={interaction.id}>
+                  <InteractionProperty interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} />
+                  <div className="interaction-person">
+                    <span className="interaction-label">Captador</span>
+                    <strong>{captor ?? 'Sem captador'}</strong>
+                    <span className="interaction-chip"><MessageCircle size={12} />Clique no WhatsApp</span>
+                  </div>
+                  <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
+                </li>
+              })}
+            </ul>
+            {!reportWhatsAppInteractions.length && !whatsappInteractionsLoading && <div className="interaction-empty"><MessageCircle size={22} /><strong>{whatsappInteractionsError ? 'Não foi possível carregar os cliques.' : 'Nenhum clique para os filtros escolhidos.'}</strong><span>Ajuste o imóvel, a região ou o período e filtre novamente.</span></div>}
             <div className="report-pagination">
               <span>{reportWhatsAppInteractions.length ? `Exibindo ${(currentReportWhatsAppPage - 1) * 5 + 1}–${Math.min(currentReportWhatsAppPage * 5, reportWhatsAppInteractions.length)} de ${reportWhatsAppInteractions.length} cliques` : 'Nenhum clique para exibir'}</span>
               <div><button type="button" className="button button-outline" aria-label="Página anterior de cliques no WhatsApp" disabled={currentReportWhatsAppPage <= 1} onClick={() => setReportWhatsAppPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportWhatsAppPage} de {reportWhatsAppPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de cliques no WhatsApp" disabled={currentReportWhatsAppPage >= reportWhatsAppPageCount} onClick={() => setReportWhatsAppPage((page) => Math.min(reportWhatsAppPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div>
@@ -1881,6 +1931,30 @@ function AdminPage() {
         </section>}
       </div>
     </main>
+  </div>
+}
+
+function formatInteractionDate(value: string): { date: string; time: string } {
+  const date = new Date(value)
+  return {
+    date: date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    time: date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+  }
+}
+
+function InsightStat({ label, value, icon }: { label: string; value: number | string; icon: React.ReactNode }) {
+  return <div className="insight-stat"><span className="insight-icon" aria-hidden="true">{icon}</span><div><span>{label}</span><strong>{value}</strong></div></div>
+}
+
+/** Foto, código, título e região do imóvel de uma interação (o imóvel pode ter sido excluído). */
+function InteractionProperty({ interaction, property, compact = false }: { interaction: PropertyInteraction; property?: Property; compact?: boolean }) {
+  return <div className={compact ? 'interaction-property is-compact' : 'interaction-property'}>
+    {property ? <Photo property={property} className="interaction-thumb" /> : <span className="interaction-thumb interaction-thumb-empty" aria-hidden="true"><Building2 size={18} /></span>}
+    <div>
+      <span className="interaction-code">{interaction.property_code}</span>
+      <strong title={interaction.property_title}>{interaction.property_title}</strong>
+      {!compact && <small><MapPin size={11} />{[interaction.property_neighborhood, interaction.property_city].filter(Boolean).join(' · ')}{interaction.property_state ? ` - ${interaction.property_state}` : ''}</small>}
+    </div>
   </div>
 }
 
