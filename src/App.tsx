@@ -1951,7 +1951,7 @@ function InteractionProperty({ interaction, property, compact = false }: { inter
   return <div className={compact ? 'interaction-property is-compact' : 'interaction-property'}>
     {property ? <Photo property={property} className="interaction-thumb" /> : <span className="interaction-thumb interaction-thumb-empty" aria-hidden="true"><Building2 size={18} /></span>}
     <div>
-      <span className="interaction-code">{interaction.property_code}</span>
+      <span className="interaction-code">{interaction.property_code}{!property && <em> · imóvel excluído do site</em>}</span>
       <strong title={interaction.property_title}>{interaction.property_title}</strong>
       {!compact && <small><MapPin size={11} />{[interaction.property_neighborhood, interaction.property_city].filter(Boolean).join(' · ')}{interaction.property_state ? ` - ${interaction.property_state}` : ''}</small>}
     </div>

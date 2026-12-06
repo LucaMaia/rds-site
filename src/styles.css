@@ -950,3 +950,4 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .click-ranking li{grid-template-columns:24px minmax(0,1fr);gap:10px;padding:12px 14px}
   .click-bar{grid-column:2}
 }
+.interaction-code em{font-style:normal;font-weight:500;color:#a1a29a}
