@@ -967,3 +967,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .pending-accordion li:last-child{border-bottom:0}
 .pending-accordion li strong{flex:none;min-width:58px;font-weight:600;color:#5f553f}
 @media (max-width:760px){.pending-accordion{margin:0 14px 16px}.pending-accordion li{flex-direction:column;gap:2px}}
+
+/* Tela de espera ao salvar imóvel */
+.saving-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:rgba(16,17,14,.78);backdrop-filter:blur(3px);animation:saving-fade .2s ease-out}
+.saving-dialog{width:min(380px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:30px 26px;text-align:center;background:#fff;border-radius:var(--radius-card);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.saving-spinner{width:42px;height:42px;margin-bottom:6px;border:3px solid #ece8dd;border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite}
+.saving-dialog strong{font:500 20px var(--serif);color:#2f302b}
+.saving-dialog p{margin:0;font-size:11px;line-height:1.6;color:#6c6d66}
+.saving-dialog small{font-size:9px;color:#a1a29a}
+@keyframes saving-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.saving-overlay{animation:none}.saving-spinner{animation-duration:2s}}

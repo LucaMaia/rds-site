@@ -841,6 +841,15 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  // Enquanto salva: avisa antes de sair da página e trava a rolagem por trás da tela de espera.
+  useEffect(() => {
+    if (!saving) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    const previousOverflow = document.body.style.overflow
+    window.addEventListener('beforeunload', warn)
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('beforeunload', warn); document.body.style.overflow = previousOverflow }
+  }, [saving])
   const featureOptions = ['Piscina', 'Churrasqueira', 'Varanda', 'Varanda gourmet', 'Academia', 'Elevador', 'Portaria 24h', 'Playground', 'Salão de festas', 'Ar-condicionado', 'Armários planejados', 'Área de serviço', 'Jardim', 'Outros']
   useEffect(() => {
     const draft: PropertyEditorDraft = {
@@ -1056,6 +1065,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       </div>
     </section>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
+    {saving && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>}
   </form>
 }
 
