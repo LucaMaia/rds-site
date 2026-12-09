@@ -1901,17 +1901,19 @@ function AdminPage() {
             <div className="settings-submit"><button className="button button-dark">Salvar configurações</button></div>
           </form>
           <section className="admin-panel settings-form">
-            <div className="panel-heading"><div><h2>Logo do site</h2><p>Aparece no topo e no rodapé do site, no login e no menu do painel. Prefira PNG com fundo transparente, no formato horizontal.</p></div></div>
+            <div className="panel-heading"><div><h2>Logo do site</h2><p>Usada no site, no login e no painel. Prefira PNG com fundo transparente.</p></div></div>
             <div className="logo-settings">
-              <div className="logo-preview logo-preview-light"><span>Fundo claro</span><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo claro" /></div>
-              <div className="logo-preview logo-preview-dark"><span>Fundo escuro</span><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo escuro" /></div>
+              <div className="logo-previews">
+                <span className="logo-preview logo-preview-light" title="Em fundo claro"><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo claro" /></span>
+                <span className="logo-preview logo-preview-dark" title="Em fundo escuro"><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo escuro" /></span>
+              </div>
+              <div className="logo-actions">
+                {logoUrl && <button type="button" className="button button-outline" disabled={logoSaving} onClick={() => void restoreDefaultLogo()}><RotateCcw size={14} /> Usar padrão</button>}
+                <label className={`button button-dark${logoSaving ? ' is-disabled' : ''}`}><Upload size={14} />{logoSaving ? 'Enviando...' : 'Trocar logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={logoSaving} onChange={(event) => { void changeLogo(event.target.files?.[0]); event.target.value = '' }} /></label>
+              </div>
             </div>
             {logoError && <div className="admin-alert error-alert">{logoError}</div>}
             {logoSuccess && <div className="admin-alert success-alert">{logoSuccess}</div>}
-            <div className="settings-submit logo-actions">
-              {logoUrl && <button type="button" className="button button-outline" disabled={logoSaving} onClick={() => void restoreDefaultLogo()}><RotateCcw size={15} /> Usar logo padrão</button>}
-              <label className={`button button-dark${logoSaving ? ' is-disabled' : ''}`}><Upload size={15} />{logoSaving ? 'Enviando...' : 'Trocar logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={logoSaving} onChange={(event) => { void changeLogo(event.target.files?.[0]); event.target.value = '' }} /></label>
-            </div>
           </section>
           <form className="admin-panel settings-form" onSubmit={(event) => void submitOlxEmail(event)}>
             <div className="panel-heading"><div><h2>Integração XML · Grupo OLX (ZAP Imóveis, Viva Real e OLX)</h2><p>No Canal Pro, acesse Configurações da conta → Integração de anúncios, escolha “Desenvolvedor Próprio” e cole a URL abaixo. O portal lê o arquivo a cada 12 horas.</p></div></div>
