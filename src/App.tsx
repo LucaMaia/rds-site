@@ -1714,17 +1714,14 @@ function AdminPage() {
             {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
             <ul className="interaction-list">
               {paginatedReportInteractions.map((interaction) => {
-                const when = formatInteractionDate(interaction.occurred_at)
                 const phoneDigits = (interaction.interested_phone ?? '').replace(/\D/g, '')
-                return <li className="interaction-item" key={interaction.id}>
-                  <InteractionProperty interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} />
-                  <div className="interaction-person">
-                    <strong>{interaction.interested_name ?? 'Sem nome'}</strong>
-                    {interaction.interested_email && <a href={`mailto:${interaction.interested_email}`}><Mail size={12} />{interaction.interested_email}</a>}
-                    {interaction.interested_phone && (phoneDigits.length >= 10 ? <a href={`https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : `55${phoneDigits}`}`} target="_blank" rel="noreferrer"><MessageCircle size={12} />{interaction.interested_phone}</a> : <span><MessageCircle size={12} />{interaction.interested_phone}</span>)}
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')}>
+                  <strong className="interaction-name">{interaction.interested_name ?? 'Sem nome'}</strong>
+                  <div className="interaction-contacts">
+                    {interaction.interested_email && <a href={`mailto:${interaction.interested_email}`} title={interaction.interested_email}><Mail size={12} /><span>{interaction.interested_email}</span></a>}
+                    {interaction.interested_phone && (phoneDigits.length >= 10 ? <a className="is-whatsapp" href={`https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : `55${phoneDigits}`}`} target="_blank" rel="noreferrer"><MessageCircle size={12} /><span>{interaction.interested_phone}</span></a> : <span className="interaction-contact-text"><MessageCircle size={12} /><span>{interaction.interested_phone}</span></span>)}
                   </div>
-                  <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
-                </li>
+                </InteractionRow>
               })}
             </ul>
             {!reportInteractions.length && !emailInteractionsLoading && <div className="interaction-empty"><Mail size={22} /><strong>{emailInteractionsError ? 'Não foi possível carregar os e-mails.' : 'Nenhum e-mail para os filtros escolhidos.'}</strong><span>Ajuste a região ou o período e filtre novamente.</span></div>}
@@ -1807,17 +1804,10 @@ function AdminPage() {
             {whatsappInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando cliques...</div>}
             <ul className="interaction-list">
               {paginatedReportWhatsAppInteractions.map((interaction) => {
-                const when = formatInteractionDate(interaction.occurred_at)
                 const captor = interaction.property_captor_name ?? propertyById.get(interaction.property_id ?? '')?.captor?.name
-                return <li className="interaction-item" key={interaction.id}>
-                  <InteractionProperty interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} />
-                  <div className="interaction-person">
-                    <span className="interaction-label">Captador</span>
-                    <strong>{captor ?? 'Sem captador'}</strong>
-                    <span className="interaction-chip"><MessageCircle size={12} />Clique no WhatsApp</span>
-                  </div>
-                  <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
-                </li>
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')}>
+                  <span className="interaction-captor"><span className="interaction-label">Captador</span><strong>{captor ?? 'Sem captador'}</strong></span>
+                </InteractionRow>
               })}
             </ul>
             {!reportWhatsAppInteractions.length && !whatsappInteractionsLoading && <div className="interaction-empty"><MessageCircle size={22} /><strong>{whatsappInteractionsError ? 'Não foi possível carregar os cliques.' : 'Nenhum clique para os filtros escolhidos.'}</strong><span>Ajuste o imóvel, a região ou o período e filtre novamente.</span></div>}
@@ -2005,6 +1995,22 @@ function PendingAccordion({ items }: { items: Array<{ property: Property; missin
 
 function InsightStat({ label, value, icon }: { label: string; value: number | string; icon: React.ReactNode }) {
   return <div className="insight-stat"><span className="insight-icon" aria-hidden="true">{icon}</span><div><span>{label}</span><strong>{value}</strong></div></div>
+}
+
+/** Linha da lista de e-mails/cliques: foto, imóvel, data e o bloco de contato (children). */
+function InteractionRow({ interaction, property, children }: { interaction: PropertyInteraction; property?: Property; children: React.ReactNode }) {
+  const when = formatInteractionDate(interaction.occurred_at)
+  const region = [interaction.property_neighborhood, interaction.property_city].filter(Boolean).join(' · ')
+  return <li className="interaction-item">
+    {property ? <Photo property={property} className="interaction-thumb" /> : <span className="interaction-thumb interaction-thumb-empty" aria-hidden="true"><Building2 size={16} /></span>}
+    <div className="interaction-main">
+      <span className="interaction-code">{interaction.property_code}{!property && <em> · excluído do site</em>}</span>
+      <strong className="interaction-title" title={interaction.property_title}>{interaction.property_title}</strong>
+      {region && <small className="interaction-region"><MapPin size={10} />{region}{interaction.property_state ? ` - ${interaction.property_state}` : ''}</small>}
+    </div>
+    <div className="interaction-person">{children}</div>
+    <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
+  </li>
 }
 
 /** Foto, código, título e região do imóvel de uma interação (o imóvel pode ter sido excluído). */
