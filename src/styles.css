@@ -1064,3 +1064,28 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .settings-accordion-icon{flex:none;color:#92938c;transition:transform .2s}
 .settings-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
 .settings-form.settings-accordion+.settings-form.settings-accordion{margin-top:12px}
+
+/* Modal de confirmação (exclusões e ações irreversíveis) */
+.confirm-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(20,21,18,.62);backdrop-filter:blur(3px);animation:confirm-fade .15s ease-out}
+.confirm-dialog{position:relative;width:min(440px,100%);padding:26px 24px 22px;background:#fff;border:1px solid #e9e7e0;border-radius:var(--radius-card);box-shadow:0 20px 70px rgba(0,0,0,.28);animation:confirm-pop .18s ease-out}
+.confirm-close{position:absolute;top:14px;right:14px;width:32px;height:32px;display:grid;place-items:center;border:1px solid #e9e7e0;border-radius:50%;background:#fff;color:#5f6059;cursor:pointer}
+.confirm-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f3efe5;color:#7d6943}
+.confirm-danger .confirm-icon{background:#fbecea;color:#a33e36}
+.confirm-dialog h2{margin:14px 36px 8px 0;font:500 23px var(--serif);color:#33342e}
+.confirm-message{color:#6c6d66;font-size:12px;line-height:1.65}
+.confirm-message p{margin:0 0 8px}
+.confirm-message p:last-child{margin-bottom:0}
+.confirm-message strong{color:#33342e;font-weight:600}
+.confirm-message em{font-style:normal;color:#9a9b94}
+.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+.confirm-actions .button{min-height:42px;padding:0 18px;border-radius:999px}
+.confirm-danger-button{background:#a33e36;border-color:#a33e36;color:#fff}
+.confirm-danger-button:hover{background:#8c332c;border-color:#8c332c}
+@keyframes confirm-fade{from{opacity:0}to{opacity:1}}
+@keyframes confirm-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (max-width:760px){
+  .confirm-backdrop{place-items:end center;padding:12px}
+  .confirm-dialog{padding:22px 18px 18px}
+  .confirm-actions{flex-direction:column-reverse}
+  .confirm-actions .button{width:100%;justify-content:center;min-height:46px}
+}

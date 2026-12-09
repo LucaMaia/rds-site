@@ -14,6 +14,7 @@ import { wimoveisMissingFields } from './lib/wimoveis'
 import { createZip, type ZipEntry } from './lib/zip'
 import { currency, numberValue, whatsappContactUrl, whatsappUrl, youtubeEmbed } from './lib/format'
 import { supabase } from './lib/supabase'
+import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, WatermarkPreview, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus } from './types'
@@ -1323,12 +1324,12 @@ function AdminPage() {
     closeEditor()
   }
   async function changeStatus(property: Property, status: PropertyStatus) {
-    if (!window.confirm(`Alterar o status de ${property.code} para "${statusNames[status]}"?`)) return
+    if (!await confirmAction({ title: 'Alterar status?', message: <>Você tem certeza que quer alterar o status de <strong>{property.code}</strong> para <strong>“{statusNames[status]}”</strong>?</>, confirmLabel: 'Alterar status', tone: 'default' })) return
     try { await updatePropertyStatus(property.id, status); await refreshData() }
     catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível atualizar o status.') }
   }
   async function removeProperty(property: Property) {
-    if (!window.confirm(`Excluir ${property.code} — ${property.title}? Esta ação não pode ser desfeita.`)) return
+    if (!await confirmAction({ title: 'Excluir imóvel?', message: <><p>Você tem certeza que quer excluir este imóvel?</p><p><strong>{property.code}</strong> · {property.title}</p><p>Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Excluir imóvel' })) return
     try { await deleteProperty(property.id); await refreshData() }
     catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível excluir o imóvel.') }
   }
@@ -1398,10 +1399,7 @@ function AdminPage() {
     const isBroker = member.name.includes('· corretor')
     const associatedCount = properties.filter((property) => isBroker ? property.broker_id === member.id : property.captor_id === member.id).length
     const displayName = member.name.replace(' · corretor', '')
-    const confirmation = associatedCount
-      ? `Excluir ${displayName}? ${associatedCount} imóvel(is) associado(s) deixarão de ter este integrante atribuído. Os imóveis não serão excluídos. Esta ação não pode ser desfeita.`
-      : `Excluir ${displayName}? Esta ação não pode ser desfeita.`
-    if (!window.confirm(confirmation)) return
+    if (!await confirmAction({ title: 'Excluir integrante?', message: <><p>Você tem certeza que quer excluir <strong>{displayName}</strong>?</p>{associatedCount > 0 && <p>{associatedCount} {associatedCount === 1 ? 'imóvel deixará' : 'imóveis deixarão'} de ter este integrante atribuído. Os imóveis não serão excluídos.</p>}<p>Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Excluir integrante' })) return
     try {
       await deleteTeamMember(isBroker ? 'broker' : 'captor', member.id)
       if (selectedMemberId === member.id) setSelectedMemberId('')
@@ -1427,10 +1425,13 @@ function AdminPage() {
   }
   const canCleanInteractions = !loadingData && properties.length > 0
   const isDeletedProperty = (interaction: PropertyInteraction) => !interaction.property_id || !propertyById.has(interaction.property_id)
-  async function removeInteractions(items: PropertyInteraction[], kind: 'email' | 'whatsapp') {
+  async function removeInteractions(items: PropertyInteraction[], kind: 'email' | 'whatsapp', scope: 'all' | 'one') {
     if (!items.length) return
-    const label = kind === 'email' ? (items.length === 1 ? 'este e-mail' : `${items.length} e-mails`) : (items.length === 1 ? 'este clique' : `${items.length} cliques`)
-    if (!window.confirm(`Apagar ${label} de imóveis já excluídos do site? Essa ação não pode ser desfeita.`)) return
+    const what = kind === 'email' ? 'e-mails' : 'cliques no WhatsApp'
+    const confirmed = scope === 'all'
+      ? await confirmAction({ title: `Apagar registros de ${what}?`, message: <><p>Você tem certeza que quer apagar os registros de {what} de <strong>todos os imóveis excluídos</strong>?</p><p>{items.length} {items.length === 1 ? 'registro será apagado' : 'registros serão apagados'}. Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Apagar todos' })
+      : await confirmAction({ title: kind === 'email' ? 'Apagar registro de e-mail?' : 'Apagar registro de clique?', message: <><p>Você tem certeza que quer apagar este registro {kind === 'email' ? 'de e-mail' : 'de clique no WhatsApp'}?</p><p><strong>{items[0].property_code}</strong> · {items[0].property_title} <em>(imóvel excluído do site)</em></p><p>Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Apagar registro' })
+    if (!confirmed) return
     const setError = kind === 'email' ? setEmailInteractionsError : setWhatsappInteractionsError
     setError('')
     try {
@@ -1451,7 +1452,7 @@ function AdminPage() {
     } catch (reason) { setLogoError(reason instanceof Error ? reason.message : 'Não foi possível enviar a logo.') } finally { setLogoSaving(false) }
   }
   async function restoreDefaultLogo() {
-    if (!window.confirm('Voltar para a logo padrão da RDS?')) return
+    if (!await confirmAction({ title: 'Voltar para a logo padrão?', message: 'A logo enviada será apagada e o site volta a usar a logo padrão da RDS.', confirmLabel: 'Usar logo padrão' })) return
     setLogoError(''); setLogoSuccess(''); setLogoSaving(true)
     try {
       await saveSiteLogo(null, logoUrl)
@@ -1713,7 +1714,7 @@ function AdminPage() {
             <InsightStat label="Último contato" value={reportInteractions[0] ? formatInteractionDate(reportInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportInteractions.filter(isDeletedProperty), 'email')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportInteractions.filter(isDeletedProperty), 'email', 'all')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Nome', 'E-mail', 'Telefone', 'Imóvel', 'Região', 'Data e horário'],
                 ...reportInteractions.map((interaction) => [
@@ -1731,7 +1732,7 @@ function AdminPage() {
             <ul className="interaction-list">
               {paginatedReportInteractions.map((interaction) => {
                 const phoneDigits = (interaction.interested_phone ?? '').replace(/\D/g, '')
-                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'email') : undefined}>
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'email', 'one') : undefined}>
                   <strong className="interaction-name">{interaction.interested_name ?? 'Sem nome'}</strong>
                   <div className="interaction-contacts">
                     {interaction.interested_email && <a href={`mailto:${interaction.interested_email}`} title={interaction.interested_email}><Mail size={12} /><span>{interaction.interested_email}</span></a>}
@@ -1804,7 +1805,7 @@ function AdminPage() {
             </ol>
           </div>}
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp', 'all')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Imóvel', 'Captador', 'Região', 'Data e horário', 'Tipo de interação'],
                 ...reportWhatsAppInteractions.map((interaction) => [
@@ -1821,7 +1822,7 @@ function AdminPage() {
             <ul className="interaction-list">
               {paginatedReportWhatsAppInteractions.map((interaction) => {
                 const captor = interaction.property_captor_name ?? propertyById.get(interaction.property_id ?? '')?.captor?.name
-                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'whatsapp') : undefined}>
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'whatsapp', 'one') : undefined}>
                   <span className="interaction-captor"><span className="interaction-label">Captador</span><strong>{captor ?? 'Sem captador'}</strong></span>
                 </InteractionRow>
               })}
@@ -2199,5 +2200,5 @@ function PropertyTable({ properties, onEdit, onDelete, onStatus, onDuplicate }: 
 export default function App() {
   const { pathname } = useLocation()
   const isPublicPage = !pathname.startsWith('/admin')
-  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}</>
+  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /></>
 }
