@@ -166,6 +166,7 @@ export interface SiteSettings {
   whatsapp: string
   contact_email: string
   instagram_url: string
+  logo_url?: string | null
 }
 
 export interface PropertyInquiryInput {

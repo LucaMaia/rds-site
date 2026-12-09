@@ -4,9 +4,9 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, DoorOpen, Download, Filter, Globe, Home, Instagram,
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
-  Square, Trash2, Upload, Users, X,
+  RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { KenloSyncStatus, PortalListing } from './lib/data'
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
 import { suggestedVrsyncType, vrsyncMissingFields, vrsyncPropertyTypes } from './lib/vrsync'
@@ -14,6 +14,7 @@ import { wimoveisMissingFields } from './lib/wimoveis'
 import { createZip, type ZipEntry } from './lib/zip'
 import { currency, numberValue, whatsappContactUrl, whatsappUrl, youtubeEmbed } from './lib/format'
 import { supabase } from './lib/supabase'
+import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, WatermarkPreview, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus } from './types'
 
@@ -69,10 +70,15 @@ function ScrollManager() {
   return null
 }
 
+function SiteLogo() {
+  const logoUrl = useSiteLogo()
+  return <img className="brand-wordmark" src={logoUrl} alt="" width={523} height={240} onError={(event) => { if (!event.currentTarget.src.endsWith(defaultLogoUrl)) event.currentTarget.src = defaultLogoUrl }} />
+}
+
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   return <header className="site-header">
-    <Link className="brand" to="/" aria-label="RDS Imóveis, início"><img className="brand-wordmark" src="/rds-logo-wordmark.png" alt="" width={523} height={240} /></Link>
+    <Link className="brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link>
     <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menu"><Menu size={21} /></button>
     <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
       <Link to="/" onClick={() => setMenuOpen(false)}>Início</Link>
@@ -94,7 +100,7 @@ function Footer() {
   useEffect(() => { getSiteSettings().then(setSettings).catch((reason: Error) => setSettingsError(reason.message)) }, [])
   return <footer className="site-footer" id="contato">
     <div className="footer-main">
-      <div><Link className="brand brand-footer" to="/" aria-label="RDS Imóveis, início"><img className="brand-wordmark" src="/rds-logo-wordmark.png" alt="" width={523} height={240} /></Link><p>Endereços para viver bem.<br />Imóveis selecionados com cuidado.</p></div>
+      <div><Link className="brand brand-footer" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><p>Endereços para viver bem.<br />Imóveis selecionados com cuidado.</p></div>
       <div><span className="footer-title">Explore</span><Link to="/imoveis">Todos os imóveis</Link><Link to="/imoveis?finalidade=VENDA">Comprar</Link><Link to="/imoveis?finalidade=ALUGUEL">Alugar</Link></div>
       <div><span className="footer-title">Fale com a gente</span>{settings.whatsapp && <a href={whatsappContactUrl(settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp</a>}{settings.instagram_url && <a href={settings.instagram_url} target="_blank" rel="noreferrer">Instagram</a>}{settings.contact_email && <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}{settingsError && <span className="footer-settings-error">Contato temporariamente indisponível.</span>}{!settings.whatsapp && !settings.contact_email && !settingsError && <span>Configure seus canais de contato</span>}</div>
     </div>
@@ -1111,6 +1117,10 @@ function AdminPage() {
   const [settings, setSettings] = useState({ company_name: 'RDS Imóveis', whatsapp: '', contact_email: '', instagram_url: '' })
   const [settingsError, setSettingsError] = useState('')
   const [settingsSuccess, setSettingsSuccess] = useState('')
+  const [logoUrl, setLogoUrl] = useState<string | null>(null)
+  const [logoSaving, setLogoSaving] = useState(false)
+  const [logoError, setLogoError] = useState('')
+  const [logoSuccess, setLogoSuccess] = useState('')
   const [dfImoveisCustomerCode, setDfImoveisCustomerCode] = useState('')
   const [dfImoveisConfigLoading, setDfImoveisConfigLoading] = useState(false)
   const [dfImoveisConfigSaving, setDfImoveisConfigSaving] = useState(false)
@@ -1196,6 +1206,7 @@ function AdminPage() {
       setProperties(allProperties); setTeam(allTeam)
       const currentSettings = await getSiteSettings()
       setSettings({ company_name: currentSettings.company_name, whatsapp: currentSettings.whatsapp, contact_email: currentSettings.contact_email, instagram_url: currentSettings.instagram_url })
+      setLogoUrl(currentSettings.logo_url ?? null)
       if (supabase) {
         const [captorResult, brokerResult] = await Promise.all([
           supabase.from('captors').select('*').order('name'),
@@ -1414,6 +1425,24 @@ function AdminPage() {
       setSettingsSuccess('Configurações salvas. Os canais públicos já estão atualizados.')
     } catch (reason) { setSettingsError(reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.') }
   }
+  async function changeLogo(file: File | undefined) {
+    if (!file) return
+    setLogoError(''); setLogoSuccess(''); setLogoSaving(true)
+    try {
+      const url = await uploadSiteLogo(file, logoUrl)
+      setLogoUrl(url); setSiteLogo(url)
+      setLogoSuccess('Logo atualizada. Ela já aparece no site e no painel.')
+    } catch (reason) { setLogoError(reason instanceof Error ? reason.message : 'Não foi possível enviar a logo.') } finally { setLogoSaving(false) }
+  }
+  async function restoreDefaultLogo() {
+    if (!window.confirm('Voltar para a logo padrão da RDS?')) return
+    setLogoError(''); setLogoSuccess(''); setLogoSaving(true)
+    try {
+      await saveSiteLogo(null, logoUrl)
+      setLogoUrl(null); setSiteLogo(null)
+      setLogoSuccess('Logo padrão restaurada.')
+    } catch (reason) { setLogoError(reason instanceof Error ? reason.message : 'Não foi possível restaurar a logo.') } finally { setLogoSaving(false) }
+  }
   async function submitDfImoveisSettings(event: React.FormEvent) {
     event.preventDefault()
     setDfImoveisConfigError('')
@@ -1502,7 +1531,7 @@ function AdminPage() {
   }
 
   if (authLoading) return <div className="admin-loading"><Loading message="Verificando sessão" /></div>
-  if (!user || !authorized) return <main className="login-page"><Link to="/" className="login-back"><ArrowLeft size={15} /> Voltar ao site</Link><div className="login-card"><Link className="brand login-brand" to="/" aria-label="RDS Imóveis, início"><img className="brand-wordmark" src="/rds-logo-wordmark.png" alt="" width={523} height={240} /></Link><span className="eyebrow gold">ESPAÇO DA EQUIPE</span><h1>Acesse sua<br /><em>área de gestão.</em></h1><p>Entre para gerenciar seus imóveis e acompanhar a carteira.</p>{!isSupabaseConfigured && <div className="admin-alert info-alert">O site público está em modo de demonstração. Configure o Supabase para habilitar o acesso administrativo e a persistência.</div>}{authError && <div className="admin-alert error-alert">{authError}</div>}<form onSubmit={login}><label className="admin-field">Usuário ou e-mail<input value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" required placeholder="admin" /></label><label className="admin-field">Senha<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required placeholder="Sua senha" /></label><button className="button button-dark full-button" disabled={loginLoading}><KeyRound size={16} />{loginLoading ? 'Verificando...' : 'Entrar na plataforma'}</button></form><span className="login-security"><KeyRound size={13} /> Acesso protegido e reservado à equipe RDS</span></div></main>
+  if (!user || !authorized) return <main className="login-page"><Link to="/" className="login-back"><ArrowLeft size={15} /> Voltar ao site</Link><div className="login-card"><Link className="brand login-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><span className="eyebrow gold">ESPAÇO DA EQUIPE</span><h1>Acesse sua<br /><em>área de gestão.</em></h1><p>Entre para gerenciar seus imóveis e acompanhar a carteira.</p>{!isSupabaseConfigured && <div className="admin-alert info-alert">O site público está em modo de demonstração. Configure o Supabase para habilitar o acesso administrativo e a persistência.</div>}{authError && <div className="admin-alert error-alert">{authError}</div>}<form onSubmit={login}><label className="admin-field">Usuário ou e-mail<input value={identifier} onChange={(event) => setIdentifier(event.target.value)} autoComplete="username" required placeholder="admin" /></label><label className="admin-field">Senha<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required placeholder="Sua senha" /></label><button className="button button-dark full-button" disabled={loginLoading}><KeyRound size={16} />{loginLoading ? 'Verificando...' : 'Entrar na plataforma'}</button></form><span className="login-security"><KeyRound size={13} /> Acesso protegido e reservado à equipe RDS</span></div></main>
 
   const filtered = properties.filter((property) => {
     const text = `${property.code} ${property.title} ${property.city} ${property.neighborhood} ${property.captor?.name ?? ''}`.toLowerCase()
@@ -1611,7 +1640,7 @@ function AdminPage() {
   }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8)
   const reportMax = Math.max(1, ...captorCounts.map(([, count]) => count))
   return <div className="admin-shell">
-    <aside className="admin-sidebar"><Link className="brand admin-brand" to="/" aria-label="RDS Imóveis, início"><img className="brand-wordmark" src="/rds-logo-wordmark.png" alt="" width={523} height={240} /></Link><span className="sidebar-label">GESTÃO</span><nav className="side-nav">
+    <aside className="admin-sidebar"><Link className="brand admin-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><span className="sidebar-label">GESTÃO</span><nav className="side-nav">
       <button className={view === 'overview' ? 'side-link active' : 'side-link'} onClick={() => changeView('overview')}><LayoutDashboard size={17} /> Visão geral</button>
       <button className={view === 'properties' ? 'side-link active' : 'side-link'} onClick={() => changeView('properties')}><Home size={17} /> Todos os imóveis<span className="side-count">{properties.length}</span></button>
       <button className={view === 'editor' ? 'side-link active' : 'side-link'} onClick={() => changeView('editor')}><Plus size={17} /> Cadastrar imóvel</button>
@@ -1871,6 +1900,19 @@ function AdminPage() {
             {settingsSuccess && <div className="admin-alert success-alert">{settingsSuccess}</div>}
             <div className="settings-submit"><button className="button button-dark">Salvar configurações</button></div>
           </form>
+          <section className="admin-panel settings-form">
+            <div className="panel-heading"><div><h2>Logo do site</h2><p>Aparece no topo e no rodapé do site, no login e no menu do painel. Prefira PNG com fundo transparente, no formato horizontal.</p></div></div>
+            <div className="logo-settings">
+              <div className="logo-preview logo-preview-light"><span>Fundo claro</span><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo claro" /></div>
+              <div className="logo-preview logo-preview-dark"><span>Fundo escuro</span><img src={logoUrl || defaultLogoUrl} alt="Logo atual em fundo escuro" /></div>
+            </div>
+            {logoError && <div className="admin-alert error-alert">{logoError}</div>}
+            {logoSuccess && <div className="admin-alert success-alert">{logoSuccess}</div>}
+            <div className="settings-submit logo-actions">
+              {logoUrl && <button type="button" className="button button-outline" disabled={logoSaving} onClick={() => void restoreDefaultLogo()}><RotateCcw size={15} /> Usar logo padrão</button>}
+              <label className={`button button-dark${logoSaving ? ' is-disabled' : ''}`}><Upload size={15} />{logoSaving ? 'Enviando...' : 'Trocar logo'}<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={logoSaving} onChange={(event) => { void changeLogo(event.target.files?.[0]); event.target.value = '' }} /></label>
+            </div>
+          </section>
           <form className="admin-panel settings-form" onSubmit={(event) => void submitOlxEmail(event)}>
             <div className="panel-heading"><div><h2>Integração XML · Grupo OLX (ZAP Imóveis, Viva Real e OLX)</h2><p>No Canal Pro, acesse Configurações da conta → Integração de anúncios, escolha “Desenvolvedor Próprio” e cole a URL abaixo. O portal lê o arquivo a cada 12 horas.</p></div></div>
             <div className="settings-fields">

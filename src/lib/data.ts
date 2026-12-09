@@ -296,6 +296,40 @@ export async function saveSiteSettings(settings: Omit<SiteSettings, 'id'>): Prom
   if (error) throw error
 }
 
+const siteLogoFolder = 'site'
+const siteLogoTypes = ['image/png', 'image/jpeg', 'image/webp']
+
+/** Envia a nova logo do site, grava em Configurações e apaga o arquivo da logo anterior. Devolve a URL pública. */
+export async function uploadSiteLogo(file: File, previousUrl?: string | null): Promise<string> {
+  const client = requireSupabase()
+  if (!siteLogoTypes.includes(file.type)) throw new Error('Envie a logo em PNG, JPG ou WEBP. Para fundo transparente, use PNG.')
+  if (file.size > 5 * 1024 * 1024) throw new Error('A logo precisa ter no máximo 5 MB.')
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${siteLogoFolder}/logo-${Date.now()}.${extension}`
+  const { error: uploadError } = await client.storage.from('property-images').upload(path, file, { contentType: file.type, upsert: false })
+  if (uploadError) throw uploadError
+  const { data } = client.storage.from('property-images').getPublicUrl(path)
+  try {
+    await saveSiteLogo(data.publicUrl, previousUrl)
+  } catch (reason) {
+    await client.storage.from('property-images').remove([path])
+    throw reason
+  }
+  return data.publicUrl
+}
+
+/** Grava a logo (null = volta para a logo padrão) e remove o arquivo antigo enviado pelo painel. */
+export async function saveSiteLogo(url: string | null, previousUrl?: string | null): Promise<void> {
+  const client = requireSupabase()
+  const { error } = await client.from('site_settings').update({ logo_url: url }).eq('id', true)
+  if (error) throw error
+  const marker = `/property-images/${siteLogoFolder}/`
+  if (previousUrl && previousUrl !== url && previousUrl.includes(marker)) {
+    const oldPath = `${siteLogoFolder}/${previousUrl.split(marker)[1]}`
+    await client.storage.from('property-images').remove([oldPath])
+  }
+}
+
 export async function getDfImoveisCustomerCode(): Promise<string> {
   const client = requireSupabase()
   const { data, error } = await client
