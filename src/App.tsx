@@ -6,7 +6,7 @@ import {
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
   RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { KenloSyncStatus, PortalListing } from './lib/data'
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
 import { suggestedVrsyncType, vrsyncMissingFields, vrsyncPropertyTypes } from './lib/vrsync'
@@ -1425,6 +1425,22 @@ function AdminPage() {
       setSettingsSuccess('Configurações salvas. Os canais públicos já estão atualizados.')
     } catch (reason) { setSettingsError(reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.') }
   }
+  const canCleanInteractions = !loadingData && properties.length > 0
+  const isDeletedProperty = (interaction: PropertyInteraction) => !interaction.property_id || !propertyById.has(interaction.property_id)
+  async function removeInteractions(items: PropertyInteraction[], kind: 'email' | 'whatsapp') {
+    if (!items.length) return
+    const label = kind === 'email' ? (items.length === 1 ? 'este e-mail' : `${items.length} e-mails`) : (items.length === 1 ? 'este clique' : `${items.length} cliques`)
+    if (!window.confirm(`Apagar ${label} de imóveis já excluídos do site? Essa ação não pode ser desfeita.`)) return
+    const setError = kind === 'email' ? setEmailInteractionsError : setWhatsappInteractionsError
+    setError('')
+    try {
+      const deleted = new Set(await deleteOrphanInteractions(items.map((item) => item.id)))
+      const keep = (list: PropertyInteraction[]) => list.filter((item) => !deleted.has(item.id))
+      if (kind === 'email') setEmailInteractions(keep)
+      else setWhatsappInteractions(keep)
+      if (deleted.size < items.length) setError('Alguns registros não foram apagados porque o imóvel ainda existe no site.')
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível apagar os registros.') }
+  }
   async function changeLogo(file: File | undefined) {
     if (!file) return
     setLogoError(''); setLogoSuccess(''); setLogoSaving(true)
@@ -1697,7 +1713,7 @@ function AdminPage() {
             <InsightStat label="Último contato" value={reportInteractions[0] ? formatInteractionDate(reportInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportInteractions.filter(isDeletedProperty), 'email')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Nome', 'E-mail', 'Telefone', 'Imóvel', 'Região', 'Data e horário'],
                 ...reportInteractions.map((interaction) => [
@@ -1710,12 +1726,12 @@ function AdminPage() {
                 ]),
               ]
               downloadCsv('relatorio-emails-enviados.csv', rows)
-            }}><ArrowDown size={15} /> Exportar CSV</button></div>
+            }}><ArrowDown size={15} /> Exportar CSV</button></div></div>
             {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
             <ul className="interaction-list">
               {paginatedReportInteractions.map((interaction) => {
                 const phoneDigits = (interaction.interested_phone ?? '').replace(/\D/g, '')
-                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')}>
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'email') : undefined}>
                   <strong className="interaction-name">{interaction.interested_name ?? 'Sem nome'}</strong>
                   <div className="interaction-contacts">
                     {interaction.interested_email && <a href={`mailto:${interaction.interested_email}`} title={interaction.interested_email}><Mail size={12} /><span>{interaction.interested_email}</span></a>}
@@ -1788,7 +1804,7 @@ function AdminPage() {
             </ol>
           </div>}
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Imóvel', 'Captador', 'Região', 'Data e horário', 'Tipo de interação'],
                 ...reportWhatsAppInteractions.map((interaction) => [
@@ -1800,12 +1816,12 @@ function AdminPage() {
                 ]),
               ]
               downloadCsv('relatorio-cliques-whatsapp.csv', rows)
-            }}><ArrowDown size={15} /> Exportar CSV</button></div>
+            }}><ArrowDown size={15} /> Exportar CSV</button></div></div>
             {whatsappInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando cliques...</div>}
             <ul className="interaction-list">
               {paginatedReportWhatsAppInteractions.map((interaction) => {
                 const captor = interaction.property_captor_name ?? propertyById.get(interaction.property_id ?? '')?.captor?.name
-                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')}>
+                return <InteractionRow key={interaction.id} interaction={interaction} property={propertyById.get(interaction.property_id ?? '')} onDelete={canCleanInteractions && isDeletedProperty(interaction) ? () => void removeInteractions([interaction], 'whatsapp') : undefined}>
                   <span className="interaction-captor"><span className="interaction-label">Captador</span><strong>{captor ?? 'Sem captador'}</strong></span>
                 </InteractionRow>
               })}
@@ -1998,7 +2014,7 @@ function InsightStat({ label, value, icon }: { label: string; value: number | st
 }
 
 /** Linha da lista de e-mails/cliques: foto, imóvel, data e o bloco de contato (children). */
-function InteractionRow({ interaction, property, children }: { interaction: PropertyInteraction; property?: Property; children: React.ReactNode }) {
+function InteractionRow({ interaction, property, onDelete, children }: { interaction: PropertyInteraction; property?: Property; onDelete?: () => void; children: React.ReactNode }) {
   const when = formatInteractionDate(interaction.occurred_at)
   const region = [interaction.property_neighborhood, interaction.property_city].filter(Boolean).join(' · ')
   return <li className="interaction-item">
@@ -2009,7 +2025,10 @@ function InteractionRow({ interaction, property, children }: { interaction: Prop
       {region && <small className="interaction-region"><MapPin size={10} />{region}{interaction.property_state ? ` - ${interaction.property_state}` : ''}</small>}
     </div>
     <div className="interaction-person">{children}</div>
-    <time className="interaction-when" dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
+    <div className="interaction-when">
+      <time dateTime={interaction.occurred_at}><strong>{when.date}</strong><span>{when.time}</span></time>
+      {onDelete && <button type="button" className="interaction-delete" onClick={onDelete} aria-label={`Apagar registro do imóvel excluído ${interaction.property_code}`} title="Apagar registro"><Trash2 size={13} /></button>}
+    </div>
   </li>
 }
 

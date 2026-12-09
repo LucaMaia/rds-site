@@ -220,6 +220,15 @@ export async function getPropertyInteractions(
   return interactions
 }
 
+/** Apaga registros de e-mail/clique. O banco só permite apagar os de imóveis já excluídos; devolve os ids apagados. */
+export async function deleteOrphanInteractions(ids: string[]): Promise<string[]> {
+  const client = requireSupabase()
+  if (!ids.length) return []
+  const { data, error } = await client.from('property_interactions').delete().in('id', ids).select('id')
+  if (error) throw error
+  return (data ?? []).map((row) => row.id)
+}
+
 export async function registerPropertyVisit(interaction: PropertyInteraction, type: Extract<PropertyInteractionType, 'visit_requested' | 'visit_completed'>): Promise<void> {
   const client = requireSupabase()
   const { error } = await client.from('property_interactions').insert({

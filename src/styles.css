@@ -1035,3 +1035,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .click-ranking .interaction-property.is-compact .interaction-thumb{width:44px;height:36px}
   .report-pagination{padding:12px 14px}
 }
+
+/* Apagar registros de imóveis excluídos */
+.interaction-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.interaction-clean-button{color:#a33e36;border-color:#e2c4c0}
+.interaction-clean-button:hover{background:#fbf1f0}
+.interaction-when time{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.interaction-list .interaction-when{flex-direction:row;align-items:center;justify-content:flex-end;gap:10px}
+.interaction-list .interaction-item{grid-template-columns:52px minmax(0,1.5fr) minmax(0,1fr) minmax(92px,auto)}
+.interaction-delete{flex:none;display:grid;place-items:center;width:28px;height:28px;border:1px solid #ece3e1;border-radius:50%;background:#fff;color:#a33e36;cursor:pointer}
+.interaction-delete:hover{background:#fbf1f0;border-color:#e2c4c0}
+@media (max-width:760px){
+  .interaction-results-head{flex-wrap:wrap}
+  .interaction-head-actions{width:100%;justify-content:stretch}
+  .interaction-head-actions .button{flex:1 1 auto;justify-content:center}
+  .interaction-list .interaction-item{grid-template-columns:48px minmax(0,1fr) auto}
+  .interaction-list .interaction-when{flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:6px}
+  .interaction-delete{width:30px;height:30px}
+}
