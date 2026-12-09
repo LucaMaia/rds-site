@@ -1105,5 +1105,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (max-width:1100px){
   .dashboard-charts.report-charts{grid-template-columns:1fr}
   .report-charts>.report-results-panel{grid-column:auto}
-  .report-charts>.report-captor-panel{height:auto;min-height:0;max-height:420px}
+  .report-charts>.report-captor-panel{height:auto;min-height:0;max-height:420px;order:-1}
 }
