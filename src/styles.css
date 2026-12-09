@@ -1093,3 +1093,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Relatórios: 3 indicadores */
 .metric-grid.report-metrics{grid-template-columns:repeat(3,1fr)}
 @media (max-width:760px){.metric-grid.report-metrics{grid-template-columns:repeat(2,1fr)}.metric-grid.report-metrics>:last-child{grid-column:1/-1}}
+
+/* Relatórios: resultados filtrados (maior) à esquerda, captadores à direita */
+.dashboard-charts.report-charts{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
+@media (max-width:1100px){.dashboard-charts.report-charts{grid-template-columns:1fr}}
