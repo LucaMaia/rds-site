@@ -1053,3 +1053,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .interaction-list .interaction-when{flex-direction:column;align-items:flex-end;justify-content:flex-start;gap:6px}
   .interaction-delete{width:30px;height:30px}
 }
+
+/* Configurações em acordeão (cada card abre/fecha sozinho; vários podem ficar abertos) */
+.settings-accordion>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;list-style:none;user-select:none;transition:background .15s}
+.settings-accordion>summary::-webkit-details-marker{display:none}
+.settings-accordion>summary:hover{background:#fcfbf8}
+.settings-accordion>summary>div{min-width:0}
+.settings-accordion:not([open])>summary p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.settings-accordion:not([open])>summary{border-bottom:0}
+.settings-accordion-icon{flex:none;color:#92938c;transition:transform .2s}
+.settings-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
+.settings-form.settings-accordion+.settings-form.settings-accordion{margin-top:12px}
