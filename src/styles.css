@@ -1095,5 +1095,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (max-width:760px){.metric-grid.report-metrics{grid-template-columns:repeat(2,1fr)}.metric-grid.report-metrics>:last-child{grid-column:1/-1}}
 
 /* Relatórios: resultados filtrados (maior) à esquerda, captadores à direita */
-.dashboard-charts.report-charts{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start}
-@media (max-width:1100px){.dashboard-charts.report-charts{grid-template-columns:1fr}}
+/* Mesmas 3 colunas e mesmo espaçamento dos indicadores de cima: resultados ocupam 2, captadores 1 */
+.dashboard-charts.report-charts{grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;align-items:stretch}
+.report-charts>.report-results-panel{grid-column:span 2}
+/* A altura é sempre a de Resultados filtrados; se tiver muitos captadores, a lista rola por dentro */
+.report-charts>.report-captor-panel{display:flex;flex-direction:column;height:0;min-height:100%}
+.report-captor-panel>.panel-heading{flex:none}
+.report-captor-panel>.status-chart{flex:1 1 auto;min-height:0;overflow-y:auto}
+@media (max-width:1100px){
+  .dashboard-charts.report-charts{grid-template-columns:1fr}
+  .report-charts>.report-results-panel{grid-column:auto}
+  .report-charts>.report-captor-panel{height:auto;min-height:0;max-height:420px}
+}
