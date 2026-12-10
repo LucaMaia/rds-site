@@ -73,6 +73,7 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
   function apply() {
     if (!report) return
     onApply(report.patch)
+    window.setTimeout(() => setApplied(''), 9000)
     setApplied(`${report.filled.length} campos preenchidos pelo texto.${report.missing.length ? ` Ficaram faltando ${report.missing.length}.` : ''} Confira tudo e marque as caixinhas antes de salvar.`)
     setOpen(false)
     setText('')
@@ -80,11 +81,8 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
   }
 
   return <>
-    <div className="text-import-bar">
-      <span className="text-import-bar-icon" aria-hidden="true"><FileText size={17} /></span>
-      <div><strong>Cadastro por texto</strong><span>{applied || 'Use a IA que preferir com o nosso prompt e importe tudo de uma vez.'}</span></div>
-      <button type="button" className="button button-dark text-import-open" onClick={start}><FileText size={14} /> Importar por texto</button>
-    </div>
+    <button type="button" className="editor-tool" onClick={start} title="Use a IA que preferir com o nosso prompt e importe tudo de uma vez"><FileText size={15} /><span>Importar por texto</span></button>
+    {applied && <div className="editor-tool-toast" role="status"><Check size={15} /><span>{applied}</span><button type="button" onClick={() => setApplied('')} aria-label="Fechar aviso"><X size={14} /></button></div>}
     {open && <div className="confirm-backdrop text-import-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}>
       <div className="confirm-dialog text-import-dialog" role="dialog" aria-modal="true" aria-labelledby="text-import-title">
         <button type="button" className="confirm-close" onClick={() => setOpen(false)} aria-label="Fechar"><X size={16} /></button>

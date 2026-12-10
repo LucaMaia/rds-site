@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, HelpCircle, Mic, MicOff, Undo2, X } from 'lucide-react'
+import { confirmAction } from './ConfirmDialog'
 import { applyDictationPunctuation, interpretSpeech, voiceFields, type VoiceContext } from '../lib/voiceCommands'
 
 /**
@@ -102,7 +103,7 @@ export function VoiceFill({ values, context, onApply }: {
 
   useEffect(() => () => { wantListening.current = false; recognitionRef.current?.abort() }, [])
 
-  if (!Recognition) return <div className="text-import-bar voice-bar is-unsupported"><span className="text-import-bar-icon" aria-hidden="true"><MicOff size={17} /></span><div><strong>Cadastro por voz</strong><span>Este navegador não tem reconhecimento de voz. Use o Google Chrome ou o Microsoft Edge para cadastrar falando.</span></div></div>
+  if (!Recognition) return <button type="button" className="editor-tool is-unsupported" onClick={() => void confirmAction({ title: 'Comando de voz indisponível', message: 'Este navegador não tem reconhecimento de voz. Para cadastrar falando, abra o painel no Google Chrome ou no Microsoft Edge.', confirmLabel: 'Entendi', cancelLabel: 'Fechar', tone: 'default' })}><MicOff size={15} /><span>Cadastrar por voz</span></button>
 
   function addLog(entries: Array<Omit<LogEntry, 'id'>>) {
     setLog((current) => [...entries.map((entry) => ({ ...entry, id: ++logId.current })).reverse(), ...current].slice(0, 8))
@@ -214,13 +215,7 @@ export function VoiceFill({ values, context, onApply }: {
   }
 
   return <>
-    <div className={`text-import-bar voice-bar${listening ? ' is-listening' : ''}`}>
-      <span className="text-import-bar-icon" aria-hidden="true"><Mic size={17} /></span>
-      <div><strong>Cadastro por voz</strong><span>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar.' : 'Ouvindo… fale a seção, o campo e o valor.') : 'Fale a seção, o campo e o valor, e o formulário vai sendo preenchido.'}</span></div>
-      {listening
-        ? <button type="button" className="button voice-stop text-import-open" onClick={stop}><MicOff size={14} /> Parar microfone</button>
-        : <button type="button" className="button button-dark text-import-open" onClick={start}><Mic size={14} /> Cadastrar por voz</button>}
-    </div>
+    <button type="button" className={`editor-tool${listening ? ' is-listening' : ''}`} onClick={listening ? stop : start} title={listening ? 'Parar o microfone' : 'Fale a seção, o campo e o valor, e o formulário vai sendo preenchido'}>{listening ? <MicOff size={15} /> : <Mic size={15} />}<span>{listening ? 'Parar microfone' : 'Cadastrar por voz'}</span></button>
     {open && <div className="voice-fill is-open"><div className="voice-panel" role="region" aria-label="Preenchimento por voz">
       <div className="voice-panel-head">
         <div><strong>Preencher por voz</strong><span className={listening ? 'voice-status is-on' : 'voice-status'}>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar' : 'Ouvindo… fale a seção, o campo e o valor') : 'Microfone desligado'}</span></div>

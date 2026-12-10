@@ -1296,3 +1296,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .voice-bar.is-listening{border-color:#d9c08c;background:linear-gradient(135deg,#f8efdb,#fff)}
 .voice-bar.is-listening .text-import-bar-icon{background:var(--gold);color:#fff;animation:voice-pulse 1.6s ease-out infinite}
 .voice-bar.is-unsupported{opacity:.75}
+/* Atalhos do cadastro (texto, voz, limpar) na linha do título */
+.editor-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.editor-tool{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 15px;border:1px solid #e2dccd;border-radius:999px;background:#fff;color:#33342e;font:600 11px "DM Sans",Arial,sans-serif;cursor:pointer;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+.editor-tool svg{flex:none;color:#8a6f3e}
+.editor-tool:hover{border-color:#b89c63;background:#fbf7ee}
+.editor-tool.is-listening{background:#a33e36;border-color:#a33e36;color:#fff;animation:voice-pulse 1.6s ease-out infinite}
+.editor-tool.is-listening svg{color:#fff}
+.editor-tool.danger{color:#a33e36;border-color:#efd3cf}
+.editor-tool.danger svg{color:#a33e36}
+.editor-tool.danger:hover{background:#fdf5f4;border-color:#d9a39c}
+.editor-tool.is-unsupported{opacity:.6}
+.editor-tool-toast{position:fixed;left:14px;right:14px;bottom:22px;margin:0 auto;max-width:460px;box-sizing:border-box;z-index:60;display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:12px;background:#24251f;color:#fff;font-size:12px;line-height:1.5;box-shadow:0 14px 40px rgba(0,0,0,.3)}
+.editor-tool-toast>svg{flex:none;margin-top:2px;color:#c9b181}
+.editor-tool-toast>span{flex:1}
+.editor-tool-toast>button{flex:none;border:0;background:none;color:#bdbdb5;cursor:pointer;padding:2px}
+@media (max-width:760px){
+  .editor-heading{flex-direction:column;align-items:stretch;gap:14px}
+  .editor-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .editor-tool{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:8px 4px;border-radius:12px;font-size:10px;white-space:normal;text-align:center;line-height:1.2}
+  .editor-tool svg{width:17px;height:17px}
+}
