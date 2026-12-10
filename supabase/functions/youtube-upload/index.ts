@@ -69,7 +69,7 @@ Deno.serve(async (request) => {
         },
         body: JSON.stringify({
           snippet: { title, description, categoryId: CATEGORY_TRAVEL_EVENTS, defaultLanguage: 'pt-BR', defaultAudioLanguage: 'pt-BR' },
-          status: { privacyStatus: 'unlisted', embeddable: true, selfDeclaredMadeForKids: false },
+          status: { privacyStatus: 'public', embeddable: true, selfDeclaredMadeForKids: false },
         }),
         signal: AbortSignal.timeout(30_000),
       })

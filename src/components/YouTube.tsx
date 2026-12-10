@@ -79,7 +79,7 @@ export function YouTubeChannelCard() {
         <span className={connection ? 'youtube-channel-icon is-on' : 'youtube-channel-icon'} aria-hidden="true"><Youtube size={20} /></span>
         <div className="youtube-channel-info">
           {state.loading ? <strong>Verificando conexão…</strong> : connection
-            ? <><strong>Conectado: {connection.channelTitle}</strong><span>Desde {new Date(connection.connectedAt).toLocaleString('pt-BR')}. Vídeos são enviados como “não listados”.</span></>
+            ? <><strong>Conectado: {connection.channelTitle}</strong><span>Desde {new Date(connection.connectedAt).toLocaleString('pt-BR')}. Vídeos são enviados como “públicos”.</span></>
             : <><strong>Nenhum canal conectado</strong><span>Um administrador do canal oficial clica em “Conectar canal”, escolhe a conta da imobiliária e permite o acesso.</span></>}
         </div>
         <div className="youtube-channel-actions">
@@ -213,7 +213,7 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
     {phase === 'ready' && file && <>
       <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
-      <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>não listado</strong> (só assiste quem tem o link). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
+      <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>público</strong> (aparece no canal e nas buscas do YouTube). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
       <div className="youtube-actions">
         <button type="button" className="button button-dark" onClick={() => void send()}><Upload size={14} /> {resumable ? 'Continuar envio' : 'Enviar para o YouTube'}</button>
         <button type="button" className="button button-outline" onClick={reset}>Trocar arquivo</button>
