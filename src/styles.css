@@ -1147,7 +1147,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .voice-actions{display:flex;gap:8px;padding:12px 14px;border-top:1px solid #efede8}
 .voice-actions .button{flex:1;justify-content:center;min-height:40px;border-radius:999px;gap:6px}
 .voice-stop{background:#a33e36;border-color:#a33e36;color:#fff}
-.voice-flash input,.voice-flash select,.check-field.voice-flash,.feature-picker.voice-flash{animation:voice-flash 2.6s ease-out}
+.voice-flash input,.voice-flash select,.voice-flash textarea,.check-field.voice-flash,.feature-picker.voice-flash{animation:voice-flash 2.6s ease-out}
 @keyframes voice-flash{0%,35%{box-shadow:0 0 0 3px rgba(168,142,96,.55);border-color:var(--gold);background-color:#fbf6ea}100%{box-shadow:0 0 0 0 rgba(168,142,96,0)}}
 @media (max-width:760px){
   .voice-fill{right:14px;bottom:14px}

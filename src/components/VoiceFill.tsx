@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, HelpCircle, Mic, MicOff, Undo2, X } from 'lucide-react'
-import { interpretSpeech, voiceFields, type VoiceContext } from '../lib/voiceCommands'
+import { applyDictationPunctuation, interpretSpeech, voiceFields, type VoiceContext } from '../lib/voiceCommands'
 
 /**
  * Preenchimento do cadastro de imóvel por comando de voz (teste).
@@ -36,16 +36,15 @@ type LogEntry = { id: number; ok: boolean; label: string; text: string }
 type UndoEntry = { previous: Record<string, unknown>; label: string }
 
 const examples = [
-  'Título do imóvel: apartamento com vista livre',
-  'Tipo do imóvel: apartamento',
-  'Status: publicado · Finalidade: venda',
-  'Captador: Sérgio · Corretor: Daniela',
-  'CEP: 7 0 6 7 3 0 0 0',
-  'Preço de venda: 1 milhão e 200 mil',
-  'Condomínio 1.100 · IPTU 3.500 por ano',
-  '3 quartos, 2 vagas, área total 95',
-  'Aceita financiamento: sim',
-  'Diferenciais: piscina e academia',
+  'Fale a seção e o campo para ser exato:',
+  '“Valores, no campo preço de venda, 1.500.000”',
+  '“Características básicas, campo andar, número 1”',
+  '“Dados do proprietário, campo nome do proprietário, João da Silva”',
+  '“Dados do proprietário, campo telefone, 61 99944 9411”',
+  '“Salas e área social, campo quantidade de salas, 2”',
+  '“Área íntima, campo quantidade de dormitórios, 3”',
+  '“Descrição completa: apartamento amplo vírgula sol da manhã ponto final”: continue falando que o texto vai sendo acrescentado; diga “fim da descrição” para encerrar',
+  'Atalhos: “preço de venda 1 milhão e 200 mil”, “condomínio 1.100 IPTU 3.500 por ano”, “status publicado”, “CEP 70673000”',
   '“Desfazer” apaga o último · “Parar” desliga',
 ]
 
@@ -76,7 +75,7 @@ function flashField(label: string) {
 
 export function VoiceFill({ values, context, onApply }: {
   values: Record<string, unknown>
-  context: Omit<VoiceContext, 'currentFeatures'>
+  context: VoiceContext
   onApply: (patch: Record<string, unknown>) => void
 }) {
   const Recognition = speechRecognitionConstructor()
@@ -93,6 +92,10 @@ export function VoiceFill({ values, context, onApply }: {
   const contextRef = useRef(context)
   const undoRef = useRef(undoStack)
   const logId = useRef(0)
+  // Ditado da descrição: depois de "descrição completa ...", o que for falado é acrescentado ao texto.
+  const dictatingDescription = useRef(false)
+  const [dictating, setDictating] = useState(false)
+  const setDictation = (on: boolean) => { dictatingDescription.current = on; setDictating(on) }
   valuesRef.current = values
   contextRef.current = context
   undoRef.current = undoStack
@@ -114,11 +117,31 @@ export function VoiceFill({ values, context, onApply }: {
   }
 
   function handleFinal(transcript: string) {
-    const result = interpretSpeech(transcript, { ...contextRef.current, currentFeatures: (valuesRef.current.features as string[] | undefined) ?? [] })
+    const result = interpretSpeech(transcript, contextRef.current, { strictStart: dictatingDescription.current })
     if (result.action === 'undo') { undo(); return }
-    if (result.action === 'stop') { stop(); return }
+    if (result.action === 'stop') { setDictation(false); stop(); return }
+    if (result.action === 'end-dictation') {
+      setDictation(false)
+      addLog([{ ok: true, label: 'Descrição', text: 'Ditado encerrado.' }])
+      return
+    }
     if (result.action === 'none') {
-      addLog([{ ok: false, label: 'Não reconheci o campo', text: `“${result.heard}”` }])
+      if (dictatingDescription.current) {
+        const previous = String(valuesRef.current.description ?? '')
+        const addition = applyDictationPunctuation(transcript.trim())
+        if (!addition) return
+        const startsSentence = !previous || /[.!?]\s*$/.test(previous) || previous.endsWith('\n')
+        const piece = startsSentence ? addition.charAt(0).toUpperCase() + addition.slice(1) : addition
+        const separator = !previous || previous.endsWith('\n') || addition.startsWith('\n') ? '' : ' '
+        const joined = `${previous.replace(/ +$/, '')}${separator}${piece}`
+        onApply({ description: joined })
+        valuesRef.current = { ...valuesRef.current, description: joined }
+        setUndoStack((current) => [...current, { previous: { description: previous }, label: 'Trecho da descrição' }])
+        addLog([{ ok: true, label: 'Descrição (continuação)', text: addition }])
+        window.setTimeout(() => flashField('Descrição completa'), 60)
+        return
+      }
+      addLog([{ ok: false, label: 'Não reconheci o campo', text: `“${result.heard}”. Diga a seção e o campo, ex.: “valores, campo preço de venda, 500 mil”.` }])
       return
     }
     const entries: Array<Omit<LogEntry, 'id'>> = []
@@ -132,6 +155,9 @@ export function VoiceFill({ values, context, onApply }: {
       entries.push({ ok: true, label: item.field.label.replace(/ \(.*\)$/, ''), text: item.display })
       lastLabel = item.field.label
     }
+    // Começar a descrição liga o ditado contínuo; qualquer outro campo desliga.
+    const okFields = result.results.filter((item) => item.ok).map((item) => item.ok ? item.field.key : '')
+    if (okFields.length) setDictation(okFields[okFields.length - 1] === 'description')
     addLog(entries)
     if (lastLabel) window.setTimeout(() => flashField(lastLabel), 60)
   }
@@ -180,6 +206,7 @@ export function VoiceFill({ values, context, onApply }: {
   }
 
   function stop() {
+    setDictation(false)
     wantListening.current = false
     recognitionRef.current?.stop()
     setListening(false)
@@ -189,7 +216,7 @@ export function VoiceFill({ values, context, onApply }: {
   return <div className={`voice-fill${open ? ' is-open' : ''}`}>
     {open && <div className="voice-panel" role="region" aria-label="Preenchimento por voz">
       <div className="voice-panel-head">
-        <div><strong>Preencher por voz</strong><span className={listening ? 'voice-status is-on' : 'voice-status'}>{listening ? 'Ouvindo… fale o campo e o valor' : 'Microfone desligado'}</span></div>
+        <div><strong>Preencher por voz</strong><span className={listening ? 'voice-status is-on' : 'voice-status'}>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar' : 'Ouvindo… fale a seção, o campo e o valor') : 'Microfone desligado'}</span></div>
         <button type="button" className="voice-icon-button" onClick={() => setShowHelp((current) => !current)} aria-label="Ver exemplos" title="Exemplos"><HelpCircle size={16} /></button>
         <button type="button" className="voice-icon-button" onClick={() => { stop(); setOpen(false) }} aria-label="Fechar"><X size={16} /></button>
       </div>
@@ -198,7 +225,7 @@ export function VoiceFill({ values, context, onApply }: {
       {interim && <p className="voice-interim">“{interim}”</p>}
       <ul className="voice-log" aria-live="polite">
         {log.map((entry) => <li key={entry.id} className={entry.ok ? 'is-ok' : 'is-error'}>{entry.ok ? <Check size={13} /> : <X size={13} />}<span><strong>{entry.label}</strong>{entry.text}</span></li>)}
-        {!log.length && !interim && <li className="voice-empty">Ex.: “preço de venda 1 milhão e 200 mil”. Os campos preenchidos piscam em dourado; confira tudo antes de salvar.</li>}
+        {!log.length && !interim && <li className="voice-empty">Ex.: “valores, no campo preço de venda, 1.500.000”. Os campos preenchidos piscam em dourado; confira tudo antes de salvar.</li>}
       </ul>
       <div className="voice-actions">
         <button type="button" className="button button-outline" onClick={undo} disabled={!undoStack.length}><Undo2 size={14} /> Desfazer</button>
