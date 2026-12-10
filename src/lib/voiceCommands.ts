@@ -226,7 +226,7 @@ function similarity(a: string, b: string): number {
   return shared ? 0.5 + 0.2 * shared / Math.max(wordsA.length, wordsB.length) : 0
 }
 
-function bestMatch<T>(heard: string, options: T[], label: (option: T) => string, minimum = 0.5): T | null {
+export function bestMatch<T>(heard: string, options: T[], label: (option: T) => string, minimum = 0.5): T | null {
   const value = normalize(heard)
   let best: { option: T; score: number } | null = null
   for (const option of options) {

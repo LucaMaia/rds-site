@@ -16,6 +16,7 @@ import { currency, numberValue, whatsappContactUrl, whatsappUrl, youtubeEmbed } 
 import { supabase } from './lib/supabase'
 import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
+import { TextImport } from './components/TextImport'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, rdsWatermark, WatermarkOverlay, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus } from './types'
@@ -845,6 +846,18 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [draftError, setDraftError] = useState('')
   const hadPendingPhotos = useRef(Boolean(initialDraft?.hadPendingPhotos))
   const [cepLookupStatus, setCepLookupStatus] = useState('')
+  const fillContext = useMemo(() => ({
+    propertyTypes,
+    statuses: statuses.map((status) => ({ value: status, label: statusNames[status] })),
+    captors: captors.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
+    brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
+  }), [captors, brokers])
+  function applyTextImport(patch: Record<string, unknown>) {
+    // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
+    if (typeof patch.zip_code === 'string' && (patch.address || patch.neighborhood)) lastZipCode.current = patch.zip_code.replace(/\D/g, '')
+    setValues((current) => ({ ...current, ...patch }))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const lastZipCode = useRef(String(initialDraft?.values.zip_code ?? property?.zip_code ?? '').replace(/\D/g, ''))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -1015,8 +1028,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const optionGroup = (label: string, key: 'infrastructure' | 'service_areas' | 'leisure_areas' | 'intimate_features' | 'closets' | 'floor_types', options: string[]) => <div className="property-option-group"><span className="form-label">{label}</span><div className="property-option-grid">{options.map((option) => <label className={values[key].includes(option) ? 'property-option selected' : 'property-option'} key={option}><input type="checkbox" checked={values[key].includes(option)} onChange={() => togglePropertyOption(key, option)} />{option}</label>)}</div></div>
   return <form className="admin-editor" onSubmit={submit}>
     {/* Comando de voz só no cadastro de imóvel novo; na edição não aparece, para não sobrescrever dados existentes. */}
-    {!property && <VoiceFill values={values as unknown as Record<string, unknown>} onApply={(patch) => setValues((current) => ({ ...current, ...patch }))} context={{ propertyTypes, statuses: statuses.map((status) => ({ value: status, label: statusNames[status] })), captors: captors.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })), brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })) }} />}
+    {!property && <VoiceFill values={values as unknown as Record<string, unknown>} onApply={(patch) => setValues((current) => ({ ...current, ...patch }))} context={fillContext} />}
     <div className="admin-page-heading editor-heading"><div><button type="button" className="back-button" onClick={onCancel}><ArrowLeft size={15} /> Todos os imóveis</button><h1>{property ? 'Editar imóvel' : 'Cadastrar imóvel'}</h1><p>Preencha os detalhes para manter sua carteira atualizada.</p></div></div>
+    {!property && <TextImport context={fillContext} onApply={applyTextImport} />}
     {!property && <div className="editor-clear-bar"><span>Começou um cadastro e quer recomeçar?</span><button type="button" className="button button-outline editor-clear-button" onClick={() => void clearNewPropertyForm()}><Trash2 size={14} /> Limpar campos</button></div>}
     <div className="admin-alert info-alert">{draftRestored ? 'Rascunho recuperado deste navegador. Ele será mantido por até 5 minutos após a última alteração.' : 'As alterações não salvas ficam guardadas neste navegador por até 5 minutos após a última alteração.'}{initialDraft?.hadPendingPhotos && ' As fotos locais selecionadas anteriormente precisam ser adicionadas novamente.'}</div>
     {draftError && <div className="admin-alert error-alert">{draftError}</div>}
