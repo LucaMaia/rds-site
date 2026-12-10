@@ -891,8 +891,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
   }), [captors, brokers])
   // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 16).
-  const youtubeTitle = `${[values.title.trim() || `${values.type} em ${values.neighborhood || values.city}`, values.code.trim()].filter(Boolean).join(' · ')} | RDS Imóveis`.slice(0, 100)
-  const youtubeDescription = [values.description?.trim(), `RDS Imóveis · ${window.location.origin}`].filter(Boolean).join('\n\n')
+  // No YouTube vão só o título e a descrição do imóvel (sem código, nome da imobiliária ou link do site).
+  const youtubeTitle = (values.title.trim() || [values.type, values.neighborhood || values.city].filter(Boolean).join(' em ')).slice(0, 100)
+  const youtubeDescription = values.description?.trim() ?? ''
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
     if (typeof patch.zip_code === 'string' && (patch.address || patch.neighborhood)) lastZipCode.current = patch.zip_code.replace(/\D/g, '')
