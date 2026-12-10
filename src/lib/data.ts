@@ -444,7 +444,7 @@ export async function saveTeamMember(kind: 'captor' | 'broker', member: Partial<
   }
 }
 
-export async function saveProperty(input: PropertyInput, id: string | null, photoFiles: File[], videoUrls: string[], links: PropertyLink[], keptImages: PropertyImage[] = [], duplicateImageUrls: string[] = [], activePortals: IntegrationPortal[] = []): Promise<void> {
+export async function saveProperty(input: PropertyInput, id: string | null, photoFiles: File[], videoUrls: string[], links: PropertyLink[], keptImages: PropertyImage[] = [], duplicateImageUrls: string[] = [], activePortals: IntegrationPortal[] = [], newId?: string): Promise<void> {
   const client = requireSupabase()
   // O rascunho do editor pode trazer campos que não são colunas (ex.: kenlo, de versões anteriores).
   const { code, kenlo: _kenlo, ...fields } = input as PropertyInput & { kenlo?: unknown }
@@ -452,7 +452,11 @@ export async function saveProperty(input: PropertyInput, id: string | null, phot
   const payload = code.trim() ? { ...fields, code: code.trim() } : fields
   const saved = id
     ? await client.from('properties').update(payload).eq('id', id).select('id').single()
-    : await client.from('properties').insert(payload).select('id').single()
+    // newId: o cadastro já reservou o id (o link do imóvel vai na descrição do vídeo do YouTube antes de salvar).
+    // upsert para que, se o salvamento falhar no meio e for repetido, não crie um imóvel duplicado.
+    : newId
+      ? await client.from('properties').upsert({ ...payload, id: newId }).select('id').single()
+      : await client.from('properties').insert(payload).select('id').single()
   if (saved.error) throw saved.error
   const propertyId = saved.data.id
 

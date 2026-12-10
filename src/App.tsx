@@ -20,7 +20,7 @@ import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, rdsWatermark, WatermarkOverlay, watermarkOf } from './components/Watermark'
-import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus } from './types'
+import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus, Purpose, SiteSettings } from './types'
 
 const regions = ['Guará', 'Águas Claras', 'Asa Sul', 'Asa Norte', 'Sudoeste', 'Noroeste', 'Lago Sul', 'Lago Norte', 'Taguatinga', 'Ceilândia', 'Samambaia', 'Vicente Pires', 'Park Sul', 'Jardim Botânico', 'Park Way', 'Sobradinho', 'Valparaíso', 'Cidade Ocidental', 'Planaltina', 'Paranoá', 'Itapoã', 'São Sebastião', 'Santa Maria', 'Recanto das Emas']
 const propertyTypes = ['Apartamento', 'Casa', 'Casa em condomínio', 'Cobertura', 'Kitnet', 'Terreno', 'Comercial', 'Chácara']
@@ -774,6 +774,77 @@ function clearPropertyEditorDraft(userId: string, propertyId: string | null) {
   }
 }
 
+// Id reservado para o imóvel novo (por aba): o link /imoveis/<id> vai no vídeo do YouTube antes de salvar.
+const pendingPropertyIdPrefix = 'rds:pending-property-id:'
+
+function pendingPropertyId(userId: string): string {
+  const key = `${pendingPropertyIdPrefix}${userId}`
+  try {
+    const saved = sessionStorage.getItem(key)
+    if (saved && /^[0-9a-f-]{36}$/i.test(saved)) return saved
+    const created = crypto.randomUUID()
+    sessionStorage.setItem(key, created)
+    return created
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
+function clearPendingPropertyId(userId: string) {
+  try { sessionStorage.removeItem(`${pendingPropertyIdPrefix}${userId}`) } catch { /* sem armazenamento: nada a limpar */ }
+}
+
+const youtubePurposeNames: Record<Purpose, string> = { VENDA: 'Venda', ALUGUEL: 'Aluguel', AMBOS: 'Venda e aluguel' }
+
+function youtubeHashtag(text: string): string {
+  const words = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean)
+  return words.length ? `#${words.map((word) => word[0].toUpperCase() + word.slice(1)).join('')}` : ''
+}
+
+/** Título e descrição do vídeo no YouTube: dados públicos do imóvel, link da página e contato da imobiliária (nunca endereço exato nem dados do proprietário). */
+function youtubeVideoTexts(values: PropertyInput, propertyUrl: string, settings: Pick<SiteSettings, 'company_name' | 'whatsapp' | 'instagram_url'>): { title: string; description: string } {
+  const company = settings.company_name.trim() || 'RDS Imóveis'
+  const place = [values.neighborhood.trim(), values.city.trim()].filter(Boolean).join(', ')
+  const baseTitle = values.title.trim() || [values.type, values.neighborhood || values.city].filter(Boolean).join(' em ')
+  const suffix = ` | ${company}`
+  const title = baseTitle.length + suffix.length <= 100 ? `${baseTitle}${suffix}` : baseTitle.slice(0, 100)
+  const area = values.private_area ?? values.total_area ?? values.land_area ?? null
+  const features = [
+    area ? `${String(area).replace('.', ',')} m²` : '',
+    values.bedrooms ? `${values.bedrooms} ${values.bedrooms === 1 ? 'quarto' : 'quartos'}${values.suites ? ` (${values.suites} ${values.suites === 1 ? 'suíte' : 'suítes'})` : ''}` : '',
+    values.parking_spaces ? `${values.parking_spaces} ${values.parking_spaces === 1 ? 'vaga' : 'vagas'}` : '',
+  ].filter(Boolean).join(' · ')
+  const prices = [
+    values.sale_price != null && values.purpose !== 'ALUGUEL' ? `Venda: ${currency(values.sale_price)}` : '',
+    values.rent_price != null && values.purpose !== 'VENDA' ? `Aluguel: ${currency(values.rent_price)}/mês` : '',
+    values.condo_fee ? `Condomínio: ${currency(values.condo_fee)}` : '',
+  ].filter(Boolean).join(' · ')
+  const head = [
+    `${baseTitle} – ${company}`,
+    [youtubePurposeNames[values.purpose], values.type, [place, values.state].filter(Boolean).join(' – ')].filter(Boolean).join(' · '),
+    `Fotos e todos os detalhes: ${propertyUrl}`,
+    '',
+    prices,
+    features,
+    values.code.trim() ? `Código do imóvel: ${values.code.trim()}` : '',
+  ].filter((line, index, all) => line !== '' || (index > 0 && all[index - 1] !== ''))
+  const contact = [
+    `Fale com a ${company}:`,
+    settings.whatsapp ? `WhatsApp: ${whatsappContactUrl(settings.whatsapp).split('?')[0]}` : '',
+    settings.instagram_url ? `Instagram: ${settings.instagram_url}` : '',
+    `Site: ${new URL(propertyUrl).origin}`,
+  ].filter(Boolean)
+  const tags = [youtubeHashtag(values.type), youtubeHashtag(values.neighborhood), youtubeHashtag(values.city), youtubeHashtag('Imóveis')].filter((tag, index, all) => tag && all.indexOf(tag) === index).join(' ')
+  // O YouTube recusa < e > e aceita até 5.000 bytes: a descrição do imóvel é cortada antes, para o link e o contato sempre irem.
+  const body = (values.description ?? '').replace(/[<>]/g, '').trim()
+  const fixed = [head.join('\n'), contact.join('\n'), tags].join('\n\n')
+  const room = Math.max(0, 4600 - new TextEncoder().encode(fixed).length)
+  let cut = body
+  while (new TextEncoder().encode(cut).length > room) cut = cut.slice(0, Math.max(0, cut.length - 100))
+  const description = [head.join('\n').trim(), cut === body ? body : `${cut.trim()}…`, contact.join('\n'), tags].filter(Boolean).join('\n\n')
+  return { title, description: description.replace(/[<>]/g, '') }
+}
+
 function clearUserPropertyEditorDrafts(userId: string) {
   try {
     const prefix = `${propertyEditorDraftPrefix}${userId}:`
@@ -796,6 +867,14 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const draftKey = propertyEditorDraftKey(userId, property?.id ?? null)
   const [initialDraft] = useState(() => readPropertyEditorDraft(userId, property?.id ?? null))
   const [values, setValues] = useState<PropertyInput>(() => ({ ...propertyInput(property), ...initialDraft?.values }))
+  // Imóvel novo já nasce com o id reservado: assim o vídeo do YouTube leva o link certo antes de salvar.
+  const [savedPropertyId] = useState(() => property?.id ?? pendingPropertyId(userId))
+  const [siteSettings, setSiteSettings] = useState({ company_name: 'RDS Imóveis', whatsapp: '', instagram_url: '' })
+  useEffect(() => {
+    let active = true
+    getSiteSettings().then((settings) => { if (active) setSiteSettings(settings) }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
   const [images, setImages] = useState<PropertyImage[]>(() => initialDraft?.images ?? property?.property_images ?? [])
   const [photos, setPhotos] = useState<File[]>([])
   const [photoPreviewUrls, setPhotoPreviewUrls] = useState<string[]>([])
@@ -891,9 +970,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
   }), [captors, brokers])
   // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 16).
-  // No YouTube vão só o título e a descrição do imóvel (sem código, nome da imobiliária ou link do site).
-  const youtubeTitle = (values.title.trim() || [values.type, values.neighborhood || values.city].filter(Boolean).join(' em ')).slice(0, 100)
-  const youtubeDescription = values.description?.trim() ?? ''
+  const youtube = youtubeVideoTexts(values, `${window.location.origin}/imoveis/${savedPropertyId}`, siteSettings)
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
     if (typeof patch.zip_code === 'string' && (patch.address || patch.neighborhood)) lastZipCode.current = patch.zip_code.replace(/\D/g, '')
@@ -1058,8 +1135,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
         owner_name: values.owner_name?.trim() || null,
         owner_phone: values.owner_phone?.trim() || null,
       }
-      await saveProperty(propertyValues, property?.id ?? null, photos, videoUrls, links, images, [], activePortals)
+      await saveProperty(propertyValues, property?.id ?? null, photos, videoUrls, links, images, [], activePortals, property ? undefined : savedPropertyId)
       clearPropertyEditorDraft(userId, property?.id ?? null)
+      if (!property) clearPendingPropertyId(userId)
       setSuccess('Imóvel salvo com sucesso.')
       onSaved()
     } catch (reason) {
@@ -1127,7 +1205,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       {photos.map((file, index) => <div className="managed-image" key={`${file.name}-${index}`}><img src={photoPreviewUrls[index]} alt={file.name} /><span>Nova foto</span><button type="button" onClick={() => setPhotos((current) => current.filter((_, fileIndex) => fileIndex !== index))} aria-label="Remover nova foto"><Trash2 size={14} /></button></div>)}
     </div></section>
     <section className="form-section form-section-compact"><div className="wm-compact">{(images[0]?.url ?? photoPreviewUrls[0]) && <div className="wm-compact-frame"><img src={images[0]?.url ?? photoPreviewUrls[0]} alt="Prévia da foto principal com a logo" /><WatermarkOverlay settings={rdsWatermark} /></div>}<div><span className="wm-compact-number">15</span><strong>Logo da RDS nas imagens</strong><p>Aplicada automaticamente em todas as fotos, no canto inferior direito, com 30% de opacidade. No site é exibida por cima da foto; nos portais (XML) as fotos já vão com a logo.</p></div></div></section>
-    <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Cole links do YouTube (um por linha) ou envie um vídeo do computador</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label><YouTubeUpload defaultTitle={youtubeTitle} description={youtubeDescription} onUploaded={(url) => setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url)} /></section>
+    <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Cole links do YouTube (um por linha) ou envie um vídeo do computador</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url) => setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url)} /></section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Links externos</h2><p>Tour virtual, redes sociais ou outros portais</p></div></div><div className="link-editor-list">{links.map((link, index) => <div className="link-editor-row" key={link.id || `new-${index}`}><input placeholder="Nome do link" value={link.name} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><input placeholder="URL https://" value={link.url} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /><input placeholder="URL da imagem / logotipo (opcional)" value={link.image_url ?? ''} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, image_url: event.target.value || null } : item))} /><label className="check-field"><input type="checkbox" checked={link.is_public} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, is_public: event.target.checked } : item))} />Público</label><button type="button" className="icon-button" onClick={() => moveLink(index, -1)} aria-label="Mover link para cima"><ArrowUp size={14} /></button><button type="button" className="icon-button" onClick={() => moveLink(index, 1)} aria-label="Mover link para baixo"><ArrowDown size={14} /></button><button type="button" className="icon-button danger" onClick={() => setLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Excluir link"><Trash2 size={16} /></button></div>)}<button type="button" className="add-link" onClick={() => setLinks((current) => [...current, { id: '', property_id: property?.id ?? '', name: '', url: '', image_url: null, is_public: true, display_order: current.length }])}><Plus size={16} /> Adicionar link</button></div></section>
     <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
       <p className="integration-notice">Cada portal tem o próprio arquivo XML, atualizado automaticamente. Entram apenas imóveis salvos, com status Publicado e com os dados exigidos pelo portal.</p>

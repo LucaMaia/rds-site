@@ -212,7 +212,8 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
 
     {phase === 'ready' && file && <>
       <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <p className="youtube-note">Vão para o YouTube só o <strong>título</strong> e a <strong>descrição</strong> do imóvel. O vídeo é enviado como <strong>não listado</strong> (só assiste quem tem o link). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
+      <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
+      <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>não listado</strong> (só assiste quem tem o link). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
       <div className="youtube-actions">
         <button type="button" className="button button-dark" onClick={() => void send()}><Upload size={14} /> {resumable ? 'Continuar envio' : 'Enviar para o YouTube'}</button>
         <button type="button" className="button button-outline" onClick={reset}>Trocar arquivo</button>
