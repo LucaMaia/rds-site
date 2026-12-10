@@ -2126,6 +2126,11 @@ function PortalTransmissions() {
   const paginatedRows = filteredRows.slice((currentPage - 1) * 10, currentPage * 10)
   const levelCounts = portalHighlightLevels.map(([level, label]) => [label, (listings ?? []).filter(({ integration }) => (integration.nivel_destaque ?? 'basico') === level).length] as const)
 
+  function clearSearch() {
+    searchRequest.current++
+    setSelectedPortal(''); setSearchedPortal(''); setListings(null); setSearching(false)
+    setFilters({ query: '', level: '' }); setError(''); setSuccess('')
+  }
   async function runSearch(event: React.FormEvent) {
     event.preventDefault()
     if (!selectedPortal) { setError('Selecione um portal para pesquisar.'); return }
@@ -2165,9 +2170,10 @@ function PortalTransmissions() {
       <form className="admin-filters portal-search-form" onSubmit={(event) => void runSearch(event)}>
         <select required value={selectedPortal} onChange={(event) => setSelectedPortal(event.target.value as IntegrationPortal | '')} aria-label="Portal imobiliário"><option value="">Selecione o portal *</option>{(Object.keys(portalNames) as IntegrationPortal[]).map((portal) => <option key={portal} value={portal}>{portalNames[portal]}</option>)}</select>
         <button type="submit" className="button button-dark" disabled={searching}><Search size={15} />{searching ? 'Pesquisando...' : 'Pesquisar'}</button>
+        {(selectedPortal || listings !== null || searching) && <button type="button" className="clear-button" onClick={clearSearch}><X size={14} /> Limpar</button>}
       </form>
       {listings === null ? <div className="table-empty portal-search-hint">{searching ? 'Consultando imóveis...' : 'Selecione um portal e clique em Pesquisar para ver os imóveis vinculados.'}</div> : <>
-        {listings.length > 0 && <div className="admin-filters"><label className="admin-search"><Search size={16} /><input value={filters.query} onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))} placeholder="Buscar por código, título ou local" /></label><select value={filters.level} onChange={(event) => setFilters((current) => ({ ...current, level: event.target.value }))} aria-label="Filtrar por nível"><option value="">Todos os níveis</option>{portalHighlightLevels.map(([level, label]) => <option key={level} value={level}>{label}</option>)}</select></div>}
+        {listings.length > 0 && <div className="admin-filters"><label className="admin-search"><Search size={16} /><input value={filters.query} onChange={(event) => setFilters((current) => ({ ...current, query: event.target.value }))} placeholder="Buscar por código, título ou local" /></label><select value={filters.level} onChange={(event) => setFilters((current) => ({ ...current, level: event.target.value }))} aria-label="Filtrar por nível"><option value="">Todos os níveis</option>{portalHighlightLevels.map(([level, label]) => <option key={level} value={level}>{label}</option>)}</select>{(filters.query || filters.level) && <button type="button" className="clear-button" onClick={() => setFilters({ query: '', level: '' })}>Limpar filtros</button>}</div>}
         <div className="listing-count">{searchedPortal && portalNames[searchedPortal]}: {filteredRows.length} imóveis encontrados{listings.length > 0 && ` · ${levelCounts.map(([label, count]) => `${label}: ${count}`).join(' · ')}`}</div>
         <div className="table-scroll"><table className="property-table portal-table"><thead><tr><th>Imóvel</th><th>Situação no portal</th><th>Status do imóvel</th><th>Atualizado em</th><th>Nível do anúncio</th></tr></thead><tbody>
           {paginatedRows.map(({ property, integration }) => {
