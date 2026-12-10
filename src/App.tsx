@@ -1797,8 +1797,8 @@ function AdminPage() {
             <InsightStat label="Mais clicado" value={whatsappClickCounts[0]?.interaction.property_code ?? '—'} icon={<BadgeCheck size={16} />} />
             <InsightStat label="Último clique" value={reportWhatsAppInteractions[0] ? formatInteractionDate(reportWhatsAppInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
-          {whatsappClickCounts.length > 0 && <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>Imóveis com mais cliques</h3><p>Os 8 imóveis mais procurados pelo WhatsApp no recorte</p></div></div>
+          {whatsappClickCounts.length > 0 && <details className="admin-panel interaction-results-card click-ranking-accordion">
+            <summary className="interaction-results-head"><div><h3>Imóveis com mais cliques</h3><p>Os 8 imóveis mais procurados pelo WhatsApp no recorte{whatsappClickCounts[0] ? ` · 1º ${whatsappClickCounts[0].interaction.property_code} (${whatsappClickCounts[0].count} ${whatsappClickCounts[0].count === 1 ? 'clique' : 'cliques'})` : ''}</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
             <ol className="click-ranking">
               {whatsappClickCounts.slice(0, 8).map(({ interaction, count }, index) => <li key={interaction.property_code}>
                 <span className="click-rank">{index + 1}</span>
@@ -1806,7 +1806,7 @@ function AdminPage() {
                 <div className="click-bar"><div className="bar-track"><div className="bar-fill" style={{ width: `${count / maxWhatsAppClicks * 100}%` }} /></div><strong>{count} {count === 1 ? 'clique' : 'cliques'}</strong></div>
               </li>)}
             </ol>
-          </div>}
+          </details>}
           <div className="admin-panel interaction-results-card">
             <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp', 'all')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [

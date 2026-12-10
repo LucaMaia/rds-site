@@ -1154,3 +1154,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .voice-panel{max-height:min(460px,calc(100vh - 110px))}
   .voice-fab{width:54px;height:54px}
 }
+
+/* Cliques no WhatsApp: ranking em acordeão (fechado ao entrar) */
+.click-ranking-accordion>summary{cursor:pointer;list-style:none;user-select:none;transition:background .15s}
+.click-ranking-accordion>summary::-webkit-details-marker{display:none}
+.click-ranking-accordion>summary:hover{background:#fcfbf8}
+.click-ranking-accordion:not([open])>summary{border-bottom:0}
+.click-ranking-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
+@media (max-width:760px){.click-ranking-accordion>summary{flex-direction:row;align-items:center}}
