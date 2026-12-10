@@ -819,7 +819,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [videos, setVideos] = useState(() => initialDraft?.videos ?? (property?.property_videos ?? []).map((video) => video.url).join('\n'))
   const [links, setLinks] = useState<PropertyLink[]>(() => initialDraft?.links ?? property?.property_links ?? [])
   const [activePortals, setActivePortals] = useState<IntegrationPortal[]>(() => initialDraft?.activePortals ?? property?.integrations?.filter((integration) => integration.ativo).map((integration) => integration.portal) ?? [])
-  const [draftRestored] = useState(Boolean(initialDraft))
+  const [draftRestored, setDraftRestored] = useState(Boolean(initialDraft))
   const dfMissing = dfImoveisMissingFields({ ...values, code: values.code || 'novo' })
   const wimoveisMissing = wimoveisMissingFields({
     ...values,
@@ -943,6 +943,21 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       }
     })
   }
+  /** Só no cadastro de imóvel novo: limpa tudo o que foi digitado e o rascunho deste navegador. Nada salvo é apagado. */
+  async function clearNewPropertyForm() {
+    if (!await confirmAction({
+      title: 'Limpar o cadastro?',
+      message: <><p>Você tem certeza que quer apagar tudo o que foi preenchido neste cadastro?</p><p>Isso limpa <strong>somente os campos desta tela</strong> e o rascunho guardado neste navegador, para você começar do zero. Nenhum imóvel já salvo é apagado.</p><p>Fotos, vídeos e links adicionados aqui também saem da tela.</p></>,
+      confirmLabel: 'Limpar campos',
+    })) return
+    clearPropertyEditorDraft(userId, null)
+    hadPendingPhotos.current = false
+    lastZipCode.current = ''
+    setValues(propertyInput(null))
+    setImages([]); setPhotos([]); setVideos(''); setLinks([]); setActivePortals([]); setExpandedPortals([])
+    setCepLookupStatus(''); setError(''); setSuccess(''); setDraftRestored(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   function moveImage(index: number, direction: number) {
     const target = index + direction
     if (target < 0 || target >= images.length) return
@@ -1002,6 +1017,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     {/* Comando de voz só no cadastro de imóvel novo; na edição não aparece, para não sobrescrever dados existentes. */}
     {!property && <VoiceFill values={values as unknown as Record<string, unknown>} onApply={(patch) => setValues((current) => ({ ...current, ...patch }))} context={{ propertyTypes, statuses: statuses.map((status) => ({ value: status, label: statusNames[status] })), captors: captors.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })), brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })) }} />}
     <div className="admin-page-heading editor-heading"><div><button type="button" className="back-button" onClick={onCancel}><ArrowLeft size={15} /> Todos os imóveis</button><h1>{property ? 'Editar imóvel' : 'Cadastrar imóvel'}</h1><p>Preencha os detalhes para manter sua carteira atualizada.</p></div></div>
+    {!property && <div className="editor-clear-bar"><span>Começou um cadastro e quer recomeçar?</span><button type="button" className="button button-outline editor-clear-button" onClick={() => void clearNewPropertyForm()}><Trash2 size={14} /> Limpar campos</button></div>}
     <div className="admin-alert info-alert">{draftRestored ? 'Rascunho recuperado deste navegador. Ele será mantido por até 5 minutos após a última alteração.' : 'As alterações não salvas ficam guardadas neste navegador por até 5 minutos após a última alteração.'}{initialDraft?.hadPendingPhotos && ' As fotos locais selecionadas anteriormente precisam ser adicionadas novamente.'}</div>
     {draftError && <div className="admin-alert error-alert">{draftError}</div>}
     {property?.kenlo && <div className="admin-alert info-alert">Imóvel importado do Kenlo{property.kenlo.property_code ? ` (código ${property.kenlo.property_code})` : ''}. Título, tipo, finalidade, endereço, valores, áreas, cômodos, características, descrição, fotos e vídeos são substituídos pelos dados do Kenlo sempre que o anúncio mudar lá — faça essas alterações no Kenlo. Status, destaque, exclusividade, marca d'água, captador, corretor e portais continuam sendo definidos aqui.{property.kenlo.removed_at ? ' Este anúncio não está mais ativo no Kenlo.' : ''}</div>}

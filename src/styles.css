@@ -1162,3 +1162,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .click-ranking-accordion:not([open])>summary{border-bottom:0}
 .click-ranking-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
 @media (max-width:760px){.click-ranking-accordion>summary{flex-direction:row;align-items:center}}
+
+/* Cadastro novo: limpar os campos digitados */
+.editor-clear-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px dashed #e2d9c6;border-radius:var(--radius-small);background:#fdfbf6;font-size:11px;color:#6c6d66}
+.editor-clear-button{min-height:34px;padding:0 16px;border-radius:999px;border-color:#e2c4c0;color:#a33e36;background:#fff;gap:6px;white-space:nowrap}
+.editor-clear-button:hover{background:#fbf1f0;border-color:#a33e36}
+@media (max-width:760px){.editor-clear-bar{flex-direction:column;align-items:stretch;text-align:center}.editor-clear-button{justify-content:center;min-height:42px}}
