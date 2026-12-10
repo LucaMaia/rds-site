@@ -47,10 +47,10 @@ async function watermarkLayer(logo: Buffer, logoWidth: number) {
 }
 
 /** Devolve a foto em JPEG com a logo da RDS aplicada como no site. */
-export async function applyWatermark(photo: Buffer, logo: Buffer): Promise<Buffer> {
+export async function applyWatermark(photo: Buffer, logo: Buffer, maxSide = MAX_SIDE, quality = 85): Promise<Buffer> {
   const resized = await sharp(photo, { failOn: 'none' })
     .rotate()
-    .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
+    .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
     .flatten({ background: '#ffffff' })
     .toBuffer({ resolveWithObject: true })
   const { width, height } = resized.info
@@ -80,6 +80,6 @@ export async function applyWatermark(photo: Buffer, logo: Buffer): Promise<Buffe
 
   return sharp(resized.data)
     .composite([{ input, raw: { width: layerWidth, height: layerHeight, channels: 4 }, left, top }])
-    .jpeg({ quality: 85, mozjpeg: true })
+    .jpeg({ quality, mozjpeg: true })
     .toBuffer()
 }

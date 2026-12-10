@@ -38,7 +38,9 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const [photo, logo] = await Promise.all([source.arrayBuffer().then((data) => Buffer.from(data)), loadLogo(url.origin)])
-    const output = await applyWatermark(photo, logo)
+    // ?w=og: versão menor para a prévia de links (WhatsApp recusa imagens muito pesadas). Sem o parâmetro, igual aos portais.
+    const preview = url.searchParams.get('w') === 'og'
+    const output = preview ? await applyWatermark(photo, logo, 1200, 78) : await applyWatermark(photo, logo)
     return new Response(new Uint8Array(output), {
       status: 200,
       headers: {

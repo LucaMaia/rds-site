@@ -17,6 +17,10 @@
       "destination": "/api/foto?path=:path*"
     },
     {
+      "source": "/imoveis/:id",
+      "destination": "/api/imovel?id=:id"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
