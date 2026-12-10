@@ -1107,3 +1107,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .report-charts>.report-results-panel{grid-column:auto}
   .report-charts>.report-captor-panel{height:auto;min-height:0;max-height:420px;order:-1}
 }
+
+/* Portais: botões de limpar e cancelar busca */
+.portal-clear-button{min-height:36px;padding:0 16px;border-radius:999px;border-color:#d9d2c2;color:#6b5a3a;background:#fff;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.portal-clear-button:hover{background:#f6f2e9;border-color:var(--gold);color:#4f4128}
+.portal-clear-button svg{color:var(--gold)}
+.portal-cancel-search{margin-top:8px;min-height:38px;padding:0 22px;border-radius:999px;background:#fff;border-color:#d9d2c2;color:#4b4c45}
+.portal-cancel-search:hover{background:#f6f2e9;border-color:var(--gold)}
+@media (max-width:760px){.portal-search-form>.portal-clear-button{width:100%;justify-content:center;min-height:42px}}
