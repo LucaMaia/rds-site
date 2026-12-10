@@ -1372,3 +1372,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .youtube-preview { margin: 4px 0 8px; font-size: 13px; }
 .youtube-preview summary { cursor: pointer; color: var(--muted, #666); }
 .youtube-preview pre { margin: 8px 0 0; padding: 10px 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 12.5px; line-height: 1.5; background: rgba(0,0,0,.035); border-radius: 8px; }
+
+/* Diferenciais (Características básicas): grade alinhada como as outras listas de opções, em vez de itens soltos à esquerda */
+.feature-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px}
+.feature-option{min-height:36px;cursor:pointer}
+@media (max-width:520px){.feature-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Fotografias no celular: "Baixar todas as fotos" com a mesma largura do quadro "Adicionar fotografias" */
+@media (max-width:760px){
+  .photo-download-bar{flex-direction:column;align-items:stretch}
+  .photo-download-bar .button{width:100%;justify-content:center;min-height:46px}
+  .photo-download-bar small{flex:none;text-align:center}
+}
