@@ -1386,3 +1386,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 /* O cadastro voltou a ter 2 colunas no celular: os diferenciais ocupam a linha inteira (antes ficavam presos na 1ª coluna) */
 .admin-editor .admin-form-grid>.feature-picker,.admin-editor .admin-form-grid>.check-group{grid-column:1/-1}
+
+.youtube-terms a{color:inherit;text-decoration:underline}

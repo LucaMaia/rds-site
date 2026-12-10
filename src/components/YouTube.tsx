@@ -91,6 +91,8 @@ export function YouTubeChannelCard() {
       {!state.loading && state.error && <div className="admin-alert error-alert">{state.error}</div>}
       {message && <div className={`admin-alert ${message.tone === 'success' ? 'success-alert' : 'error-alert'}`} role="status">{message.text}</div>}
       <p className="integration-notice">Os vídeos vão direto do computador para o YouTube; o site guarda apenas o link. Enquanto a auditoria do YouTube não for aprovada, os vídeos enviados pelo sistema ficam privados.</p>
+      {/* Exigência das políticas da API do YouTube (III.A): mostrar os Termos do YouTube, a Política do Google e como revogar o acesso. */}
+      <p className="integration-notice youtube-terms">Este recurso usa os Serviços de API do YouTube. Ao conectar o canal, você concorda com os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a> e com a <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de Privacidade do Google</a>. Veja também a nossa <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a>. Para revogar o acesso a qualquer momento, use “Desconectar” acima ou as <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">permissões da sua Conta Google</a>.</p>
     </div>
   </details>
 }
@@ -212,6 +214,7 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
 
     {phase === 'ready' && file && <>
       <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <p className="youtube-note youtube-terms">Ao enviar, você concorda com os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>.</p>
       <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
       <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>público</strong> (aparece no canal e nas buscas do YouTube). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
       <div className="youtube-actions">
