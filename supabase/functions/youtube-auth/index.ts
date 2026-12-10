@@ -1,3 +1,6 @@
+// ⚠️ DESATIVADO (10/12/2026): integração com o YouTube guardada para uso futuro, sem uso no sistema.
+// Para reativar: descomentar os pontos marcados "DESATIVADA" em src/App.tsx, as entradas youtube-* em
+// supabase/config.toml e publicar de novo: supabase functions deploy youtube-auth youtube-upload.
 // Conexão única do canal oficial da imobiliária no YouTube (OAuth 2.0).
 //
 // POST { action: 'start' }       → (admin) devolve a URL da tela "Permitir?" do Google.

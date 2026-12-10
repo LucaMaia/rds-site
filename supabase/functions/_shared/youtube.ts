@@ -1,3 +1,6 @@
+// ⚠️ DESATIVADO (10/12/2026): integração com o YouTube guardada para uso futuro, sem uso no sistema.
+// Para reativar: descomentar os pontos marcados "DESATIVADA" em src/App.tsx, as entradas youtube-* em
+// supabase/config.toml e publicar de novo: supabase functions deploy youtube-auth youtube-upload.
 // Utilitários comuns das funções youtube-auth e youtube-upload.
 // Segredos (Supabase → Edge Functions → Secrets): YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_STATE_SECRET.
 // Nenhum desses valores (nem o refresh token) é devolvido ao navegador.

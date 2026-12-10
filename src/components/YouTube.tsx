@@ -1,3 +1,6 @@
+// ⚠️ DESATIVADO (10/12/2026): integração com o YouTube guardada para uso futuro, sem uso no sistema.
+// Para reativar: descomentar os pontos marcados "DESATIVADA" em src/App.tsx, as entradas youtube-* em
+// supabase/config.toml e publicar de novo: supabase functions deploy youtube-auth youtube-upload.
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Check, ChevronDown, Pause, Play, Upload, X, Youtube } from 'lucide-react'
