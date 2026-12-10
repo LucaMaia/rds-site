@@ -89,17 +89,27 @@ export function buildImportPrompt(context: VoiceContext): string {
   const blockLines = importFields.map((field) => `${field.label}:${field.hint ? ` (${field.hint})` : ''}`)
 
   return [
-    'Você vai me ajudar a cadastrar um imóvel no site da RDS Imóveis. Depois destas instruções, vou mandar as informações do imóvel do meu jeito.',
+    'INSTRUÇÕES PARA A IA — ASSISTENTE DE CADASTRO DE IMÓVEIS DA RDS IMÓVEIS',
     '',
-    'REGRAS',
-    '1. Antes de montar o cadastro, confira se eu informei TODOS os itens obrigatórios da lista abaixo.',
-    '2. Se faltar algum item obrigatório, NÃO monte o cadastro ainda. Responda listando exatamente o que está faltando e avise: "Se você seguir sem essas informações, o cadastro provavelmente não vai preencher todos os campos." Só monte o cadastro quando eu mandar o que falta ou disser para seguir mesmo assim; nesse caso escreva NÃO INFORMADO nesses itens.',
-    '3. Nunca invente dados: preços, endereço, metragens, quantidades, nomes e telefones só podem vir do que eu escrevi. O que eu não informar fica como NÃO INFORMADO.',
-    '4. Você PODE e DEVE melhorar a redação do Título (curto, atrativo, até 80 caracteres) e da Descrição (texto de anúncio, organizado em parágrafos, sem exageros e sem inventar características).',
-    '5. Nos itens com opções, use exatamente uma das opções listadas, escrita igual.',
-    '6. Valores e números: só algarismos, sem R$, sem pontos de milhar (ex.: 1500000). Use vírgula para decimais (ex.: 85,5). Telefone com DDD. CEP com 8 números.',
-    '7. Não inclua diferenciais, infraestrutura, lazer, armários, pisos, fotos, vídeos nem links: isso eu marco direto no site.',
-    `8. Entregue o cadastro dentro de um bloco de código, começando com a linha "${blockStart}" e terminando com "${blockEnd}". Uma informação por linha, no formato "Item: valor", sem negrito e sem comentários dentro do bloco. A Descrição é sempre o último item e pode ter vários parágrafos.`,
+    'Você vai transformar as informações que eu der sobre um imóvel no MODELO DE CADASTRO que está no final desta mensagem. Eu vou copiar a sua resposta e colar no sistema da RDS, que só entende esse modelo. O trabalho tem 2 etapas:',
+    '',
+    'ETAPA 1 — AGORA',
+    'Não gere nada ainda. Responda apenas: "Pronto! Me conte as informações do imóvel do seu jeito."',
+    '',
+    'ETAPA 2 — QUANDO EU MANDAR AS INFORMAÇÕES',
+    '1. Confira se eu informei todos os ITENS OBRIGATÓRIOS (lista abaixo).',
+    '2. Se faltar algum, NÃO gere o modelo ainda. Liste exatamente o que falta e avise: "Se você seguir sem essas informações, o cadastro provavelmente não vai preencher todos os campos." Só gere o modelo quando eu mandar o que falta ou disser para seguir mesmo assim; nesse caso, escreva NÃO INFORMADO nesses itens.',
+    '3. Com tudo certo, responda SOMENTE com o MODELO DE CADASTRO preenchido, dentro de um bloco de código. Mantenha as linhas na mesma ordem e com os mesmos nomes de item do modelo, sem negrito, sem tópicos e sem texto antes ou depois do bloco.',
+    '4. NUNCA escreva um novo prompt, um resumo ou uma lista de orientações: a resposta é o modelo preenchido.',
+    '5. Se eu pedir ajustes depois, devolva o modelo completo de novo, já corrigido.',
+    '',
+    'REGRAS DE PREENCHIMENTO',
+    '- Nunca invente dados: preços, endereço, metragens, quantidades, nomes e telefones só podem vir do que eu disser. O que eu não informar fica NÃO INFORMADO.',
+    '- Melhore a redação do Título (curto e atrativo, até 80 caracteres) e da Descrição (texto de anúncio em parágrafos, sem exageros e sem inventar características).',
+    '- Nos itens com opções, use exatamente uma das OPÇÕES PERMITIDAS, escrita igual.',
+    '- Valores e números: só algarismos, sem R$ e sem pontos de milhar (ex.: 1500000). Decimais com vírgula (ex.: 85,5). Telefone com DDD. CEP com 8 números.',
+    '- Não inclua diferenciais, infraestrutura, lazer, armários, pisos, fotos, vídeos nem links: isso é marcado direto no site.',
+    '- A Descrição é sempre o último item e pode ter vários parágrafos.',
     '',
     'ITENS OBRIGATÓRIOS (cobre se faltarem)',
     ...required.map((label) => `- ${label}`),
@@ -111,12 +121,12 @@ export function buildImportPrompt(context: VoiceContext): string {
     '- Subtipo no DF Imóveis (depende do Tipo no DF Imóveis):',
     ...subtypeLines,
     '',
-    'FORMATO DA RESPOSTA',
+    'MODELO DE CADASTRO (preencha depois do ":" de cada linha e devolva dentro de um bloco de código)',
     blockStart,
     ...blockLines,
     blockEnd,
     '',
-    'Agora aguarde: vou mandar as informações do imóvel.',
+    'Lembre-se: agora é a ETAPA 1. Responda só que está pronto e aguarde as informações do imóvel.',
   ].join('\n')
 }
 
@@ -230,21 +240,34 @@ function resolveValue(field: ImportField, value: string, context: VoiceContext, 
 /** Lê o texto devolvido pela IA. Aceita o bloco com ou sem os marcadores, com negrito, travessões etc. */
 export function parseImportText(input: string, context: VoiceContext): ImportReport {
   const clean = input.replace(/\r\n?/g, '\n').replace(/```[a-z]*\n?/gi, '').replace(/\*\*|__/g, '')
-  const startIndex = clean.search(/=+\s*cadastro\s+rds\s*=+/i)
-  const foundBlock = startIndex >= 0
-  let body = foundBlock ? clean.slice(startIndex).replace(/^.*\n?/, '') : clean
-  const endIndex = body.search(/=+\s*fim\s*=+/i)
-  if (endIndex >= 0) body = body.slice(0, endIndex)
-
+  // O marcador só vale quando está sozinho na linha (uma menção a ele no meio de um texto não conta).
+  const start = /^[ \t>`]*=+\s*cadastro\s+rds\s*=+[ \t`]*$/im.exec(clean)
+  let body = start ? clean.slice(start.index + start[0].length) : clean
+  const end = /^[ \t>`]*=+\s*fim\s*=+[ \t`]*$/im.exec(body)
+  if (end) body = body.slice(0, end.index)
   const raw = new Map<ImportField, string>()
-  let current: ImportField | null = null
-  for (const line of body.split('\n')) {
-    // A Descrição é o último item: depois dela, todas as linhas fazem parte do texto.
-    if (current?.kind === 'longtext') { raw.set(current, `${raw.get(current) ?? ''}\n${line}`); continue }
-    const match = /^\s*(?:[-*•]\s*)?([^:\n]{2,70}?)\s*:\s*(.*)$/.exec(line)
-    const field = match ? lookupField(match[1]) : undefined
-    if (field && match) { current = field; raw.set(field, match[2]) }
+  const readLines = (text: string, strictBlock: boolean) => {
+    raw.clear()
+    let current: ImportField | null = null
+    for (const line of text.split('\n')) {
+      const heading = /^\s*#{1,6}\s+(.+?)\s*:?\s*$/.exec(line)
+      if (current?.kind === 'longtext') {
+        // Dentro do bloco, a Descrição vai até o fim. Fora dele, para no próximo título (## ...).
+        if (!strictBlock && heading) { current = null; continue }
+        raw.set(current, `${raw.get(current) ?? ''}\n${line}`)
+        continue
+      }
+      const headingField = heading ? lookupField(heading[1]) : undefined
+      if (headingField?.kind === 'longtext') { current = headingField; raw.set(headingField, ''); continue }
+      const match = /^\s*(?:[-*•]\s*|\d+[.)]\s*)?([^:\n]{2,70}?)\s*:\s*(.*)$/.exec(line)
+      const field = match ? lookupField(match[1]) : undefined
+      if (field && match) { current = field; raw.set(field, match[2]) }
+    }
   }
+  readLines(body, Boolean(start))
+  // Bloco vazio ou fora do padrão: tenta ler o texto inteiro.
+  if (start && raw.size === 0) readLines(clean, false)
+  const foundBlock = Boolean(start) && raw.size > 0
 
   const patch: Record<string, unknown> = {}
   const filled: ImportReport['filled'] = []

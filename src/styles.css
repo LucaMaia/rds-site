@@ -1289,3 +1289,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .text-import-group.filled li{flex-direction:column;gap:1px}
   .text-import-group.filled li strong{text-align:left;white-space:normal}
 }
+.text-import-step p b{color:#33342e;font-weight:600}
+.text-import-warning.soft{background:#f5f2e9;color:#6b5734}
+.text-import-warning code{font-size:11px}

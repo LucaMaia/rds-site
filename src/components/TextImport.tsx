@@ -63,7 +63,7 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
     if (!text.trim()) { setError('Cole a resposta da IA ou envie o arquivo .txt antes de conferir.'); return }
     const result = parseImportText(text, context)
     if (!result.filled.length && !result.invalid.length) {
-      setError(result.foundBlock ? 'O bloco foi encontrado, mas nenhum item veio preenchido.' : 'Não encontrei o cadastro nesse texto. Confira se colou a resposta completa da IA, com as linhas "=== CADASTRO RDS ===" e "=== FIM ===".')
+      setError(result.foundBlock ? 'O bloco foi encontrado, mas nenhum item veio preenchido.' : 'Não encontrei nenhuma informação de cadastro nesse texto. Confira se colou a resposta da IA com o modelo preenchido (entre "=== CADASTRO RDS ===" e "=== FIM ==="). Se a IA devolveu outra coisa, peça: “devolva o modelo de cadastro preenchido”.')
       return
     }
     setError('')
@@ -93,20 +93,27 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
           <section className="text-import-step">
             <span className="text-import-step-number">1</span>
             <div>
-              <strong>Copie o prompt padrão</strong>
-              <p>Cole numa IA de sua preferência (ChatGPT, Gemini, Claude…) e, em seguida, mande tudo sobre o imóvel: tipo, endereço, valores, metragem, quartos, proprietário, captador e como quer a descrição. Se faltar algo importante, a própria IA vai te avisar.</p>
+              <strong>Copie o prompt padrão e envie para a IA</strong>
+              <p>Abra a IA que preferir (ChatGPT, Gemini, Claude…), cole o prompt e envie <b>sozinho</b>, sem as informações do imóvel. A IA vai responder que está pronta e aguardando.</p>
               <div className="text-import-actions">
-                <button type="button" className={`button ${copied ? 'button-dark' : 'button-outline'}`} onClick={() => void copyPrompt()}>{copied ? <><Check size={14} /> Prompt copiado</> : <><ClipboardCopy size={14} /> Copiar prompt</>}</button>
+                <button type="button" className={`button ${copied ? 'button-dark' : 'button-outline'}`} onClick={() => void copyPrompt()}>{copied ? <><Check size={14} /> Prompt copiado</> : <><ClipboardCopy size={14} /> Copiar prompt padrão</>}</button>
               </div>
-              <details className="text-import-preview"><summary>Ver o prompt</summary><pre>{prompt}</pre></details>
+              <details className="text-import-preview"><summary>Ver o prompt que será copiado</summary><pre>{prompt}</pre></details>
               <textarea ref={promptRef} hidden readOnly value={prompt} aria-hidden="true" />
             </div>
           </section>
           <section className="text-import-step">
             <span className="text-import-step-number">2</span>
             <div>
-              <strong>Traga a resposta da IA</strong>
-              <p>Cole aqui o bloco que começa com <code>=== CADASTRO RDS ===</code> ou envie um arquivo <code>.txt</code>.</p>
+              <strong>Conte o imóvel para a IA</strong>
+              <p>Na mesma conversa, escreva (ou fale) do seu jeito: tipo, endereço, valores, metragem, quartos, banheiros, vagas, proprietário, captador e como quer a descrição. Se faltar algo importante, a IA pergunta. No fim, ela devolve o modelo preenchido, começando com <code>=== CADASTRO RDS ===</code> e terminando com <code>=== FIM ===</code>.</p>
+            </div>
+          </section>
+          <section className="text-import-step">
+            <span className="text-import-step-number">3</span>
+            <div>
+              <strong>Cole aqui a resposta da IA</strong>
+              <p>Copie o bloco que a IA devolveu e cole abaixo, ou envie em um arquivo <code>.txt</code>.</p>
               <textarea className="text-import-input" value={text} onChange={(event) => setText(event.target.value)} placeholder={'=== CADASTRO RDS ===\nTítulo: ...\nTipo de imóvel: ...\n...\n=== FIM ==='} />
               <div className="text-import-actions">
                 <label className="button button-outline text-import-file"><Upload size={14} /> Enviar arquivo .txt<input type="file" accept=".txt,text/plain" onChange={(event) => { void loadFile(event.target.files?.[0]); event.target.value = '' }} /></label>
@@ -117,6 +124,7 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
           {error && <div className="admin-alert error-alert">{error}</div>}
         </>}
         {report && <div className="text-import-report">
+          {!report.foundBlock && <div className="text-import-warning soft"><AlertTriangle size={16} /><p>O texto não veio no modelo padrão (<code>=== CADASTRO RDS ===</code>), mas conseguimos ler parte dele. Confira com atenção. Da próxima vez, peça para a IA “devolver o modelo de cadastro preenchido”.</p></div>}
           {(report.missing.length > 0 || report.invalid.length > 0) && <div className="text-import-warning"><AlertTriangle size={16} /><p>{report.missing.length > 0 && <>Ficaram faltando informações importantes. Você pode voltar na IA, completar e colar de novo, ou preencher esses campos à mão depois.</>}{report.missing.length === 0 && <>Alguns itens não foram reconhecidos e não serão preenchidos.</>}</p></div>}
           {report.missing.length > 0 && <div className="text-import-group missing"><h3>Faltando ({report.missing.length})</h3><ul>{report.missing.map((label) => <li key={label}>{label}</li>)}</ul></div>}
           {report.invalid.length > 0 && <div className="text-import-group invalid"><h3>Não reconhecidos ({report.invalid.length})</h3><ul>{report.invalid.map((item) => <li key={item.label}><strong>{item.label}:</strong> “{item.value}” · {item.message}</li>)}</ul></div>}
