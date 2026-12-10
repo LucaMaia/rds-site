@@ -1210,3 +1210,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .admin-form-grid>.span-2{grid-column:1/-1}
   .admin-form-grid>.exclusive-field,.admin-form-grid>.check-field.check-inline,.admin-form-grid>.check-group{grid-column:1/-1}
 }
+
+/* Cadastro: listas de marcar (06, 07, 08, 11, 12) em acordeão, fechadas por padrão */
+.form-section-accordion>summary{cursor:pointer;list-style:none;user-select:none;align-items:center}
+.form-section-accordion>summary::-webkit-details-marker{display:none}
+.form-section-accordion>summary>div{flex:1;min-width:0}
+.admin-editor .form-section-accordion:not([open])>summary{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.form-section-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
+.form-section-accordion>summary:hover h2{color:#8a6f3e}
+.form-section-heading>.accordion-count{font-family:inherit;flex:none;padding:3px 10px;border-radius:999px;background:#f3efe5;color:#7d6943;font-size:9px;font-weight:600;white-space:nowrap}
