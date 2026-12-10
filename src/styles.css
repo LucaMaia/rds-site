@@ -1317,3 +1317,53 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .editor-tool{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:8px 4px;border-radius:12px;font-size:10px;white-space:normal;text-align:center;line-height:1.2}
   .editor-tool svg{width:17px;height:17px}
 }
+/* Integração com o YouTube (Configurações e seção 16 do cadastro) */
+.youtube-channel{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.youtube-channel-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f1f0eb;color:#9a9b94}
+.youtube-channel-icon.is-on{background:#fdecea;color:#c4302b}
+.youtube-channel-info{flex:1;min-width:200px;display:flex;flex-direction:column;gap:3px}
+.youtube-channel-info strong{font-size:13px;color:#33342e}
+.youtube-channel-info span{font-size:11px;color:#6c6d66;line-height:1.5}
+.youtube-channel-actions{display:flex;gap:8px;flex-wrap:wrap}
+.youtube-channel-actions .button{border-radius:999px;min-height:38px;padding:0 16px}
+.youtube-disconnect{color:#a33e36}
+.youtube-channel~.admin-alert{margin-top:12px}
+.youtube-channel~.integration-notice{margin-top:12px}
+.youtube-upload{margin-top:12px;padding:14px;border:1px dashed #e2d9c6;border-radius:var(--radius-small);background:#fdfbf6;display:flex;flex-direction:column;gap:10px}
+.youtube-upload.is-disabled{flex-direction:row;align-items:flex-start;gap:9px;font-size:11px;line-height:1.55;color:#6c6d66}
+.youtube-upload.is-disabled svg{flex:none;margin-top:2px;color:#9a9b94}
+.youtube-upload-head{display:flex;align-items:flex-start;gap:9px}
+.youtube-upload-head>svg{flex:none;margin-top:2px;color:#c4302b}
+.youtube-upload-head div{display:flex;flex-direction:column;gap:2px}
+.youtube-upload-head strong{font-size:12px;color:#33342e}
+.youtube-upload-head span{font-size:10.5px;color:#7a7b74}
+.youtube-pick{position:relative;align-self:flex-start;border-radius:999px;min-height:38px;padding:0 16px;gap:7px;cursor:pointer}
+.youtube-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.youtube-file{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid #ece7da;border-radius:8px;background:#fff;font-size:11.5px}
+.youtube-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#33342e;font-weight:500}
+.youtube-file-size{flex:none;color:#7a7b74}
+.youtube-note{margin:0;font-size:11px;line-height:1.55;color:#6c6d66;display:flex;gap:6px;align-items:flex-start}
+.youtube-note svg{flex:none;margin-top:2px;color:#a06a1c}
+.youtube-actions{display:flex;flex-wrap:wrap;gap:8px}
+.youtube-actions .button{border-radius:999px;min-height:38px;padding:0 16px;gap:7px}
+.youtube-cancel{color:#a33e36}
+.youtube-progress{height:8px;border-radius:999px;background:#ece9df;overflow:hidden}
+.youtube-progress span{display:block;height:100%;background:linear-gradient(90deg,#c9b181,#a88e60);transition:width .3s ease}
+.youtube-done .admin-alert{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 8px}
+.youtube-done .youtube-note{margin-bottom:8px}
+@media (max-width:760px){
+  .youtube-actions .button,.youtube-channel-actions .button,.youtube-pick{flex:1;justify-content:center;min-height:44px}
+  .youtube-pick{align-self:stretch}
+}
+/* Página de política de privacidade */
+.legal-page{max-width:760px;margin:0 auto;padding:70px 22px 70px;color:#4f504a;font-size:14px;line-height:1.75}
+.legal-page h1{font:500 38px/1.2 var(--serif);color:#26271f;margin:10px 0 6px}
+.legal-page h2{font:500 21px var(--serif);color:#26271f;margin:34px 0 8px}
+.legal-page ul{padding-left:20px;margin:8px 0}
+.legal-page li{margin:6px 0}
+.legal-page a{color:#8a6f3e;text-decoration:underline}
+.legal-updated{font-size:12px;color:#8a8b84;margin:0 0 10px}
+.footer-bottom a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.youtube-settings{padding:16px 20px 18px}
+.youtube-settings>.integration-notice{margin-bottom:0}
+@media (max-width:760px){.youtube-settings{padding:14px 16px 16px}}

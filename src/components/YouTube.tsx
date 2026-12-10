@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { AlertTriangle, Check, ChevronDown, Pause, Play, Upload, X, Youtube } from 'lucide-react'
+import { confirmAction } from './ConfirmDialog'
+import {
+  disconnectYouTube, formatBytes, forgetUploadSession, getYouTubeConnection, getYouTubeVideoStatus, openUploadSession, savedUploadSession,
+  startYouTubeConnection, uploadVideoFile, validateVideoFile, YouTubeError, youtubeConnectionErrors, youtubeWatchUrl, type YouTubeConnection,
+} from '../lib/youtube'
+
+type ConnectionState = { loading: true } | { loading: false; connection: YouTubeConnection | null; error?: string }
+
+function useYouTubeConnection(): [ConnectionState, () => void] {
+  const [state, setState] = useState<ConnectionState>({ loading: true })
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    let active = true
+    getYouTubeConnection()
+      .then((connection) => { if (active) setState({ loading: false, connection }) })
+      .catch((reason: unknown) => { if (active) setState({ loading: false, connection: null, error: reason instanceof Error ? reason.message : 'Não foi possível ler a conexão do YouTube.' }) })
+    return () => { active = false }
+  }, [version])
+  return [state, () => setVersion((current) => current + 1)]
+}
+
+/** Cartão em Configurações: conectar (uma vez) ou desconectar o canal oficial. */
+export function YouTubeChannelCard() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [state, reload] = useYouTubeConnection()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
+  const result = searchParams.get('youtube')
+  const [open, setOpen] = useState(Boolean(result))
+
+  useEffect(() => {
+    if (!result) return
+    const reason = searchParams.get('motivo') ?? ''
+    setMessage(result === 'conectado'
+      ? { tone: 'success', text: 'Canal do YouTube conectado! Já é possível enviar vídeos pelo cadastro de imóveis.' }
+      : { tone: 'error', text: youtubeConnectionErrors[reason] ?? youtubeConnectionErrors.google })
+    setOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('youtube')
+    next.delete('motivo')
+    setSearchParams(next, { replace: true })
+  }, [result, searchParams, setSearchParams])
+
+  async function connect() {
+    setBusy(true); setMessage(null)
+    try {
+      await startYouTubeConnection()
+    } catch (reason) {
+      setMessage({ tone: 'error', text: reason instanceof Error ? reason.message : 'Não foi possível iniciar a conexão.' })
+      setBusy(false)
+    }
+  }
+
+  async function disconnect() {
+    const confirmed = await confirmAction({
+      title: 'Desconectar o canal do YouTube?',
+      message: <><p>Você tem certeza que quer desconectar o canal <strong>{!state.loading && state.connection?.channelTitle}</strong>?</p><p>Os vídeos já enviados e os links salvos nos imóveis <strong>continuam funcionando</strong>. Só não será possível enviar vídeos novos pelo sistema até conectar de novo.</p></>,
+      confirmLabel: 'Desconectar',
+    })
+    if (!confirmed) return
+    setBusy(true); setMessage(null)
+    try {
+      await disconnectYouTube()
+      setMessage({ tone: 'success', text: 'Canal desconectado.' })
+      reload()
+    } catch (reason) {
+      setMessage({ tone: 'error', text: reason instanceof Error ? reason.message : 'Não foi possível desconectar.' })
+    } finally { setBusy(false) }
+  }
+
+  const connection = state.loading ? null : state.connection
+  return <details className="admin-panel settings-form settings-accordion" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="panel-heading"><div><h2>Canal do YouTube</h2><p>Conecte uma única vez o canal oficial para enviar vídeos direto pelo cadastro de imóveis.</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
+    <div className="settings-accordion-body youtube-settings">
+      <div className="youtube-channel">
+        <span className={connection ? 'youtube-channel-icon is-on' : 'youtube-channel-icon'} aria-hidden="true"><Youtube size={20} /></span>
+        <div className="youtube-channel-info">
+          {state.loading ? <strong>Verificando conexão…</strong> : connection
+            ? <><strong>Conectado: {connection.channelTitle}</strong><span>Desde {new Date(connection.connectedAt).toLocaleString('pt-BR')}. Vídeos são enviados como “não listados”.</span></>
+            : <><strong>Nenhum canal conectado</strong><span>Um administrador do canal oficial clica em “Conectar canal”, escolhe a conta da imobiliária e permite o acesso.</span></>}
+        </div>
+        <div className="youtube-channel-actions">
+          {connection
+            ? <><button type="button" className="button button-outline" disabled={busy} onClick={() => void connect()}>Reconectar</button><button type="button" className="button button-outline youtube-disconnect" disabled={busy} onClick={() => void disconnect()}>Desconectar</button></>
+            : <button type="button" className="button button-dark" disabled={busy || state.loading} onClick={() => void connect()}>{busy ? 'Abrindo o Google…' : 'Conectar canal'}</button>}
+        </div>
+      </div>
+      {!state.loading && state.error && <div className="admin-alert error-alert">{state.error}</div>}
+      {message && <div className={`admin-alert ${message.tone === 'success' ? 'success-alert' : 'error-alert'}`} role="status">{message.text}</div>}
+      <p className="integration-notice">Os vídeos vão direto do computador para o YouTube; o site guarda apenas o link. Enquanto a auditoria do YouTube não for aprovada, os vídeos enviados pelo sistema ficam privados.</p>
+    </div>
+  </details>
+}
+
+type Phase = 'idle' | 'ready' | 'uploading' | 'paused' | 'done' | 'error'
+
+/** Seção 16 do cadastro: envia um arquivo de vídeo ao canal e devolve o link para o campo de vídeos. */
+export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defaultTitle: string; description: string; onUploaded: (url: string) => void }) {
+  const [state] = useYouTubeConnection()
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [file, setFile] = useState<File | null>(null)
+  const [title, setTitle] = useState('')
+  const [progress, setProgress] = useState({ sent: 0, total: 0 })
+  const [error, setError] = useState('')
+  const [videoId, setVideoId] = useState('')
+  const [processing, setProcessing] = useState('')
+  const controller = useRef<AbortController | null>(null)
+  const resumable = Boolean(file && savedUploadSession(file))
+
+  // Evita fechar a página no meio do envio.
+  useEffect(() => {
+    if (phase !== 'uploading') return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [phase])
+
+  useEffect(() => () => controller.current?.abort(), [])
+
+  // Depois do envio, acompanha o processamento do YouTube por até ~15 minutos.
+  useEffect(() => {
+    if (!videoId) return
+    let active = true
+    let attempts = 0
+    const check = async () => {
+      attempts += 1
+      try {
+        const status = await getYouTubeVideoStatus(videoId)
+        if (!active) return
+        if (!status.found) setProcessing('O YouTube ainda está registrando o vídeo…')
+        else if (status.uploadStatus === 'rejected' || status.uploadStatus === 'failed') { setProcessing(`O YouTube recusou o vídeo (${status.rejectionReason ?? status.failureReason ?? 'motivo não informado'}). Remova o link e tente outro arquivo.`); return }
+        else if (status.processingStatus === 'succeeded' || status.uploadStatus === 'processed') {
+          setProcessing(status.privacyStatus === 'private' ? 'Vídeo pronto, mas PRIVADO: o YouTube mantém privados os vídeos enviados pelo sistema até a aprovação da auditoria.' : 'Vídeo processado e pronto para assistir.')
+          return
+        } else setProcessing('O YouTube está processando o vídeo. O link já está no campo; pode salvar o imóvel normalmente.')
+      } catch {
+        if (active) setProcessing('Não foi possível consultar o processamento agora. O link já está no campo; pode salvar o imóvel normalmente.')
+      }
+      if (active && attempts < 45) timer = window.setTimeout(() => void check(), 20_000)
+    }
+    let timer = window.setTimeout(() => void check(), 5_000)
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [videoId])
+
+  function choose(next: File | undefined) {
+    if (!next) return
+    const problem = validateVideoFile(next)
+    setError(problem ?? '')
+    if (problem) { setPhase('idle'); setFile(null); return }
+    setFile(next)
+    setTitle(savedUploadSession(next)?.title ?? defaultTitle)
+    setProgress({ sent: 0, total: next.size })
+    setPhase('ready')
+  }
+
+  async function send(retried = false) {
+    if (!file) return
+    const abort = new AbortController()
+    controller.current = abort
+    setError(''); setPhase('uploading')
+    try {
+      const resume = Boolean(savedUploadSession(file))
+      const uploadUrl = await openUploadSession(file, title.trim() || defaultTitle, description)
+      const id = await uploadVideoFile(file, uploadUrl, { signal: abort.signal, resume, onProgress: (sent, total) => setProgress({ sent, total }) })
+      setVideoId(id)
+      onUploaded(youtubeWatchUrl(id))
+      setPhase('done')
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') { setPhase('paused'); return }
+      // Não deu para retomar a sessão: recomeça numa sessão nova (não duplica: o vídeo só é criado ao terminar).
+      if (reason instanceof YouTubeError && reason.code === 'restart' && !retried) {
+        forgetUploadSession(file)
+        if (controller.current === abort) controller.current = null
+        void send(true)
+        return
+      }
+      if (reason instanceof YouTubeError && (reason.code === 'expired' || reason.code === 'restart')) forgetUploadSession(file)
+      setError(reason instanceof Error ? reason.message : 'Não foi possível enviar o vídeo.')
+      setPhase('error')
+    } finally {
+      if (controller.current === abort) controller.current = null
+    }
+  }
+
+  async function cancel() {
+    const confirmed = await confirmAction({ title: 'Cancelar o envio do vídeo?', message: 'Você tem certeza que quer cancelar? O que já foi enviado será descartado e nenhum vídeo será criado no canal.', confirmLabel: 'Cancelar envio', cancelLabel: 'Continuar enviando' })
+    if (!confirmed) return
+    controller.current?.abort()
+    if (file) forgetUploadSession(file)
+    reset()
+  }
+
+  function reset() {
+    setPhase('idle'); setFile(null); setError(''); setProgress({ sent: 0, total: 0 }); setVideoId(''); setProcessing('')
+  }
+
+  if (state.loading) return null
+  if (!state.connection) return <div className="youtube-upload is-disabled"><Youtube size={16} aria-hidden="true" /><span>Para enviar vídeos do computador direto ao YouTube, um administrador precisa conectar o canal oficial em <strong>Configurações → Canal do YouTube</strong>. Enquanto isso, cole o link acima normalmente.</span></div>
+
+  const percent = progress.total ? Math.floor(progress.sent / progress.total * 100) : 0
+  return <div className="youtube-upload">
+    <div className="youtube-upload-head"><Youtube size={16} aria-hidden="true" /><div><strong>Enviar vídeo do computador para o YouTube</strong><span>Canal: {state.connection.channelTitle} · o link entra sozinho no campo acima</span></div></div>
+
+    {(phase === 'idle' || phase === 'error') && !file && <label className="button button-outline youtube-pick"><Upload size={14} /> Escolher vídeo<input type="file" accept="video/*,.mp4,.m4v,.mov,.avi,.wmv,.mkv,.webm,.mpeg,.mpg,.3gp,.flv" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
+
+    {file && phase !== 'done' && <div className="youtube-file">
+      <span className="youtube-file-name">{file.name}</span><span className="youtube-file-size">{formatBytes(file.size)}</span>
+    </div>}
+
+    {phase === 'ready' && file && <>
+      <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <p className="youtube-note">Será publicado como <strong>não listado</strong>: só assiste quem tem o link (site e portais). A descrição do imóvel vai junto.</p>
+      <div className="youtube-actions">
+        <button type="button" className="button button-dark" onClick={() => void send()}><Upload size={14} /> {resumable ? 'Continuar envio' : 'Enviar para o YouTube'}</button>
+        <button type="button" className="button button-outline" onClick={reset}>Trocar arquivo</button>
+      </div>
+    </>}
+
+    {(phase === 'uploading' || phase === 'paused' || (phase === 'error' && file)) && <>
+      <div className="youtube-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
+      <p className="youtube-note">{phase === 'uploading' ? `Enviando… ${percent}% (${formatBytes(progress.sent)} de ${formatBytes(progress.total)}). Não feche esta página.` : phase === 'paused' ? `Pausado em ${percent}%. O envio continua de onde parou.` : `Parou em ${percent}%.`}</p>
+      <div className="youtube-actions">
+        {phase === 'uploading'
+          ? <button type="button" className="button button-outline" onClick={() => controller.current?.abort()}><Pause size={14} /> Pausar</button>
+          : <button type="button" className="button button-dark" onClick={() => void send()}><Play size={14} /> {phase === 'error' ? 'Tentar novamente' : 'Continuar envio'}</button>}
+        <button type="button" className="button button-outline youtube-cancel" onClick={() => void cancel()}><X size={14} /> Cancelar</button>
+      </div>
+    </>}
+
+    {phase === 'done' && <div className="youtube-done">
+      <div className="admin-alert success-alert"><Check size={14} /> Vídeo enviado! O link foi adicionado em “Links de vídeo”. <strong>Clique em Salvar</strong> para vincular ao imóvel.</div>
+      {processing && <p className="youtube-note"><AlertTriangle size={13} /> {processing}</p>}
+      <div className="youtube-actions"><a className="button button-outline" href={youtubeWatchUrl(videoId)} target="_blank" rel="noreferrer">Abrir no YouTube</a><button type="button" className="button button-outline" onClick={reset}>Enviar outro vídeo</button></div>
+    </div>}
+
+    {error && <div className="admin-alert error-alert" role="alert">{error}</div>}
+  </div>
+}

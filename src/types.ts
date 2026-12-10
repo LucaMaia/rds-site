@@ -305,6 +305,10 @@ export interface Database {
       public_site_settings: DbTable<SiteSettings>
     }
     Functions: {
+      youtube_connection_status: {
+        Args: Record<string, never>
+        Returns: Array<{ channel_title: string; connected_at: string }>
+      }
       move_team_member: {
         Args: {
           p_from_kind: string

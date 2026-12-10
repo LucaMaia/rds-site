@@ -17,6 +17,7 @@ import { supabase } from './lib/supabase'
 import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
+import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, rdsWatermark, WatermarkOverlay, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus } from './types'
@@ -107,8 +108,45 @@ function Footer() {
       <div><span className="footer-title">Explore</span><Link to="/imoveis">Todos os imóveis</Link><Link to="/imoveis?finalidade=VENDA">Comprar</Link><Link to="/imoveis?finalidade=ALUGUEL">Alugar</Link></div>
       <div><span className="footer-title">Fale com a gente</span>{settings.whatsapp && <a href={whatsappContactUrl(settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp</a>}{settings.instagram_url && <a href={settings.instagram_url} target="_blank" rel="noreferrer">Instagram</a>}{settings.contact_email && <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}{settingsError && <span className="footer-settings-error">Contato temporariamente indisponível.</span>}{!settings.whatsapp && !settings.contact_email && !settingsError && <span>Configure seus canais de contato</span>}</div>
     </div>
-    <div className="footer-bottom"><span>© {new Date().getFullYear()} RDS Imóveis</span><span>Brasília · Distrito Federal</span></div>
+    <div className="footer-bottom"><span>© {new Date().getFullYear()} RDS Imóveis</span><span><Link to="/privacidade">Política de privacidade</Link> · Brasília · Distrito Federal</span></div>
   </footer>
+}
+
+/** Política de privacidade (exigida pelo Google para a integração com o YouTube). */
+function PrivacyPage() {
+  const [settings, setSettings] = useState({ company_name: 'RDS Imóveis', whatsapp: '', contact_email: '', instagram_url: '' })
+  useEffect(() => { getSiteSettings().then(setSettings).catch(() => undefined) }, [])
+  return <><Header /><main className="legal-page">
+    <span className="eyebrow gold">TRANSPARÊNCIA</span>
+    <h1>Política de privacidade</h1>
+    <p className="legal-updated">Última atualização: 10 de dezembro de 2026</p>
+
+    <h2>1. Quem somos</h2>
+    <p>Este site pertence à {settings.company_name || 'RDS Imóveis'}, imobiliária em Brasília – DF. Esta política explica quais dados tratamos, para quê e como você pode falar com a gente.</p>
+
+    <h2>2. Dados de visitantes do site</h2>
+    <ul>
+      <li><strong>Formulário de interesse em imóvel:</strong> nome, WhatsApp e e-mail que você informar, usados apenas para responder ao seu contato sobre o imóvel escolhido.</li>
+      <li><strong>Cliques no WhatsApp:</strong> registramos qual imóvel gerou o clique e quando, para estatísticas internas. Não registramos seu número.</li>
+      <li>Não vendemos nem compartilhamos dados pessoais com terceiros para publicidade.</li>
+    </ul>
+
+    <h2>3. Área administrativa e integração com o YouTube</h2>
+    <p>A área restrita do site é usada só pela equipe da imobiliária. Ela utiliza os <strong>Serviços de API do YouTube</strong> para enviar vídeos dos imóveis ao canal oficial da imobiliária no YouTube.</p>
+    <ul>
+      <li>A conexão é autorizada uma única vez por um administrador do canal oficial, pela tela de consentimento do Google.</li>
+      <li>Acessamos apenas: enviar vídeos ao canal conectado e consultar o nome do canal e a situação dos vídeos enviados. Não lemos dados de outros usuários do YouTube.</li>
+      <li>Os arquivos de vídeo vão direto do computador da equipe para o YouTube; o site guarda somente o link do vídeo e a autorização de acesso do canal, de forma protegida e inacessível ao público.</li>
+      <li>Ao usar essa integração, você também concorda com os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>. O tratamento de dados pelo Google segue a <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Política de Privacidade do Google</a>.</li>
+      <li>O acesso pode ser revogado a qualquer momento no próprio painel (Configurações → Canal do YouTube → Desconectar) ou na página de <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">permissões da conta Google</a>.</li>
+    </ul>
+
+    <h2>4. Armazenamento e segurança</h2>
+    <p>Os dados ficam em serviços de nuvem com acesso restrito à equipe autorizada. Mantemos as informações pelo tempo necessário ao atendimento e às obrigações legais.</p>
+
+    <h2>5. Seus direitos (LGPD)</h2>
+    <p>Você pode pedir acesso, correção ou exclusão dos seus dados pessoais a qualquer momento pelos nossos canais de contato{settings.contact_email ? <>: <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></> : ''}{settings.whatsapp ? <>{settings.contact_email ? ' ou ' : ': '}<a href={whatsappContactUrl(settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp</a></> : ''}.</p>
+  </main><Footer /></>
 }
 
 function Photo({ property, className = '' }: { property: Property; className?: string }) {
@@ -852,6 +890,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     captors: captors.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
     brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
   }), [captors, brokers])
+  // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 16).
+  const youtubeTitle = `${[values.title.trim() || `${values.type} em ${values.neighborhood || values.city}`, values.code.trim()].filter(Boolean).join(' · ')} | RDS Imóveis`.slice(0, 100)
+  const youtubeDescription = [values.description?.trim(), `RDS Imóveis · ${window.location.origin}`].filter(Boolean).join('\n\n')
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
     if (typeof patch.zip_code === 'string' && (patch.address || patch.neighborhood)) lastZipCode.current = patch.zip_code.replace(/\D/g, '')
@@ -1085,7 +1126,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       {photos.map((file, index) => <div className="managed-image" key={`${file.name}-${index}`}><img src={photoPreviewUrls[index]} alt={file.name} /><span>Nova foto</span><button type="button" onClick={() => setPhotos((current) => current.filter((_, fileIndex) => fileIndex !== index))} aria-label="Remover nova foto"><Trash2 size={14} /></button></div>)}
     </div></section>
     <section className="form-section form-section-compact"><div className="wm-compact">{(images[0]?.url ?? photoPreviewUrls[0]) && <div className="wm-compact-frame"><img src={images[0]?.url ?? photoPreviewUrls[0]} alt="Prévia da foto principal com a logo" /><WatermarkOverlay settings={rdsWatermark} /></div>}<div><span className="wm-compact-number">15</span><strong>Logo da RDS nas imagens</strong><p>Aplicada automaticamente em todas as fotos, no canto inferior direito, com 30% de opacidade. No site é exibida por cima da foto; nos portais (XML) as fotos já vão com a logo.</p></div></div></section>
-    <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Adicione links do YouTube, um por linha</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label></section>
+    <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Cole links do YouTube (um por linha) ou envie um vídeo do computador</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label><YouTubeUpload defaultTitle={youtubeTitle} description={youtubeDescription} onUploaded={(url) => setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url)} /></section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Links externos</h2><p>Tour virtual, redes sociais ou outros portais</p></div></div><div className="link-editor-list">{links.map((link, index) => <div className="link-editor-row" key={link.id || `new-${index}`}><input placeholder="Nome do link" value={link.name} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} /><input placeholder="URL https://" value={link.url} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, url: event.target.value } : item))} /><input placeholder="URL da imagem / logotipo (opcional)" value={link.image_url ?? ''} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, image_url: event.target.value || null } : item))} /><label className="check-field"><input type="checkbox" checked={link.is_public} onChange={(event) => setLinks((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, is_public: event.target.checked } : item))} />Público</label><button type="button" className="icon-button" onClick={() => moveLink(index, -1)} aria-label="Mover link para cima"><ArrowUp size={14} /></button><button type="button" className="icon-button" onClick={() => moveLink(index, 1)} aria-label="Mover link para baixo"><ArrowDown size={14} /></button><button type="button" className="icon-button danger" onClick={() => setLinks((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Excluir link"><Trash2 size={16} /></button></div>)}<button type="button" className="add-link" onClick={() => setLinks((current) => [...current, { id: '', property_id: property?.id ?? '', name: '', url: '', image_url: null, is_public: true, display_order: current.length }])}><Plus size={16} /> Adicionar link</button></div></section>
     <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
       <p className="integration-notice">Cada portal tem o próprio arquivo XML, atualizado automaticamente. Entram apenas imóveis salvos, com status Publicado e com os dados exigidos pelo portal.</p>
@@ -2029,6 +2070,7 @@ function AdminPage() {
             {kenloSuccess && <div className="admin-alert success-alert" role="status">{kenloSuccess}</div>}
           </div>
           </details>
+          <YouTubeChannelCard />
         </section>}
       </div>
     </main>
@@ -2237,5 +2279,5 @@ function PropertyTable({ properties, onEdit, onDelete, onStatus, onDuplicate }: 
 export default function App() {
   const { pathname } = useLocation()
   const isPublicPage = !pathname.startsWith('/admin')
-  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /></>
+  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /></>
 }
