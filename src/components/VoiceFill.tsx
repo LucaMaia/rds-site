@@ -102,7 +102,7 @@ export function VoiceFill({ values, context, onApply }: {
 
   useEffect(() => () => { wantListening.current = false; recognitionRef.current?.abort() }, [])
 
-  if (!Recognition) return null
+  if (!Recognition) return <div className="text-import-bar voice-bar is-unsupported"><span className="text-import-bar-icon" aria-hidden="true"><MicOff size={17} /></span><div><strong>Cadastro por voz</strong><span>Este navegador não tem reconhecimento de voz. Use o Google Chrome ou o Microsoft Edge para cadastrar falando.</span></div></div>
 
   function addLog(entries: Array<Omit<LogEntry, 'id'>>) {
     setLog((current) => [...entries.map((entry) => ({ ...entry, id: ++logId.current })).reverse(), ...current].slice(0, 8))
@@ -213,8 +213,15 @@ export function VoiceFill({ values, context, onApply }: {
     setInterim('')
   }
 
-  return <div className={`voice-fill${open ? ' is-open' : ''}`}>
-    {open && <div className="voice-panel" role="region" aria-label="Preenchimento por voz">
+  return <>
+    <div className={`text-import-bar voice-bar${listening ? ' is-listening' : ''}`}>
+      <span className="text-import-bar-icon" aria-hidden="true"><Mic size={17} /></span>
+      <div><strong>Cadastro por voz</strong><span>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar.' : 'Ouvindo… fale a seção, o campo e o valor.') : 'Fale a seção, o campo e o valor, e o formulário vai sendo preenchido.'}</span></div>
+      {listening
+        ? <button type="button" className="button voice-stop text-import-open" onClick={stop}><MicOff size={14} /> Parar microfone</button>
+        : <button type="button" className="button button-dark text-import-open" onClick={start}><Mic size={14} /> Cadastrar por voz</button>}
+    </div>
+    {open && <div className="voice-fill is-open"><div className="voice-panel" role="region" aria-label="Preenchimento por voz">
       <div className="voice-panel-head">
         <div><strong>Preencher por voz</strong><span className={listening ? 'voice-status is-on' : 'voice-status'}>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar' : 'Ouvindo… fale a seção, o campo e o valor') : 'Microfone desligado'}</span></div>
         <button type="button" className="voice-icon-button" onClick={() => setShowHelp((current) => !current)} aria-label="Ver exemplos" title="Exemplos"><HelpCircle size={16} /></button>
@@ -233,9 +240,6 @@ export function VoiceFill({ values, context, onApply }: {
           ? <button type="button" className="button voice-stop" onClick={stop}><MicOff size={14} /> Parar</button>
           : <button type="button" className="button button-dark" onClick={start}><Mic size={14} /> Ligar microfone</button>}
       </div>
-    </div>}
-    <button type="button" className={listening ? 'voice-fab is-listening' : 'voice-fab'} onClick={() => listening ? stop() : open ? start() : start()} aria-label={listening ? 'Parar o preenchimento por voz' : 'Preencher por voz'} title={listening ? 'Parar' : 'Preencher por voz'}>
-      {listening ? <MicOff size={22} /> : <Mic size={22} />}
-    </button>
-  </div>
+    </div></div>}
+  </>
 }

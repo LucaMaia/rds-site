@@ -1292,3 +1292,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .text-import-step p b{color:#33342e;font-weight:600}
 .text-import-warning.soft{background:#f5f2e9;color:#6b5734}
 .text-import-warning code{font-size:11px}
+/* Cadastro por voz: faixa no topo (abaixo do cadastro por texto) */
+.voice-bar.is-listening{border-color:#d9c08c;background:linear-gradient(135deg,#f8efdb,#fff)}
+.voice-bar.is-listening .text-import-bar-icon{background:var(--gold);color:#fff;animation:voice-pulse 1.6s ease-out infinite}
+.voice-bar.is-unsupported{opacity:.75}
