@@ -1,4 +1,7 @@
 import { dfImoveisMissingFields } from '../../../src/lib/dfimoveis.ts'
+import { defaultPhotoBaseUrl, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
+
+const photoBaseUrl = Deno.env.get('PHOTO_BASE_URL')?.trim() || defaultPhotoBaseUrl
 
 type FeedImage = { url: string; display_order: number }
 type FeedVideo = { url: string; display_order: number }
@@ -108,7 +111,7 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
   const images = (property.property_images ?? [])
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
-    .map((image, index) => `<Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', image.url)}</Foto>`)
+    .map((image, index) => `<Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', watermarkedPhotoUrl(image.url, photoBaseUrl))}</Foto>`)
     .join('')
   const videos = (property.property_videos ?? [])
     .filter((video) => /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video.url))

@@ -1,0 +1,56 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { applyWatermark } from './_watermark.js'
+
+/**
+ * Foto de imóvel com a logo da RDS aplicada, para os XML dos portais.
+ * Acesso público por /integracoes/fotos/<caminho no bucket property-images> (rewrite no vercel.json).
+ * Só lê do bucket property-images do Supabase do projeto: não é um proxy aberto.
+ * A resposta fica no cache da Vercel, então cada foto é processada uma vez.
+ */
+const STORAGE_BASE = 'https://hfkfmtibaezhocidxmdw.supabase.co/storage/v1/object/public/property-images/'
+const SAFE_PATH = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9/_.-]*\.(jpe?g|png|webp)$/i
+
+let logoPromise: Promise<Buffer> | null = null
+
+function loadLogo(origin: string): Promise<Buffer> {
+  logoPromise ??= readFile(path.join(process.cwd(), 'public', 'rds-logo-wordmark.png')).catch(async () => {
+    const response = await fetch(new URL('/rds-logo-wordmark.png', origin))
+    if (!response.ok) throw new Error(`logo ${response.status}`)
+    return Buffer.from(await response.arrayBuffer())
+  })
+  logoPromise.catch(() => { logoPromise = null })
+  return logoPromise
+}
+
+function text(status: number, message: string) {
+  return new Response(message, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
+}
+
+export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const photoPath = (url.searchParams.get('path') ?? '').replace(/^\/+/, '')
+  if (!SAFE_PATH.test(photoPath)) return text(400, 'Caminho de foto inválido.')
+
+  const source = await fetch(STORAGE_BASE + photoPath.split('/').map(encodeURIComponent).join('/'))
+  if (source.status === 404 || source.status === 400) return text(404, 'Foto não encontrada.')
+  if (!source.ok) return text(502, `Não foi possível ler a foto (${source.status}).`)
+
+  try {
+    const [photo, logo] = await Promise.all([source.arrayBuffer().then((data) => Buffer.from(data)), loadLogo(url.origin)])
+    const output = await applyWatermark(photo, logo)
+    return new Response(new Uint8Array(output), {
+      status: 200,
+      headers: {
+        'content-type': 'image/jpeg',
+        'content-length': String(output.length),
+        'cache-control': 'public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800',
+      },
+    })
+  } catch (error) {
+    console.error('Falha ao aplicar a logo na foto', photoPath, error)
+    return text(500, 'Não foi possível preparar a foto.')
+  }
+}
+
+export const HEAD = GET

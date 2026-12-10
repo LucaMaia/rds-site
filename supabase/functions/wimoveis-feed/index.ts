@@ -3,6 +3,9 @@
 // estiver no arquivo e despublica o que sair dele. Não há autenticação no fluxo por XML.
 import { wimoveisFeatures, wimoveisMissingFields, wimoveisType } from '../../../src/lib/wimoveis.ts'
 import { wimoveisLocalities } from './localities.ts'
+import { defaultPhotoBaseUrl, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
+
+const photoBaseUrl = Deno.env.get('PHOTO_BASE_URL')?.trim() || defaultPhotoBaseUrl
 
 type FeedProperty = {
   id: string
@@ -145,7 +148,7 @@ function listingXml(property: FeedProperty, agencyCode: string): string {
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
     .slice(0, 50)
-    .map((image) => `<imagem>${cdata('urlImagem', image.url)}</imagem>`)
+    .map((image) => `<imagem>${cdata('urlImagem', watermarkedPhotoUrl(image.url, photoBaseUrl))}</imagem>`)
     .join('')
   const videos = (property.property_videos ?? [])
     .sort((left, right) => left.display_order - right.display_order)

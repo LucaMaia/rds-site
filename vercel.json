@@ -13,6 +13,10 @@
       "destination": "https://hfkfmtibaezhocidxmdw.supabase.co/functions/v1/wimoveis-feed"
     },
     {
+      "source": "/integracoes/fotos/:path*",
+      "destination": "/api/foto?path=:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }
@@ -27,5 +31,12 @@
         }
       ]
     }
-  ]
+  ],
+  "functions": {
+    "api/foto.ts": {
+      "includeFiles": "public/rds-logo-wordmark.png",
+      "memory": 1024,
+      "maxDuration": 30
+    }
+  }
 }
