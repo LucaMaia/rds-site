@@ -16,9 +16,8 @@ verify_jwt = false
 [functions.wimoveis-feed]
 verify_jwt = false
 
-# Integração com o YouTube DESATIVADA (código guardado em supabase/functions/youtube-*).
-# [functions.youtube-auth]
-# verify_jwt = false
+[functions.youtube-auth]
+verify_jwt = false
 
-# [functions.youtube-upload]
-# verify_jwt = false
+[functions.youtube-upload]
+verify_jwt = false

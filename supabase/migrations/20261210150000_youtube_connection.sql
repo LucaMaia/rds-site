@@ -1,4 +1,3 @@
--- ⚠️ Integração com o YouTube DESATIVADA em 10/12/2026. Esta migration já foi aplicada: a tabela existe, vazia e sem uso.
 -- Conexão do canal oficial da imobiliária no YouTube (uma única linha).
 -- Guarda o token de longo prazo (refresh token) usado pelas Edge Functions youtube-auth e youtube-upload.
 -- Os vídeos NÃO ficam no Supabase: vão direto do navegador para o YouTube; só o link é salvo em property_videos.
