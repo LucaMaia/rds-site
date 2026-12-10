@@ -1219,3 +1219,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .form-section-accordion[open]>summary .settings-accordion-icon{transform:rotate(180deg)}
 .form-section-accordion>summary:hover h2{color:#8a6f3e}
 .form-section-heading>.accordion-count{font-family:inherit;flex:none;padding:3px 10px;border-radius:999px;background:#f3efe5;color:#7d6943;font-size:9px;font-weight:600;white-space:nowrap}
+/* Visão geral: 6 métricas iguais + 4 painéis do mesmo tamanho */
+.metric-grid.overview-metrics{grid-template-columns:repeat(6,minmax(0,1fr))}
+.metric-card.blue .metric-icon{color:#5a7383;background:#edf1f4}
+.overview-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:0 0 14px}
+.overview-charts>.admin-panel{display:flex;flex-direction:column;height:320px}
+.overview-charts>.admin-panel>.panel-heading{flex:none}
+.overview-panel-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+.overview-charts .status-chart{display:flex;flex-direction:column;justify-content:space-around;padding:8px 18px}
+.overview-charts .status-bar-row{margin:0}
+.overview-charts .location-chart{padding:4px 18px}
+.overview-charts .monthly-chart{height:auto}
+.overview-charts .month-bar>div{height:auto;flex:1}
+@media (max-width:1100px){.metric-grid.overview-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){
+  .metric-grid.overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .overview-charts{grid-template-columns:1fr;gap:10px}
+  .overview-charts>.admin-panel{height:auto}
+  .overview-charts .overview-panel-body{max-height:270px}
+  .overview-charts .monthly-chart{height:200px}
+  .overview-charts .status-chart{gap:18px;padding:18px}
+}

@@ -2,10 +2,8 @@ export type PropertyStatus =
   | 'CRIADO'
   | 'PUBLICADO'
   | 'PAUSADO'
-  | 'STAND_BY'
   | 'VENDIDO'
   | 'ALUGADO'
-  | 'CANCELADO'
 
 export type Purpose = 'VENDA' | 'ALUGUEL' | 'AMBOS'
 
