@@ -41,7 +41,7 @@ export function dfImoveisMissingFields(property: DfImoveisValidationProperty): s
   if (String(property.zip_code ?? '').replace(/\D/g, '').length !== 8) missing.push('CEP')
   if (property.private_area == null) missing.push('Área útil')
   if (property.total_area == null) missing.push('Área total')
-  if (property.land_area == null) missing.push('Área do terreno')
+  // Área do terreno não é mais pedida no cadastro: o XML envia a área total (ver dfimoveis-feed).
   if (property.bedrooms == null) missing.push('Dormitórios')
   if (property.purpose === 'VENDA' && property.sale_price == null) missing.push('Preço de venda')
   if (property.purpose === 'ALUGUEL' && property.rent_price == null) missing.push('Preço de locação')

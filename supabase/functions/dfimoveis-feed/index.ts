@@ -173,7 +173,8 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
     element('PrecoIptu', decimal(property.property_tax)),
     element('AreaUtil', decimal(property.private_area)),
     element('AreaTotal', decimal(property.total_area)),
-    element('AreaDoTerreno', decimal(property.land_area)),
+    // Área do terreno = área total das características básicas (campo próprio saiu do cadastro).
+    element('AreaDoTerreno', decimal(property.total_area ?? property.land_area)),
     element('UnidadeMetrica', 'M2'),
     videos[0] ? element('UrlVideo', videos[0].url) : '',
     images ? `<Fotos>${images}</Fotos>` : '',

@@ -57,7 +57,6 @@ const importFields: ImportField[] = [
   { key: 'olx_property_type', label: 'Tipo no Grupo OLX / Wimóveis', kind: 'choice', group: 'Portais', aliases: ['tipo no grupo olx', 'tipo no wimóveis', 'tipo do imóvel no portal'], hint: 'opcional; se não tiver certeza, escreva NÃO INFORMADO que o site escolhe sozinho' },
   { key: 'dfimoveis_type', label: 'Tipo no DF Imóveis', kind: 'choice', group: 'Portais' },
   { key: 'dfimoveis_subtype', label: 'Subtipo no DF Imóveis', kind: 'choice', group: 'Portais' },
-  { key: 'land_area', label: 'Área do terreno (m²)', kind: 'number', group: 'Portais', aliases: ['área do terreno'] },
   { key: 'description', label: 'Descrição', kind: 'longtext', group: 'Descrição', aliases: ['descrição completa', 'descrição do imóvel'], required: true },
 ]
 
