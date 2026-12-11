@@ -71,9 +71,6 @@ export function serviceClient(env: Env): SupabaseClient {
 
 export interface Connection { channel_id: string; channel_title: string; refresh_token: string; is_default: boolean }
 
-/** Máximo de canais conectados ao mesmo tempo. */
-export const MAX_CHANNELS = 5
-
 export async function readChannels(db: SupabaseClient): Promise<Connection[]> {
   const { data, error } = await db.from('youtube_channels').select('channel_id, channel_title, refresh_token, is_default').order('is_default', { ascending: false }).order('connected_at')
   if (error) throw new Error(`Não foi possível ler os canais do YouTube: ${error.message}`)

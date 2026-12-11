@@ -1,23 +1,24 @@
-// Conexão dos canais da imobiliária no YouTube (OAuth 2.0). Aceita vários canais (até MAX_CHANNELS).
+// Conexão dos 2 canais da imobiliária no YouTube (OAuth 2.0): "principal" e "segundo".
+// Em public.youtube_channels, is_default = true é o principal; false é o segundo.
 //
-// POST { action: 'start' }                     → (admin) devolve a URL da tela "Permitir?" do Google.
+// POST { action: 'start', slot }               → (admin) devolve a URL da tela "Permitir?" do Google
+//                                                 para conectar (ou trocar) o canal daquela posição.
 // GET  ?code=…&state=…                         → retorno do Google: troca o código pelo refresh token,
-//                                                 descobre o canal e guarda em public.youtube_channels
-//                                                 (o mesmo canal conectado de novo só atualiza a autorização).
+//                                                 descobre o canal e guarda na posição escolhida.
 // POST { action: 'disconnect', channelId }     → (admin) remove o canal do sistema.
-// POST { action: 'set_default', channelId }    → (admin) define o canal que vem marcado no envio.
 //
 // URI de redirecionamento cadastrada no Google Cloud:
 //   https://<projeto>.supabase.co/functions/v1/youtube-auth
 
-import { adminUserId, allowedOrigins, corsFor, GOOGLE_TOKEN_URL, jsonResponder, MAX_CHANNELS, readChannels, readEnv, serviceClient, signState, verifyState, YOUTUBE_API } from '../_shared/youtube.ts'
+import { adminUserId, allowedOrigins, corsFor, GOOGLE_TOKEN_URL, jsonResponder, readChannels, readEnv, serviceClient, signState, verifyState, YOUTUBE_API } from '../_shared/youtube.ts'
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
 const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly']
 const STATE_TTL_MS = 15 * 60 * 1000
 
-type StatePayload = { u: string; r: string; e: number }
+type Slot = 'principal' | 'segundo'
+type StatePayload = { u: string; r: string; e: number; s?: Slot }
 
 function siteUrl(): string {
   return (Deno.env.get('SITE_URL') ?? 'https://rds-site.vercel.app').replace(/\/+$/, '')
@@ -72,16 +73,26 @@ async function handleCallback(request: Request): Promise<Response> {
 
   const db = serviceClient(env)
   const connected = await readChannels(db)
-  const existing = connected.find((item) => item.channel_id === channel.id)
-  if (!existing && connected.length >= MAX_CHANNELS) return backToPanel(returnTo, 'erro', 'limite')
+  const principal = state.s !== 'segundo'
   const title = channel.snippet?.title ?? 'Canal do YouTube'
-  // O mesmo canal conectado de novo só troca a autorização. Não revoga a anterior no Google:
-  // a revogação vale para a conta inteira e derrubaria também a autorização nova.
+  // O mesmo canal não pode ocupar as duas posições.
+  const other = connected.find((item) => item.is_default !== principal)
+  if (other?.channel_id === channel.id) return backToPanel(returnTo, 'erro', principal ? 'ja_segundo' : 'ja_principal')
+  // Trocar o canal da posição: sai o anterior. Não revoga no Google, porque a revogação vale
+  // para a conta inteira e poderia derrubar a autorização nova ou a do outro canal.
+  const replaced = connected.filter((item) => item.is_default === principal && item.channel_id !== channel.id)
+  if (replaced.length) {
+    const removed = await db.from('youtube_channels').delete().in('channel_id', replaced.map((item) => item.channel_id))
+    if (removed.error) {
+      console.error('youtube-auth: falha ao trocar o canal', removed.error.message)
+      return backToPanel(returnTo, 'erro', 'banco')
+    }
+  }
   const { error } = await db.from('youtube_channels').upsert({
     channel_id: channel.id,
     channel_title: title,
     refresh_token: tokens.refresh_token,
-    is_default: existing ? existing.is_default : connected.length === 0,
+    is_default: principal,
     connected_by: state.u,
     connected_at: new Date().toISOString(),
   }, { onConflict: 'channel_id' })
@@ -89,7 +100,7 @@ async function handleCallback(request: Request): Promise<Response> {
     console.error('youtube-auth: falha ao salvar o canal', error.message)
     return backToPanel(returnTo, 'erro', 'banco')
   }
-  return backToPanel(returnTo, 'conectado', '', title)
+  return backToPanel(returnTo, 'conectado', principal ? 'principal' : 'segundo', title)
 }
 
 function allowedReturn(origin: string): boolean {
@@ -121,17 +132,19 @@ Deno.serve(async (request) => {
 
   let action = ''
   let channelId = ''
+  let slot: Slot = 'principal'
   try {
-    const body = await request.json() as { action?: unknown; channelId?: unknown }
+    const body = await request.json() as { action?: unknown; channelId?: unknown; slot?: unknown }
     if (typeof body?.action === 'string') action = body.action
     if (typeof body?.channelId === 'string') channelId = body.channelId
+    if (body?.slot === 'segundo') slot = 'segundo'
   } catch {
     action = ''
   }
 
   if (action === 'start') {
     const returnTo = allowedReturn(origin) ? origin : siteUrl()
-    const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID() })
+    const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, s: slot, n: crypto.randomUUID() })
     const url = new URL(GOOGLE_AUTH_URL)
     url.searchParams.set('client_id', env.clientId)
     url.searchParams.set('redirect_uri', redirectUri(env.baseUrl))
@@ -144,30 +157,16 @@ Deno.serve(async (request) => {
     return json({ url: url.toString() })
   }
 
-  if (action === 'disconnect' || action === 'set_default') {
+  if (action === 'disconnect') {
     const db = serviceClient(env)
     const channels = await readChannels(db)
     const channel = channels.find((item) => item.channel_id === channelId)
     if (!channel) return json({ error: 'Canal não encontrado. Atualize a página.' }, 404)
-
-    if (action === 'set_default') {
-      if (!channel.is_default) {
-        const cleared = await db.from('youtube_channels').update({ is_default: false }).eq('is_default', true)
-        if (cleared.error) return json({ error: `Não foi possível trocar o canal padrão: ${cleared.error.message}` }, 500)
-        const { error } = await db.from('youtube_channels').update({ is_default: true }).eq('channel_id', channel.channel_id)
-        if (error) return json({ error: `Não foi possível trocar o canal padrão: ${error.message}` }, 500)
-      }
-      return json({ ok: true })
-    }
-
     const { error } = await db.from('youtube_channels').delete().eq('channel_id', channel.channel_id)
     if (error) return json({ error: `Não foi possível desconectar: ${error.message}` }, 500)
-    const remaining = channels.filter((item) => item.channel_id !== channel.channel_id)
-    // O padrão saiu: o próximo canal passa a ser o padrão.
-    if (channel.is_default && remaining[0]) await db.from('youtube_channels').update({ is_default: true }).eq('channel_id', remaining[0].channel_id)
-    // Só revoga no Google quando não sobra nenhum canal: dois canais podem ser da mesma Conta Google,
+    // Só revoga no Google quando não sobra nenhum canal: os dois canais podem ser da mesma Conta Google,
     // e a revogação derrubaria o outro também.
-    if (!remaining.length) await fetch(`${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(channel.refresh_token)}`, { method: 'POST', signal: AbortSignal.timeout(15_000) }).catch(() => undefined)
+    if (channels.length === 1) await fetch(`${GOOGLE_REVOKE_URL}?token=${encodeURIComponent(channel.refresh_token)}`, { method: 'POST', signal: AbortSignal.timeout(15_000) }).catch(() => undefined)
     return json({ ok: true })
   }
 

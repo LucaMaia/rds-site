@@ -1,5 +1,6 @@
 /**
- * Integração com os canais da imobiliária no YouTube (vários canais; um deles é o padrão).
+ * Integração com os 2 canais da imobiliária no YouTube: o principal e o segundo.
+ * No cadastro, cada vídeo vai para o principal, para o segundo ou para os dois.
  * - Conexão (uma vez por canal, por um administrador): Edge Function youtube-auth (OAuth 2.0).
  * - Envio: a Edge Function youtube-upload abre uma sessão retomável (videos.insert) e o navegador
  *   envia o arquivo em partes DIRETO para o Google. O vídeo nunca passa pelo Supabase.
@@ -46,9 +47,11 @@ async function invoke<T>(name: 'youtube-auth' | 'youtube-upload', body: Record<s
   throw new YouTubeError(message || fallback, code)
 }
 
+/** isDefault = true: canal principal; false: segundo canal. */
 export interface YouTubeChannel { channelId: string; channelTitle: string; isDefault: boolean; connectedAt: string }
+export type YouTubeSlot = 'principal' | 'segundo'
 
-/** Canais conectados, o padrão primeiro. Lista vazia = nenhum canal. */
+/** Canais conectados, o principal primeiro. Lista vazia = nenhum canal. */
 export async function getYouTubeChannels(): Promise<YouTubeChannel[]> {
   const { data, error } = await client().rpc('youtube_channels_status')
   if (error) {
@@ -58,18 +61,14 @@ export async function getYouTubeChannels(): Promise<YouTubeChannel[]> {
   return (data ?? []).map((row) => ({ channelId: row.channel_id, channelTitle: row.channel_title, isDefault: row.is_default, connectedAt: row.connected_at }))
 }
 
-/** Leva o administrador para a tela "Permitir?" do Google (conectar um canal novo ou renovar um já conectado). */
-export async function startYouTubeConnection(): Promise<void> {
-  const { url } = await invoke<{ url: string }>('youtube-auth', { action: 'start' }, 'Não foi possível iniciar a conexão com o YouTube.')
+/** Leva o administrador para a tela "Permitir?" do Google para conectar (ou trocar) o canal daquela posição. */
+export async function startYouTubeConnection(slot: YouTubeSlot): Promise<void> {
+  const { url } = await invoke<{ url: string }>('youtube-auth', { action: 'start', slot }, 'Não foi possível iniciar a conexão com o YouTube.')
   window.location.assign(url)
 }
 
 export async function disconnectYouTube(channelId: string): Promise<void> {
   await invoke('youtube-auth', { action: 'disconnect', channelId }, 'Não foi possível desconectar o canal do YouTube.')
-}
-
-export async function setDefaultYouTubeChannel(channelId: string): Promise<void> {
-  await invoke('youtube-auth', { action: 'set_default', channelId }, 'Não foi possível trocar o canal padrão.')
 }
 
 export const youtubeConnectionErrors: Record<string, string> = {
@@ -79,7 +78,8 @@ export const youtubeConnectionErrors: Record<string, string> = {
   sem_permissao: 'A permissão de envio de vídeos não foi concedida. Conecte de novo e marque todas as permissões pedidas.',
   sem_refresh: 'O Google não devolveu a autorização permanente. Remova o acesso “RDS Imóveis” em myaccount.google.com/permissions e conecte de novo.',
   sem_canal: 'A conta escolhida não tem canal do YouTube. Conecte de novo escolhendo a conta (ou o canal) oficial da imobiliária.',
-  limite: 'O limite de 5 canais conectados foi atingido. Desconecte um canal antes de conectar outro.',
+  ja_principal: 'Esse canal já está conectado como canal principal. Para o segundo canal, escolha outra conta ou outro canal na tela do Google.',
+  ja_segundo: 'Esse canal já está conectado como segundo canal. Para o canal principal, escolha outra conta ou outro canal na tela do Google.',
   banco: 'O Google autorizou, mas não foi possível salvar a conexão no banco. Tente novamente.',
   google: 'O Google não concluiu a autorização. Tente novamente.',
 }
@@ -105,34 +105,35 @@ export function formatBytes(bytes: number): string {
 
 // Sessões em andamento ficam guardadas por arquivo: se a página fechar ou a internet cair,
 // o mesmo arquivo continua de onde parou, na MESMA sessão (sem criar outro vídeo no canal).
-type SavedSession = { uploadUrl: string; createdAt: number; title: string; channelId?: string }
-const sessionKey = (file: File) => `rds-youtube-upload:${file.name}:${file.size}:${file.lastModified}`
+// Uma sessão por canal: no envio para os dois canais, cada um retoma a sua.
+type SavedSession = { uploadUrl: string; createdAt: number; title: string }
+const sessionKey = (file: File, channelId: string) => `rds-youtube-upload:${channelId}:${file.name}:${file.size}:${file.lastModified}`
 
-export function savedUploadSession(file: File): SavedSession | null {
+export function savedUploadSession(file: File, channelId: string): SavedSession | null {
   try {
-    const saved = JSON.parse(localStorage.getItem(sessionKey(file)) ?? 'null') as SavedSession | null
+    const saved = JSON.parse(localStorage.getItem(sessionKey(file, channelId)) ?? 'null') as SavedSession | null
     if (saved?.uploadUrl && Date.now() - saved.createdAt < sessionMaxAgeMs) return saved
-    localStorage.removeItem(sessionKey(file))
+    localStorage.removeItem(sessionKey(file, channelId))
   } catch {
     // localStorage indisponível: segue sem retomada
   }
   return null
 }
 
-function saveSession(file: File, session: SavedSession) {
-  try { localStorage.setItem(sessionKey(file), JSON.stringify(session)) } catch { /* sem retomada */ }
+function saveSession(file: File, channelId: string, session: SavedSession) {
+  try { localStorage.setItem(sessionKey(file, channelId), JSON.stringify(session)) } catch { /* sem retomada */ }
 }
 
-export function forgetUploadSession(file: File) {
-  try { localStorage.removeItem(sessionKey(file)) } catch { /* nada */ }
+export function forgetUploadSession(file: File, channelId: string) {
+  try { localStorage.removeItem(sessionKey(file, channelId)) } catch { /* nada */ }
 }
 
 /** Abre (ou reaproveita) a sessão de envio do arquivo para o canal escolhido. */
 export async function openUploadSession(file: File, title: string, description: string, channelId: string): Promise<string> {
-  const saved = savedUploadSession(file)
+  const saved = savedUploadSession(file, channelId)
   if (saved) return saved.uploadUrl
   const { uploadUrl } = await invoke<{ uploadUrl: string }>('youtube-upload', { action: 'start', title, description, fileSize: file.size, mimeType: videoMimeType(file), channelId }, 'Não foi possível iniciar o envio ao YouTube.')
-  saveSession(file, { uploadUrl, createdAt: Date.now(), title, channelId })
+  saveSession(file, channelId, { uploadUrl, createdAt: Date.now(), title })
   return uploadUrl
 }
 
@@ -196,8 +197,9 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, re
  * Envia o arquivo à sessão do Google em partes de 16 MB. Retoma sozinho após quedas de conexão
  * (pergunta ao Google quanto já chegou). Devolve o ID do vídeo criado no canal.
  */
-export async function uploadVideoFile(file: File, uploadUrl: string, options: { signal: AbortSignal; onProgress: (sent: number, total: number) => void; resume?: boolean }): Promise<string> {
+export async function uploadVideoFile(file: File, uploadUrl: string, options: { channelId: string; signal: AbortSignal; onProgress: (sent: number, total: number) => void; resume?: boolean }): Promise<string> {
   const total = file.size
+  const forget = () => forgetUploadSession(file, options.channelId)
   const { signal, onProgress } = options
   let offset = 0
   let failures = 0
@@ -231,7 +233,7 @@ export async function uploadVideoFile(file: File, uploadUrl: string, options: { 
     const videoId = finished(result)
     if (videoId) {
       onProgress(total, total)
-      forgetUploadSession(file)
+      forget()
       return videoId
     }
     if (result.status === 308) {
@@ -253,7 +255,7 @@ export async function uploadVideoFile(file: File, uploadUrl: string, options: { 
           if (!(reason instanceof YouTubeError && reason.code === 'network')) throw reason
         }
       }
-      if (typeof position === 'string') { forgetUploadSession(file); onProgress(total, total); return position }
+      if (typeof position === 'string') { forget(); onProgress(total, total); return position }
       offset = position
       continue
     }
@@ -261,7 +263,7 @@ export async function uploadVideoFile(file: File, uploadUrl: string, options: { 
     if (result.status === 400 || result.status === 416) {
       mismatches += 1
       const position = await askOffset()
-      if (typeof position === 'string') { forgetUploadSession(file); onProgress(total, total); return position }
+      if (typeof position === 'string') { forget(); onProgress(total, total); return position }
       if (position === offset || mismatches > 3) throw new YouTubeError('Não foi possível continuar o envio de onde parou.', 'restart')
       offset = position
       confirmed = Math.max(confirmed, position)
@@ -271,6 +273,6 @@ export async function uploadVideoFile(file: File, uploadUrl: string, options: { 
   }
   // Todos os bytes foram aceitos, mas a resposta final não veio: pergunta o resultado.
   const position = await askOffset()
-  if (typeof position === 'string') { forgetUploadSession(file); return position }
+  if (typeof position === 'string') { forget(); return position }
   throw new YouTubeError('O YouTube recebeu o arquivo, mas não confirmou a criação do vídeo. Clique em “Continuar envio”.', 'network')
 }
