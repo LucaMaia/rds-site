@@ -158,6 +158,30 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
     setPhase('ready')
   }
 
+  /** Antes do primeiro envio: explica o que vai acontecer e as limitações, e pede confirmação. */
+  async function confirmAndSend() {
+    const connection = state.loading ? null : state.connection
+    if (!file || !connection) return
+    const confirmed = await confirmAction({
+      title: 'Enviar este vídeo para o YouTube?',
+      tone: 'default',
+      confirmLabel: 'Sim, enviar para o YouTube',
+      cancelLabel: 'Voltar',
+      message: <div className="youtube-confirm">
+        <p>O vídeo <strong>{file.name}</strong> ({formatBytes(file.size)}) será publicado no canal <strong>{connection.channelTitle}</strong> com o título <strong>“{title.trim() || defaultTitle}”</strong>.</p>
+        <p className="youtube-confirm-label">Antes de confirmar, saiba que:</p>
+        <ul>
+          <li><strong>Não pode ser desfeito pelo site.</strong> Depois de enviado, o vídeo fica no YouTube. O site só envia: não edita nem apaga vídeos.</li>
+          <li><strong>Para apagar ou editar</strong> o vídeo, entre no <strong>YouTube Studio</strong> do canal e faça por lá.</li>
+          <li><strong>Tirar o link do campo “Links de vídeo”</strong> só desvincula o vídeo do imóvel; ele continua no YouTube.</li>
+          <li>O vídeo é enviado como <strong>público</strong>. Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube o deixa <strong>privado</strong>.</li>
+          <li>Mantenha esta página aberta até o envio terminar e, depois, <strong>salve o imóvel</strong> para guardar o link.</li>
+        </ul>
+      </div>,
+    })
+    if (confirmed) void send()
+  }
+
   async function send(retried = false) {
     if (!file) return
     const abort = new AbortController()
@@ -218,7 +242,7 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
       <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
       <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>público</strong> (aparece no canal e nas buscas do YouTube). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
       <div className="youtube-actions">
-        <button type="button" className="button button-dark" onClick={() => void send()}><Upload size={14} /> {resumable ? 'Continuar envio' : 'Enviar para o YouTube'}</button>
+        <button type="button" className="button button-dark" onClick={() => void (resumable ? send() : confirmAndSend())}><Upload size={14} /> {resumable ? 'Continuar envio' : 'Enviar para o YouTube'}</button>
         <button type="button" className="button button-outline" onClick={reset}>Trocar arquivo</button>
       </div>
     </>}

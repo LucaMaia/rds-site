@@ -1388,3 +1388,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .admin-editor .admin-form-grid>.feature-picker,.admin-editor .admin-form-grid>.check-group{grid-column:1/-1}
 
 .youtube-terms a{color:inherit;text-decoration:underline}
+
+/* YouTube: modal de confirmação do envio */
+.youtube-confirm{text-align:left}
+.youtube-confirm p{margin:0 0 10px}
+.youtube-confirm .youtube-confirm-label{margin-top:4px;font-weight:600}
+.youtube-confirm ul{margin:0;padding-left:18px;display:grid;gap:7px}
+.youtube-confirm li{line-height:1.45}
