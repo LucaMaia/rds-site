@@ -309,6 +309,10 @@ export interface Database {
         Args: Record<string, never>
         Returns: Array<{ channel_title: string; connected_at: string }>
       }
+      youtube_channels_status: {
+        Args: Record<string, never>
+        Returns: Array<{ channel_id: string; channel_title: string; is_default: boolean; connected_at: string }>
+      }
       move_team_member: {
         Args: {
           p_from_kind: string

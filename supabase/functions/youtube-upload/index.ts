@@ -1,12 +1,13 @@
-// Envio de vídeos ao canal oficial no YouTube, sem passar o arquivo pelo Supabase.
+// Envio de vídeos a um dos canais conectados no YouTube, sem passar o arquivo pelo Supabase.
+// Todo pedido pode trazer channelId; sem ele, vai para o canal padrão.
 //
-// POST { action: 'start', title, description, fileSize, mimeType }
+// POST { action: 'start', title, description, fileSize, mimeType, channelId? }
 //   → (admin) abre uma sessão de upload retomável (YouTube Data API v3, videos.insert)
 //     e devolve só o endereço dessa sessão. O navegador envia o arquivo direto ao Google.
-// POST { action: 'status', videoId }
+// POST { action: 'status', videoId, channelId? }
 //   → (admin) situação do envio/processamento do vídeo no YouTube.
 
-import { accessToken, adminUserId, corsFor, jsonResponder, readConnection, readEnv, ReconnectError, serviceClient, YOUTUBE_API, youtubeError } from '../_shared/youtube.ts'
+import { accessToken, adminUserId, corsFor, jsonResponder, readChannel, readEnv, ReconnectError, serviceClient, YOUTUBE_API, youtubeError } from '../_shared/youtube.ts'
 
 const UPLOAD_URL = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status'
 const MAX_BYTES = 5 * 1024 ** 3
@@ -44,8 +45,11 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const connection = await readConnection(serviceClient(env))
-    if (!connection) return json({ error: 'O canal do YouTube não está conectado. Conecte em Configurações → Canal do YouTube.', code: 'not_connected' }, 409)
+    const channelId = clean(body.channelId)
+    const connection = await readChannel(serviceClient(env), channelId || undefined)
+    if (!connection) return channelId
+      ? json({ error: 'Esse canal não está mais conectado. Escolha outro canal ou conecte-o de novo em Configurações → Canais do YouTube.', code: 'not_connected' }, 409)
+      : json({ error: 'Nenhum canal do YouTube está conectado. Conecte em Configurações → Canais do YouTube.', code: 'not_connected' }, 409)
     const token = await accessToken(env, connection.refresh_token)
 
     if (body.action === 'start') {
@@ -79,7 +83,7 @@ Deno.serve(async (request) => {
       }
       const uploadUrl = init.headers.get('location')
       if (!uploadUrl) return json({ error: 'O YouTube não devolveu o endereço de envio. Tente novamente.' }, 502)
-      return json({ uploadUrl, channelTitle: connection.channel_title, title })
+      return json({ uploadUrl, channelId: connection.channel_id, channelTitle: connection.channel_title, title })
     }
 
     if (body.action === 'status') {

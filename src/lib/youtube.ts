@@ -1,6 +1,6 @@
 /**
- * Integração com o canal oficial da imobiliária no YouTube.
- * - Conexão (uma vez, por um administrador): Edge Function youtube-auth (OAuth 2.0).
+ * Integração com os canais da imobiliária no YouTube (vários canais; um deles é o padrão).
+ * - Conexão (uma vez por canal, por um administrador): Edge Function youtube-auth (OAuth 2.0).
  * - Envio: a Edge Function youtube-upload abre uma sessão retomável (videos.insert) e o navegador
  *   envia o arquivo em partes DIRETO para o Google. O vídeo nunca passa pelo Supabase.
  * Só o link (https://www.youtube.com/watch?v=ID) vai para o cadastro, no campo "Links de vídeo".
@@ -46,27 +46,30 @@ async function invoke<T>(name: 'youtube-auth' | 'youtube-upload', body: Record<s
   throw new YouTubeError(message || fallback, code)
 }
 
-export interface YouTubeConnection { channelTitle: string; connectedAt: string }
+export interface YouTubeChannel { channelId: string; channelTitle: string; isDefault: boolean; connectedAt: string }
 
-/** null = canal não conectado. */
-export async function getYouTubeConnection(): Promise<YouTubeConnection | null> {
-  const { data, error } = await client().rpc('youtube_connection_status')
+/** Canais conectados, o padrão primeiro. Lista vazia = nenhum canal. */
+export async function getYouTubeChannels(): Promise<YouTubeChannel[]> {
+  const { data, error } = await client().rpc('youtube_channels_status')
   if (error) {
-    if (/youtube_connection_status/.test(error.message) && /(not find|does not exist)/i.test(error.message)) return null
-    throw new YouTubeError(`Não foi possível ler a conexão do YouTube: ${error.message}`)
+    if (/youtube_channels_status/.test(error.message) && /(not find|does not exist)/i.test(error.message)) return []
+    throw new YouTubeError(`Não foi possível ler os canais do YouTube: ${error.message}`)
   }
-  const row = data?.[0]
-  return row ? { channelTitle: row.channel_title, connectedAt: row.connected_at } : null
+  return (data ?? []).map((row) => ({ channelId: row.channel_id, channelTitle: row.channel_title, isDefault: row.is_default, connectedAt: row.connected_at }))
 }
 
-/** Leva o administrador para a tela "Permitir?" do Google. */
+/** Leva o administrador para a tela "Permitir?" do Google (conectar um canal novo ou renovar um já conectado). */
 export async function startYouTubeConnection(): Promise<void> {
   const { url } = await invoke<{ url: string }>('youtube-auth', { action: 'start' }, 'Não foi possível iniciar a conexão com o YouTube.')
   window.location.assign(url)
 }
 
-export async function disconnectYouTube(): Promise<void> {
-  await invoke('youtube-auth', { action: 'disconnect' }, 'Não foi possível desconectar o canal do YouTube.')
+export async function disconnectYouTube(channelId: string): Promise<void> {
+  await invoke('youtube-auth', { action: 'disconnect', channelId }, 'Não foi possível desconectar o canal do YouTube.')
+}
+
+export async function setDefaultYouTubeChannel(channelId: string): Promise<void> {
+  await invoke('youtube-auth', { action: 'set_default', channelId }, 'Não foi possível trocar o canal padrão.')
 }
 
 export const youtubeConnectionErrors: Record<string, string> = {
@@ -76,6 +79,7 @@ export const youtubeConnectionErrors: Record<string, string> = {
   sem_permissao: 'A permissão de envio de vídeos não foi concedida. Conecte de novo e marque todas as permissões pedidas.',
   sem_refresh: 'O Google não devolveu a autorização permanente. Remova o acesso “RDS Imóveis” em myaccount.google.com/permissions e conecte de novo.',
   sem_canal: 'A conta escolhida não tem canal do YouTube. Conecte de novo escolhendo a conta (ou o canal) oficial da imobiliária.',
+  limite: 'O limite de 5 canais conectados foi atingido. Desconecte um canal antes de conectar outro.',
   banco: 'O Google autorizou, mas não foi possível salvar a conexão no banco. Tente novamente.',
   google: 'O Google não concluiu a autorização. Tente novamente.',
 }
@@ -101,7 +105,7 @@ export function formatBytes(bytes: number): string {
 
 // Sessões em andamento ficam guardadas por arquivo: se a página fechar ou a internet cair,
 // o mesmo arquivo continua de onde parou, na MESMA sessão (sem criar outro vídeo no canal).
-type SavedSession = { uploadUrl: string; createdAt: number; title: string }
+type SavedSession = { uploadUrl: string; createdAt: number; title: string; channelId?: string }
 const sessionKey = (file: File) => `rds-youtube-upload:${file.name}:${file.size}:${file.lastModified}`
 
 export function savedUploadSession(file: File): SavedSession | null {
@@ -123,19 +127,19 @@ export function forgetUploadSession(file: File) {
   try { localStorage.removeItem(sessionKey(file)) } catch { /* nada */ }
 }
 
-/** Abre (ou reaproveita) a sessão de envio do arquivo. */
-export async function openUploadSession(file: File, title: string, description: string): Promise<string> {
+/** Abre (ou reaproveita) a sessão de envio do arquivo para o canal escolhido. */
+export async function openUploadSession(file: File, title: string, description: string, channelId: string): Promise<string> {
   const saved = savedUploadSession(file)
   if (saved) return saved.uploadUrl
-  const { uploadUrl } = await invoke<{ uploadUrl: string }>('youtube-upload', { action: 'start', title, description, fileSize: file.size, mimeType: videoMimeType(file) }, 'Não foi possível iniciar o envio ao YouTube.')
-  saveSession(file, { uploadUrl, createdAt: Date.now(), title })
+  const { uploadUrl } = await invoke<{ uploadUrl: string }>('youtube-upload', { action: 'start', title, description, fileSize: file.size, mimeType: videoMimeType(file), channelId }, 'Não foi possível iniciar o envio ao YouTube.')
+  saveSession(file, { uploadUrl, createdAt: Date.now(), title, channelId })
   return uploadUrl
 }
 
 export interface VideoStatus { found: boolean; uploadStatus?: string | null; privacyStatus?: string | null; processingStatus?: string | null; failureReason?: string | null; rejectionReason?: string | null }
 
-export function getYouTubeVideoStatus(videoId: string): Promise<VideoStatus> {
-  return invoke<VideoStatus>('youtube-upload', { action: 'status', videoId }, 'Não foi possível consultar o vídeo no YouTube.')
+export function getYouTubeVideoStatus(videoId: string, channelId: string): Promise<VideoStatus> {
+  return invoke<VideoStatus>('youtube-upload', { action: 'status', videoId, channelId }, 'Não foi possível consultar o vídeo no YouTube.')
 }
 
 export const youtubeWatchUrl = (videoId: string) => `https://www.youtube.com/watch?v=${videoId}`

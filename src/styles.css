@@ -1416,3 +1416,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .portal-badge.has-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:6px}
 .portal-card.is-off .portal-badge.has-logo{background:#fff}
 .portal-card.is-off .portal-badge.has-logo img{filter:grayscale(1);opacity:.55}
+/* YouTube: vários canais */
+.youtube-settings .youtube-channel+.youtube-channel{border-top:1px solid #efede8;padding-top:14px}
+.youtube-default-badge{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#f3ecdf;color:#8c7245;font-style:normal;font-size:10px;font-weight:600;letter-spacing:.04em;vertical-align:middle}
+.youtube-add-channel{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.youtube-add-channel span{flex:1 1 260px;font-size:11px;line-height:1.5;color:#7a746c}
+.youtube-add-channel .button{display:inline-flex;align-items:center;gap:6px}
+.youtube-channel-select small{display:block;margin-top:4px;font-size:11px;color:#7a746c}

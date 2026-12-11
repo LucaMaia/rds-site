@@ -69,12 +69,22 @@ export function serviceClient(env: Env): SupabaseClient {
   return createClient(env.baseUrl, env.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 }
 
-export interface Connection { channel_id: string; channel_title: string; refresh_token: string }
+export interface Connection { channel_id: string; channel_title: string; refresh_token: string; is_default: boolean }
 
-export async function readConnection(db: SupabaseClient): Promise<Connection | null> {
-  const { data, error } = await db.from('youtube_connection').select('channel_id, channel_title, refresh_token').eq('id', true).maybeSingle()
-  if (error) throw new Error(`Não foi possível ler a conexão do YouTube: ${error.message}`)
-  return data as Connection | null
+/** Máximo de canais conectados ao mesmo tempo. */
+export const MAX_CHANNELS = 5
+
+export async function readChannels(db: SupabaseClient): Promise<Connection[]> {
+  const { data, error } = await db.from('youtube_channels').select('channel_id, channel_title, refresh_token, is_default').order('is_default', { ascending: false }).order('connected_at')
+  if (error) throw new Error(`Não foi possível ler os canais do YouTube: ${error.message}`)
+  return (data ?? []) as Connection[]
+}
+
+/** Canal pedido; sem pedido, o canal padrão (ou o primeiro conectado). */
+export async function readChannel(db: SupabaseClient, channelId?: string): Promise<Connection | null> {
+  const channels = await readChannels(db)
+  if (channelId) return channels.find((channel) => channel.channel_id === channelId) ?? null
+  return channels.find((channel) => channel.is_default) ?? channels[0] ?? null
 }
 
 export class ReconnectError extends Error {}
