@@ -2213,6 +2213,9 @@ function InteractionProperty({ interaction, property, compact = false }: { inter
   </div>
 }
 
+// Logos (ícones oficiais) dos portais nos cards de Portais imobiliários; sem logo, mostra a sigla.
+const portalLogos: Partial<Record<IntegrationPortal, string>> = { olx: '/portals/olx.png', dfimoveis: '/portals/dfimoveis.png', wimoveis: '/portals/wimoveis.png' }
+
 function PortalCard({ portal, name, badge, description, active, expanded, missing, published, onToggleActive, onToggleExpanded, children }: {
   portal: IntegrationPortal
   name: string
@@ -2235,7 +2238,7 @@ function PortalCard({ portal, name, badge, description, active, expanded, missin
       : published ? 'Pronto: entra no XML' : 'Completo: entra no XML quando o imóvel for Publicado'
   return <article className={`portal-card is-${tone}${expanded && active ? ' is-open' : ''}`}>
     <div className="portal-card-head">
-      <span className="portal-badge" aria-hidden="true">{badge}</span>
+      <span className={portalLogos[portal] ? 'portal-badge has-logo' : 'portal-badge'} aria-hidden="true">{portalLogos[portal] ? <img src={portalLogos[portal]} alt="" loading="lazy" /> : badge}</span>
       <div className="portal-card-title"><strong>{name}</strong><small>{description}</small></div>
       <label className="portal-switch"><input type="checkbox" role="switch" checked={active} onChange={(event) => onToggleActive(portal, event.target.checked)} aria-label={`Publicar no ${name}`} /><span aria-hidden="true" /></label>
     </div>

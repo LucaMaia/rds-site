@@ -1410,3 +1410,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Portais: os 3 cards dividem a largura toda (com o formulário mais largo, sobrava uma 4ª coluna vazia à direita) */
 .portal-cards{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
 @media (max-width:760px){.portal-cards{grid-template-columns:1fr}}
+
+/* Portais: logo de cada portal no lugar da sigla */
+.portal-badge.has-logo{background:#fff;border:1px solid #ebe8e0;padding:5px;overflow:hidden}
+.portal-badge.has-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:6px}
+.portal-card.is-off .portal-badge.has-logo{background:#fff}
+.portal-card.is-off .portal-badge.has-logo img{filter:grayscale(1);opacity:.55}
