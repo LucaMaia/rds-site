@@ -106,6 +106,27 @@ function stateCode(state: string): string {
   return states[normalized] ?? state.trim().toUpperCase()
 }
 
+/** Junta itens inteiros (sem cortar palavra) até o limite de caracteres do DF Imóveis. */
+function joinWithin(items: string[], max: number): string {
+  let text = ''
+  for (const item of items.map((value) => value.trim()).filter(Boolean)) {
+    const next = text ? `${text}, ${item}` : item
+    if (next.length > max) break
+    text = next
+  }
+  return text
+}
+
+/** Endereço sem repetir o número quando ele já está no logradouro (ex.: "Lt. 6, 6"). */
+function streetAddress(address: string | null, number: string | null): string {
+  const parts = (address ?? '').split(',').map((part) => part.trim()).filter(Boolean)
+  const repeats = (previous: string, value: string) => previous === value || previous.endsWith(` ${value}`)
+  while (parts.length > 1 && repeats(parts[parts.length - 2], parts[parts.length - 1])) parts.pop()
+  const num = (number ?? '').trim()
+  if (num && !(parts.length && repeats(parts[parts.length - 1], num))) parts.push(num)
+  return parts.join(', ')
+}
+
 function propertyXml(property: FeedProperty, customerCode: string): string {
   const features = normalizedFeatures(property)
   const images = (property.property_images ?? [])
@@ -116,19 +137,20 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
   const videos = (property.property_videos ?? [])
     .filter((video) => /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video.url))
     .sort((left, right) => left.display_order - right.display_order)
-  const address = [property.address, property.number].filter(Boolean).join(', ')
+  const address = streetAddress(property.address, property.number)
   const highlightLevel = property.imovel_integracoes.find((integration) => integration.portal === 'dfimoveis')?.nivel_destaque
   const xml = [
     element('CodigoCliente', customerCode),
     element('CodigoImovel', property.code),
     element('TipoImovel', property.dfimoveis_type),
     element('SubTipoImovel', property.dfimoveis_subtype),
-    element('UF', stateCode(property.state)),
+    // Padrão do DF Imóveis (documentação v1.6): a tag é <Uf>, não <UF>.
+    element('Uf', stateCode(property.state)),
     element('Cidade', property.city),
     element('Bairro', property.neighborhood),
     element('CEP', property.zip_code?.replace(/\D/g, '')),
     element('Endereco', address || null),
-    element('Complemento', property.complement),
+    element('Complemento', property.complement?.trim().slice(0, 50) || null),
     checkbox('ExibirComplemento', Boolean(property.complement?.trim())),
     element('QtdDormitorios', property.bedrooms),
     element('QtdSuites', property.suites),
@@ -137,7 +159,7 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
     element('QtdSalas', property.living_rooms),
     element('Observacao', property.description.slice(0, 5000)),
     // O DF Imóveis não tem campo próprio de exclusividade: vai no início do Diferencial.
-    element('Diferencial', [...(property.exclusive ? ['Exclusividade'] : []), ...(property.features ?? [])].join(', ').slice(0, 100)),
+    element('Diferencial', joinWithin([...(property.exclusive ? ['Exclusividade'] : []), ...(property.features ?? [])], 100) || null),
     checkbox('Destaque', highlightLevel === 'destaque'),
     checkbox('UltraDestaque', highlightLevel === 'super_destaque'),
     checkbox('ArCondicionado', features.includes('ar-condicionado') || features.includes('ar condicionado')),
