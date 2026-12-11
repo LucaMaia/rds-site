@@ -20,7 +20,7 @@ export async function GET(request: Request): Promise<Response> {
   return new Response(body, {
     status: response.status,
     headers: {
-      'content-type': response.headers.get('content-type') ?? 'application/xml; charset=utf-8',
+      'content-type': response.ok ? 'application/xml; charset=utf-8' : 'text/plain; charset=utf-8',
       'cache-control': 'no-store',
     },
   })
