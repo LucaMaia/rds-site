@@ -1406,3 +1406,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Cadastro: menção curta à logo nas fotos, no fim do formulário */
 .editor-watermark-note{margin:2px 4px 14px;font-size:11px;line-height:1.5;color:#8a8b84;text-align:center}
+
+/* Portais: os 3 cards dividem a largura toda (com o formulário mais largo, sobrava uma 4ª coluna vazia à direita) */
+.portal-cards{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+@media (max-width:760px){.portal-cards{grid-template-columns:1fr}}
