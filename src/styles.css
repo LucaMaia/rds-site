@@ -1317,7 +1317,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .editor-tool{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:8px 4px;border-radius:12px;font-size:10px;white-space:normal;text-align:center;line-height:1.2}
   .editor-tool svg{width:17px;height:17px}
 }
-/* Integração com o YouTube (Configurações e seção 16 do cadastro) */
+/* Integração com o YouTube (Configurações e seção 17 do cadastro) */
 .youtube-channel{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .youtube-channel-icon{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#f1f0eb;color:#9a9b94}
 .youtube-channel-icon.is-on{background:#fdecea;color:#c4302b}
