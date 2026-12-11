@@ -132,8 +132,8 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
   const images = (property.property_images ?? [])
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
-    .map((image, index) => `<Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', watermarkedPhotoUrl(image.url, photoBaseUrl))}</Foto>`)
-    .join('')
+    .map((image, index) => `      <Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', watermarkedPhotoUrl(image.url, photoBaseUrl))}</Foto>`)
+    .join('\n')
   const videos = (property.property_videos ?? [])
     .filter((video) => /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video.url))
     .sort((left, right) => left.display_order - right.display_order)
@@ -152,11 +152,21 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
     element('Endereco', address || null),
     element('Complemento', property.complement?.trim().slice(0, 50) || null),
     checkbox('ExibirComplemento', Boolean(property.complement?.trim())),
+    // Como no exemplo da documentação v1.6: as duas tags de preço sempre aparecem (vazias quando não se aplicam).
+    element('PrecoVenda', property.purpose !== 'ALUGUEL' ? decimal(property.sale_price) : null) || '<PrecoVenda/>',
+    element('PrecoLocacao', property.purpose !== 'VENDA' ? decimal(property.rent_price) : null) || '<PrecoLocacao/>',
+    element('PrecoCondominio', decimal(property.condo_fee)),
+    element('PrecoIptu', decimal(property.property_tax)),
+    element('AreaUtil', decimal(property.private_area)),
+    element('AreaTotal', decimal(property.total_area)),
+    // Área do terreno = área total das características básicas (campo próprio saiu do cadastro).
+    element('AreaDoTerreno', decimal(property.total_area ?? property.land_area)),
+    element('UnidadeMetrica', 'M2'),
     element('QtdDormitorios', property.bedrooms),
     element('QtdSuites', property.suites),
     element('QtdBanheiros', property.bathrooms),
-    element('QtdVagas', property.parking_spaces),
     element('QtdSalas', property.living_rooms),
+    element('QtdVagas', property.parking_spaces),
     element('Observacao', property.description.slice(0, 5000)),
     // O DF Imóveis não tem campo próprio de exclusividade: vai no início do Diferencial.
     element('Diferencial', joinWithin([...(property.exclusive ? ['Exclusividade'] : []), ...(property.features ?? [])], 100) || null),
@@ -189,19 +199,10 @@ function propertyXml(property: FeedProperty, customerCode: string): string {
     checkbox('AceitaFinanciamento', property.financing),
     checkbox('AceitaPermuta', property.trade),
     checkbox('AceitaPet', false),
-    element('PrecoVenda', property.purpose !== 'ALUGUEL' ? decimal(property.sale_price) : null),
-    element('PrecoLocacao', property.purpose !== 'VENDA' ? decimal(property.rent_price) : null),
-    element('PrecoCondominio', decimal(property.condo_fee)),
-    element('PrecoIptu', decimal(property.property_tax)),
-    element('AreaUtil', decimal(property.private_area)),
-    element('AreaTotal', decimal(property.total_area)),
-    // Área do terreno = área total das características básicas (campo próprio saiu do cadastro).
-    element('AreaDoTerreno', decimal(property.total_area ?? property.land_area)),
-    element('UnidadeMetrica', 'M2'),
     videos[0] ? element('UrlVideo', videos[0].url) : '',
-    images ? `<Fotos>${images}</Fotos>` : '',
-  ].join('')
-  return `<Imovel>${xml}</Imovel>`
+    images ? `<Fotos>\n${images}\n    </Fotos>` : '',
+  ].filter(Boolean).map((tag) => `    ${tag}`).join('\n')
+  return `  <Imovel>\n${xml}\n  </Imovel>`
 }
 
 async function restRows<T>(
@@ -283,7 +284,7 @@ Deno.serve(async (request) => {
       }
       return true
     })
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<Carga xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"><Imoveis>${validProperties.map((property) => propertyXml(property, customerCode)).join('')}</Imoveis></Carga>`
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<Carga xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n<Imoveis>\n${validProperties.map((property) => propertyXml(property, customerCode)).join('\n')}\n</Imoveis>\n</Carga>\n`
     const headers = {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'no-store',
