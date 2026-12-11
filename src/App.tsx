@@ -19,7 +19,7 @@ import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
-import { defaultWatermarkPosition, defaultWatermarkTransparency, rdsWatermark, WatermarkOverlay, watermarkOf } from './components/Watermark'
+import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus, Purpose, SiteSettings } from './types'
 
 const regions = ['Guará', 'Águas Claras', 'Asa Sul', 'Asa Norte', 'Sudoeste', 'Noroeste', 'Lago Sul', 'Lago Norte', 'Taguatinga', 'Ceilândia', 'Samambaia', 'Vicente Pires', 'Park Sul', 'Jardim Botânico', 'Park Way', 'Sobradinho', 'Valparaíso', 'Cidade Ocidental', 'Planaltina', 'Paranoá', 'Itapoã', 'São Sebastião', 'Santa Maria', 'Recanto das Emas']
@@ -969,7 +969,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     captors: captors.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
     brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
   }), [captors, brokers])
-  // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 17).
+  // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 16).
   const youtube = youtubeVideoTexts(values, `${window.location.origin}/imoveis/${savedPropertyId}`, siteSettings)
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
@@ -1205,9 +1205,8 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       {images.map((image, index) => <div className="managed-image" key={image.id}><img src={image.url} alt={`Foto ${index + 1}`} /><span>{index === 0 ? 'Principal' : `Foto ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} aria-label="Mover foto para cima"><ArrowUp size={14} /></button><button type="button" onClick={() => moveImage(index, 1)} aria-label="Mover foto para baixo"><ArrowDown size={14} /></button><button type="button" onClick={() => setImages((current) => current.filter((item) => item.id !== image.id).map((item, order) => ({ ...item, display_order: order, is_cover: order === 0 })))} aria-label="Remover foto"><Trash2 size={14} /></button></div></div>)}
       {photos.map((file, index) => <div className="managed-image" key={`${file.name}-${index}`}><img src={photoPreviewUrls[index]} alt={file.name} /><span>Nova foto</span><button type="button" onClick={() => setPhotos((current) => current.filter((_, fileIndex) => fileIndex !== index))} aria-label="Remover nova foto"><Trash2 size={14} /></button></div>)}
     </div></section>
-    <section className="form-section form-section-compact"><div className="wm-compact">{(images[0]?.url ?? photoPreviewUrls[0]) && <div className="wm-compact-frame"><img src={images[0]?.url ?? photoPreviewUrls[0]} alt="Prévia da foto principal com a logo" /><WatermarkOverlay settings={rdsWatermark} /></div>}<div><span className="wm-compact-number">16</span><strong>Logo da RDS nas imagens</strong><p>Aplicada automaticamente em todas as fotos, no canto inferior direito, com 30% de opacidade. No site é exibida por cima da foto; nos portais (XML) as fotos já vão com a logo.</p></div></div></section>
-    <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Vídeos</h2><p>Cole links do YouTube (um por linha) ou envie um vídeo do computador</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url) => setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url)} /></section>
-    <section className="form-section"><div className="form-section-heading"><span>18</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
+    <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos</h2><p>Cole links do YouTube (um por linha) ou envie um vídeo do computador</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url) => setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url)} /></section>
+    <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
       <p className="integration-notice">Cada portal tem o próprio arquivo XML, atualizado automaticamente. Entram apenas imóveis salvos, com status Publicado e com os dados exigidos pelo portal.</p>
       <div className="portal-cards">
         <PortalCard portal="olx" name="Grupo OLX" badge="OLX" description="Publica no ZAP Imóveis, Viva Real e OLX pelo Canal Pro." active={activePortals.includes('olx')} expanded={expandedPortals.includes('olx')} missing={olxMissing} published={values.status === 'PUBLICADO'} onToggleActive={togglePortal} onToggleExpanded={togglePortalExpanded}>
@@ -1222,6 +1221,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
         </PortalCard>
       </div>
     </section>
+    <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
     {saving && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>}
   </form>
