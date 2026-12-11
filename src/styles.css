@@ -1406,3 +1406,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Cadastro: menção curta à logo nas fotos, no fim do formulário */
 .editor-watermark-note{margin:2px 4px 14px;font-size:11px;line-height:1.5;color:#8a8b84;text-align:center}
+
+/* Cadastro: etiqueta "Obrigatório" (vermelha) nas seções obrigatórias, no mesmo formato da "Opcional" */
+.admin-editor .form-section-heading:not(summary)>div{flex:1;min-width:0}
+.form-section-heading>.accordion-count.required-badge{background:#fdecea;color:#b42318;align-self:center}
+.form-section-heading>.accordion-count.required-badge{margin-right:30px}
