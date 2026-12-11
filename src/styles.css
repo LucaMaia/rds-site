@@ -1395,3 +1395,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .youtube-confirm .youtube-confirm-label{margin-top:4px;font-weight:600}
 .youtube-confirm ul{margin:0;padding-left:18px;display:grid;gap:7px}
 .youtube-confirm li{line-height:1.45}
+
+/* Desktop: "Escolher vídeo" na mesma linha do título "Enviar vídeo do computador…" (no celular continua embaixo) */
+@media (min-width:761px){
+  .youtube-upload:not(.is-disabled){flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:16px}
+  .youtube-upload:not(.is-disabled)>*{flex:1 1 100%}
+  .youtube-upload:not(.is-disabled)>.youtube-upload-head{flex:1 1 auto;min-width:0}
+  .youtube-upload:not(.is-disabled)>.youtube-pick{flex:0 0 auto;align-self:center}
+}
