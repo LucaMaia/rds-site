@@ -6,8 +6,9 @@ import {
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
   RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getKenloSyncStatus, runKenloSync, copyExternalImages, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
-import type { KenloSyncStatus, PortalListing } from './lib/data'
+import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import type { PortalListing } from './lib/data'
+// KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
 import { suggestedVrsyncType, vrsyncMissingFields, vrsyncPropertyTypes } from './lib/vrsync'
 import { wimoveisMissingFields } from './lib/wimoveis'
@@ -1282,11 +1283,11 @@ function AdminPage() {
   const [olxContactEmail, setOlxContactEmail] = useState('')
   const [olxEmailSaving, setOlxEmailSaving] = useState(false)
   const [olxEmailError, setOlxEmailError] = useState('')
-  const [kenloStatus, setKenloStatus] = useState<KenloSyncStatus | null>(null)
-  const [kenloSyncing, setKenloSyncing] = useState(false)
-  const [kenloError, setKenloError] = useState('')
-  const [kenloSuccess, setKenloSuccess] = useState('')
-  const [imageCopyProgress, setImageCopyProgress] = useState<string | null>(null)
+  // KENLO-OFF const [kenloStatus, setKenloStatus] = useState<KenloSyncStatus | null>(null)
+  // KENLO-OFF const [kenloSyncing, setKenloSyncing] = useState(false)
+  // KENLO-OFF const [kenloError, setKenloError] = useState('')
+  // KENLO-OFF const [kenloSuccess, setKenloSuccess] = useState('')
+  // KENLO-OFF const [imageCopyProgress, setImageCopyProgress] = useState<string | null>(null)
   const [memberError, setMemberError] = useState('')
   const [memberSuccess, setMemberSuccess] = useState('')
   const [reportPropertyPage, setReportPropertyPage] = useState(1)
@@ -1394,14 +1395,15 @@ function AdminPage() {
       .catch((reason) => { if (active) setOlxEmailError(reason instanceof Error ? reason.message : 'Não foi possível carregar o e-mail dos anúncios.') })
     return () => { active = false }
   }, [authorized, view])
-  useEffect(() => {
-    if (view !== 'settings' || !authorized) return
-    let active = true
-    getKenloSyncStatus()
-      .then((status) => { if (active) setKenloStatus(status) })
-      .catch((reason) => { if (active) setKenloError(reason instanceof Error ? reason.message : 'Não foi possível carregar a situação da integração com o Kenlo.') })
-    return () => { active = false }
-  }, [authorized, view])
+  // KENLO-OFF — Importação Kenlo DESATIVADA (11/12/2026, a pedido): código guardado para uso futuro. Para reativar, descomente os trechos marcados com KENLO-OFF.
+  // KENLO-OFF useEffect(() => {
+  // KENLO-OFF if (view !== 'settings' || !authorized) return
+  // KENLO-OFF let active = true
+  // KENLO-OFF getKenloSyncStatus()
+  // KENLO-OFF .then((status) => { if (active) setKenloStatus(status) })
+  // KENLO-OFF .catch((reason) => { if (active) setKenloError(reason instanceof Error ? reason.message : 'Não foi possível carregar a situação da integração com o Kenlo.') })
+  // KENLO-OFF return () => { active = false }
+  // KENLO-OFF }, [authorized, view])
   useEffect(() => {
     if (view !== 'emails' || !authorized) return
     let active = true
@@ -1625,6 +1627,7 @@ function AdminPage() {
       setDfImoveisConfigSaving(false)
     }
   }
+  /* KENLO-OFF — Importação Kenlo DESATIVADA (11/12/2026, a pedido): código guardado para uso futuro. Para reativar, descomente os trechos marcados com KENLO-OFF.
   async function syncKenlo() {
     setKenloError('')
     setKenloSuccess('')
@@ -1666,6 +1669,7 @@ function AdminPage() {
       getKenloSyncStatus().then(setKenloStatus).catch(() => undefined)
     }
   }
+  */
   async function submitOlxEmail(event: React.FormEvent) {
     event.preventDefault()
     setOlxEmailError('')
@@ -2128,6 +2132,7 @@ function AdminPage() {
             <PendingAccordion items={dfPendingProperties} />
           </form>
           </details>
+          {/* KENLO-OFF — Importação Kenlo DESATIVADA (11/12/2026, a pedido): código guardado para uso futuro. Para reativar, descomente os trechos marcados com KENLO-OFF.
           <details className="admin-panel settings-form settings-accordion">
             <summary className="panel-heading"><div><h2>Importação · Kenlo Imob (Mundo-K)</h2><p>Traz os anúncios ativos do Kenlo para o site. Imóveis novos entram publicados; anúncios que saem do Kenlo são pausados aqui.</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
             <div className="settings-accordion-body">
@@ -2148,6 +2153,7 @@ function AdminPage() {
             {kenloSuccess && <div className="admin-alert success-alert" role="status">{kenloSuccess}</div>}
           </div>
           </details>
+          */}
           <YouTubeChannelCard />
         </section>}
       </div>
