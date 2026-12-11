@@ -19,6 +19,7 @@ import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
+import { HeroShowcase, RegionMarquee, StatsStrip, tiltHandlers, useHeaderScrolled, useRevealOnScroll } from './components/Premium'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus, Purpose, SiteSettings } from './types'
@@ -82,7 +83,11 @@ function SiteLogo() {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
-  return <header className="site-header">
+  const { pathname } = useLocation()
+  const scrolled = useHeaderScrolled()
+  // Na página inicial o cabeçalho fica transparente sobre a foto até a pessoa rolar a página.
+  const overHero = pathname === '/' && !scrolled && !menuOpen
+  return <header className={`site-header${overHero ? ' is-over-hero' : ''}${scrolled ? ' is-scrolled' : ''}`}>
     <Link className="brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link>
     <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menu"><Menu size={21} /></button>
     <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
@@ -211,7 +216,8 @@ const propertyInquiryWhatsAppRecipient = '+55 61 99944 9411'
 function PropertyCard({ property }: { property: Property }) {
   const sale = property.sale_price != null ? currency(property.sale_price) : null
   const rent = property.rent_price != null ? currency(property.rent_price) : null
-  return <article className="property-card">
+  return <article className="property-card" data-reveal {...tiltHandlers(6)}>
+    <span className="card-glare" aria-hidden="true" />
     <Link to={`/imoveis/${property.id}`} className="card-photo-wrap">
       <Photo property={property} className="card-photo" />
       <WatermarkOverlay settings={watermarkOf(property)} />
@@ -396,6 +402,12 @@ function HomePage() {
     () => properties.filter((property) => property.featured && matchesSearchFilters(property, searchFilters)),
     [properties, searchFilters],
   )
+  const [contactSettings, setContactSettings] = useState({ whatsapp: '' })
+  useEffect(() => { getSiteSettings().then(setContactSettings).catch(() => undefined) }, [])
+  const showcase = useMemo(() => {
+    const highlighted = properties.filter((property) => property.featured)
+    return (highlighted.length ? highlighted : properties).slice(0, 6)
+  }, [properties])
   const regionCards = useMemo(() => regions.map((region) => {
     const matchingProperties = properties.filter((property) => matchesLocationTerm(property, region))
     const selectedProperty = matchingProperties[0]
@@ -412,30 +424,34 @@ function HomePage() {
   return <>
     <Header />
     <main>
-      <section className="hero">
+      <section className="hero hero-premium">
         <img className="hero-image" src="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90" srcSet="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=900&q=80 900w, https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1400&q=85 1400w, https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=90 2200w" sizes="100vw" fetchPriority="high" alt="Residência contemporânea cercada por natureza" />
         <div className="hero-shade" />
+        <div className="hero-glow" aria-hidden="true" />
         <div className="hero-content">
           <span className="hero-kicker"><span /> IMÓVEIS SELECIONADOS · BRASÍLIA E GOIÁS</span>
           <h1>Encontre um lugar<br />para chamar de <em className="hero-accent">seu</em><span className="hero-brand-line"><span className="hero-brand-rule" aria-hidden="true" /><span className="hero-brand-prefix">através da</span> <strong>RD&amp;S Imóveis</strong></span></h1>
           <p>Explore imóveis selecionados nas melhores regiões de Brasília e de outras localidades.</p>
         </div>
+        <HeroShowcase properties={showcase} />
         <div className="hero-search"><SearchBox onFiltersChange={setSearchFilters} /></div>
         <span className="hero-index">01 — 04</span>
       </section>
+      <div className="section premium-stats-wrap"><StatsStrip properties={properties} regionCount={regionCards.filter((card) => card.count > 0).length} /></div>
       <section className="section featured-section">
-        <div className="section-heading"><div><span className="eyebrow gold">ESCOLHAS RDS</span><h2>Imóveis em destaque</h2><p>Espaços com personalidade, selecionados para você.</p></div><Link to="/imoveis" className="text-link">Ver todos os imóveis <ArrowRight size={16} /></Link></div>
+        <div className="section-heading" data-reveal><div><span className="eyebrow gold">ESCOLHAS RDS</span><h2>Imóveis em destaque</h2><p>Espaços com personalidade, selecionados para você.</p></div><Link to="/imoveis" className="text-link">Ver todos os imóveis <ArrowRight size={16} /></Link></div>
         {error && <div className="inline-error">{error}</div>}
         {featured.length > 0 && <PropertyCarousel properties={featured} />}
         {!featured.length && loading && <Loading message="Carregando seleção de imóveis" />}
         {!featured.length && !loading && <div className="empty-featured"><p>{error ? 'Não foi possível carregar os destaques.' : hasSearchFilters ? 'Nenhum imóvel em destaque para esta busca.' : 'Novos imóveis selecionados em breve.'}</p></div>}
       </section>
+      <RegionMarquee regions={regionCards.filter((card) => card.count > 0).map((card) => card.region)} />
       <section className="regions-section" id="regioes">
-        <div className="section region-intro"><span className="eyebrow gold">ONDE VOCÊ QUER VIVER?</span><h2>Regiões que<br /><em>inspiram.</em></h2><p>Da vida tranquila perto do verde ao ritmo vibrante da cidade, há um endereço esperando por você.</p><Link to="/imoveis" className="text-link">Explorar regiões <ArrowRight size={16} /></Link></div>
-        <div className="region-grid">{regionCards.map(({ region, count, photo, watermark }, index) => <Link key={region} to={`/imoveis?q=${encodeURIComponent(region)}`} className="region-tile" style={photo ? { backgroundImage: `url("${photo}")` } : undefined}><WatermarkOverlay settings={watermark} /><span>{count ? `${count} IMÓVEIS` : `DF · ${String(index + 1).padStart(2, '0')}`}</span><strong>{region}</strong><ArrowUpRight size={18} /></Link>)}</div>
+        <div className="section region-intro" data-reveal><span className="eyebrow gold">ONDE VOCÊ QUER VIVER?</span><h2>Regiões que<br /><em>inspiram.</em></h2><p>Da vida tranquila perto do verde ao ritmo vibrante da cidade, há um endereço esperando por você.</p><Link to="/imoveis" className="text-link">Explorar regiões <ArrowRight size={16} /></Link></div>
+        <div className="region-grid">{regionCards.map(({ region, count, photo, watermark }, index) => <Link key={region} to={`/imoveis?q=${encodeURIComponent(region)}`} className="region-tile" data-reveal style={{ ...(photo ? { backgroundImage: `url("${photo}")` } : {}), ['--reveal-delay' as string]: `${(index % 3) * 70}ms` }}><WatermarkOverlay settings={watermark} /><span>{count ? `${count} IMÓVEIS` : `DF · ${String(index + 1).padStart(2, '0')}`}</span><strong>{region}</strong><ArrowUpRight size={18} /></Link>)}</div>
       </section>
-      <section className="editorial section" id="sobre"><div className="editorial-image"><img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85" alt="Sala ampla com luz natural" loading="lazy" /></div><div className="editorial-copy"><span className="eyebrow gold">MAIS DO QUE UM IMÓVEL</span><h2>Seu próximo capítulo começa com um <em>endereço.</em></h2><p>Acreditamos que encontrar um imóvel é encontrar um jeito de viver. Por isso, cada espaço da nossa curadoria é escolhido com atenção aos detalhes, à localização e às possibilidades que ele oferece.</p><Link to="/imoveis" className="button button-outline">Encontre seu lugar <ArrowRight size={16} /></Link></div></section>
-      <section className="contact-banner"><span className="eyebrow">ESTAMOS AQUI PARA AJUDAR</span><h2>O próximo passo é seu.</h2><p>Conte para a gente o que procura. Vamos encontrar juntos.</p></section>
+      <section className="editorial section" id="sobre"><div className="editorial-image" data-reveal><img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85" alt="Sala ampla com luz natural" loading="lazy" /><div className="editorial-badge" aria-hidden="true"><strong>RD&amp;S</strong><span>Curadoria de imóveis<br />em Brasília e Goiás</span></div></div><div className="editorial-copy" data-reveal><span className="eyebrow gold">MAIS DO QUE UM IMÓVEL</span><h2>Seu próximo capítulo começa com um <em>endereço.</em></h2><p>Acreditamos que encontrar um imóvel é encontrar um jeito de viver. Por isso, cada espaço da nossa curadoria é escolhido com atenção aos detalhes, à localização e às possibilidades que ele oferece.</p><Link to="/imoveis" className="button button-outline">Encontre seu lugar <ArrowRight size={16} /></Link></div></section>
+      <section className="contact-banner"><div className="contact-banner-inner" data-reveal><span className="eyebrow">ESTAMOS AQUI PARA AJUDAR</span><h2>O próximo passo é seu.</h2><p>Conte para a gente o que procura. Vamos encontrar juntos.</p><div className="contact-banner-actions">{contactSettings.whatsapp && <a className="button button-gold" href={whatsappContactUrl(contactSettings.whatsapp)} target="_blank" rel="noreferrer"><MessageCircle size={16} />Falar no WhatsApp</a>}<Link className="button button-ghost-light" to="/imoveis">Ver todos os imóveis <ArrowRight size={16} /></Link></div></div></section>
     </main>
     <Footer />
   </>
@@ -2365,6 +2381,7 @@ function PropertyTable({ properties, onEdit, onDelete, onStatus, onDuplicate }: 
 
 export default function App() {
   const { pathname } = useLocation()
+  useRevealOnScroll()
   const isPublicPage = !pathname.startsWith('/admin')
   return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /></>
 }
