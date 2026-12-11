@@ -52,6 +52,25 @@ type InquiryBody = {
 
 type ContactRecord = { name: string; whatsapp: string | null; phone: string | null }
 
+// Aviso no WhatsApp (CallMeBot, gratuito) a cada contato recebido pelo site.
+// Vai só para o número configurado em CALLMEBOT_PHONE (hoje, a Roselene), com a chave CALLMEBOT_APIKEY.
+// Sem os dois secrets, não faz nada. Nunca atrasa nem derruba o atendimento: roda em segundo plano e só registra falhas no log.
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined
+
+function notifyWhatsApp(text: string) {
+  const phone = Deno.env.get('CALLMEBOT_PHONE')?.replace(/[^\d]/g, '') ?? ''
+  const apiKey = Deno.env.get('CALLMEBOT_APIKEY')?.trim() ?? ''
+  if (!phone || !apiKey) return
+  const url = `https://api.callmebot.com/whatsapp.php?phone=%2B${phone}&apikey=${encodeURIComponent(apiKey)}&text=${encodeURIComponent(text)}`
+  const task = fetch(url, { signal: AbortSignal.timeout(20_000) })
+    .then(async (response) => {
+      const body = await response.text().catch(() => '')
+      if (!response.ok || !/queued|sent/i.test(body)) console.error(`CallMeBot não confirmou o envio (HTTP ${response.status}): ${body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)}`)
+    })
+    .catch((reason) => console.error('CallMeBot: falha ao enviar o aviso no WhatsApp:', reason instanceof Error ? reason.message : reason))
+  if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(task)
+}
+
 class HttpError extends Error {
   constructor(readonly status: number, message: string) {
     super(message)
@@ -369,6 +388,21 @@ Deno.serve(async (request) => {
 
     const broker = brokers[0] ?? null
     const captor = captors[0] ?? null
+    const phoneLink = `https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : `55${phoneDigits}`}`
+    notifyWhatsApp([
+      '🏠 *Novo contato pelo site – RDS Imóveis*',
+      '',
+      `*Imóvel:* ${property.code} – ${property.title}`,
+      [property.neighborhood, property.city].filter(Boolean).join(', '),
+      '',
+      `*Cliente:* ${name}`,
+      `*WhatsApp:* ${whatsapp} (${phoneLink})`,
+      `*E-mail:* ${email}`,
+      `*Responsável pelo imóvel:* ${broker?.name ?? captor?.name ?? 'não definido'}`,
+      '',
+      `Ver imóvel: ${origin || 'https://rds-site.vercel.app'}/imoveis/${property.id}`,
+      `Painel: ${origin || 'https://rds-site.vercel.app'}/admin?view=emails`,
+    ].join('\n'))
     if (!resendKey || !from) throw new HttpError(503, 'O envio de e-mail ainda não está configurado.')
     const recipient = settings[0]?.contact_email?.trim() || fallbackRecipient
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
