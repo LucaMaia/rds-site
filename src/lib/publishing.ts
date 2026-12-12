@@ -74,13 +74,14 @@ export async function getPropertyPublications(propertyId: string): Promise<Prope
 
 // ---------- Conexão do Instagram ----------
 
-export async function startInstagramConnection(): Promise<void> {
-  const { url } = await invoke<{ url: string }>('instagram-auth', { action: 'start' }, 'Não foi possível iniciar a conexão com o Instagram.')
+/** Posição da conta: "principal" (padrão) ou "segundo" (até duas contas, como no YouTube). */
+export async function startInstagramConnection(slot: 'principal' | 'segundo' = 'principal'): Promise<void> {
+  const { url } = await invoke<{ url: string }>('instagram-auth', { action: 'start', slot }, 'Não foi possível iniciar a conexão com o Instagram.')
   window.location.assign(url)
 }
 
-export async function disconnectInstagram(): Promise<void> {
-  await invoke<{ ok: boolean }>('instagram-auth', { action: 'disconnect' }, 'Não foi possível desconectar o Instagram.')
+export async function disconnectInstagram(channelId?: string): Promise<void> {
+  await invoke<{ ok: boolean }>('instagram-auth', { action: 'disconnect', channelId }, 'Não foi possível desconectar o Instagram.')
 }
 
 export const instagramConnectionErrors: Record<string, string> = {

@@ -1,9 +1,9 @@
 // Conexão da conta profissional do Instagram (API do Instagram com login do Instagram).
-// Nesta versão existe um único canal Instagram: "RD&S Imóveis — Instagram Business".
+// Até duas contas (como no YouTube): "principal" (RD&S Imóveis — Instagram Business) e "segundo".
 //
-// POST { action: 'start' }       → (admin) devolve a URL da tela de autorização do Instagram.
-// GET  ?code=…&state=…           → retorno do Instagram: troca o código pelo acesso de 60 dias e guarda.
-// POST { action: 'disconnect' }  → (admin) apaga o acesso guardado e marca o canal como desconectado.
+// POST { action: 'start', slot? }          → (admin) devolve a URL da tela de autorização do Instagram.
+// GET  ?code=…&state=…                     → retorno do Instagram: troca o código pelo acesso de 60 dias e guarda.
+// POST { action: 'disconnect', channelId? } → (admin) apaga o acesso guardado e marca o canal como desconectado.
 //
 // URL de redirecionamento a cadastrar no app da Meta:
 //   https://<projeto>.supabase.co/functions/v1/instagram-auth
@@ -14,10 +14,13 @@ import { form, GRAPH, INSTAGRAM_CHANNEL_NAME, metaFetch, readInstagramEnv, type 
 
 const AUTHORIZE_URL = 'https://www.instagram.com/oauth/authorize'
 const TOKEN_URL = 'https://api.instagram.com/oauth/access_token'
-const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish']
+// manage_insights: estatísticas dos vídeos (painel de Métricas). Contas conectadas antes precisam clicar em "Reconectar".
+const SCOPES = ['instagram_business_basic', 'instagram_business_content_publish', 'instagram_business_manage_insights']
+const SECOND_CHANNEL_NAME = 'Instagram — segunda conta'
+type Slot = 'principal' | 'segundo'
 const STATE_TTL_MS = 15 * 60 * 1000
 
-type StatePayload = { u: string; r: string; e: number }
+type StatePayload = { u: string; r: string; e: number; s?: Slot }
 
 function siteUrl(): string {
   return (Deno.env.get('SITE_URL') ?? 'https://rds-site.vercel.app').replace(/\/+$/, '')
@@ -72,18 +75,26 @@ async function handleCallback(request: Request): Promise<Response> {
   if (!accountId) return backToPanel(returnTo, 'erro', 'meta')
   if (typeof me.account_type === 'string' && !['BUSINESS', 'MEDIA_CREATOR', 'CREATOR'].includes(me.account_type)) return backToPanel(returnTo, 'erro', 'nao_profissional')
 
-  // 4. Um único canal Instagram: reaproveita a linha (mantém o histórico) mesmo se a conta mudar
+  // 4. Linha do canal: a mesma conta reaproveita a sua linha; senão, a linha da posição escolhida
+  //    (principal/segundo), mantendo o histórico mesmo se a conta daquela posição mudar.
+  //    Linhas antigas, sem posição gravada, contam como "principal".
   const client = db(env)
-  const existing = await client.from('publishing_channels').select('id').eq('platform', 'instagram').order('created_at').limit(1).maybeSingle()
-  if (existing.error) throw new Error(existing.error.message)
+  const slot: Slot = state.s === 'segundo' ? 'segundo' : 'principal'
+  const rows = await client.from('publishing_channels').select('id, external_account_id, settings').eq('platform', 'instagram').order('created_at')
+  if (rows.error) throw new Error(rows.error.message)
+  const all = (rows.data ?? []) as Array<{ id: string; external_account_id: string | null; settings: { slot?: string } | null }>
+  const sameAccount = all.find((row) => row.external_account_id === accountId)
+  const sameSlot = all.find((row) => (row.settings?.slot ?? 'principal') === slot)
+  const target = sameAccount ?? sameSlot
   const now = new Date()
-  const channelFields = { external_account_id: accountId, account_name: username ? `@${username}` : accountId, status: 'conectado', settings: { connected_by: state.u }, updated_at: now.toISOString() }
-  let channelId = existing.data?.id as string | undefined
+  const keptSlot = sameAccount ? (sameAccount.settings?.slot ?? 'principal') : slot
+  const channelFields = { external_account_id: accountId, account_name: username ? `@${username}` : accountId, status: 'conectado', settings: { connected_by: state.u, slot: keptSlot }, updated_at: now.toISOString() }
+  let channelId = target?.id
   if (channelId) {
     const { error } = await client.from('publishing_channels').update(channelFields).eq('id', channelId)
     if (error) throw new Error(error.message)
   } else {
-    const { data, error } = await client.from('publishing_channels').insert({ name: INSTAGRAM_CHANNEL_NAME, platform: 'instagram', ...channelFields }).select('id').single()
+    const { data, error } = await client.from('publishing_channels').insert({ name: slot === 'segundo' ? SECOND_CHANNEL_NAME : INSTAGRAM_CHANNEL_NAME, platform: 'instagram', ...channelFields }).select('id').single()
     if (error) throw new Error(error.message)
     channelId = data.id as string
   }
@@ -121,8 +132,9 @@ Deno.serve(async (request) => {
   if (!userId) return json({ error: 'Apenas administradores podem conectar o Instagram.' }, 401)
 
   let action = ''
+  let body: { action?: unknown; slot?: unknown; channelId?: unknown } = {}
   try {
-    const body = await request.json() as { action?: unknown }
+    body = await request.json() as typeof body
     if (typeof body?.action === 'string') action = body.action
   } catch {
     action = ''
@@ -130,7 +142,7 @@ Deno.serve(async (request) => {
 
   if (action === 'start') {
     const returnTo = allowedOrigins().includes(origin) ? origin : siteUrl()
-    const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID() })
+    const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID(), s: body.slot === 'segundo' ? 'segundo' : 'principal' })
     const url = new URL(AUTHORIZE_URL)
     url.searchParams.set('enable_fb_login', '0')
     url.searchParams.set('force_authentication', '1')
@@ -144,7 +156,10 @@ Deno.serve(async (request) => {
 
   if (action === 'disconnect') {
     const client = db(env)
-    const channel = await client.from('publishing_channels').select('id').eq('platform', 'instagram').order('created_at').limit(1).maybeSingle()
+    const channelId = typeof body.channelId === 'string' ? body.channelId : ''
+    let lookup = client.from('publishing_channels').select('id').eq('platform', 'instagram')
+    if (channelId) lookup = lookup.eq('id', channelId)
+    const channel = await lookup.order('created_at').limit(1).maybeSingle()
     if (!channel.data) return json({ error: 'Nenhuma conta do Instagram conectada.' }, 404)
     await client.from('publishing_channel_credentials').delete().eq('channel_id', channel.data.id)
     const { error } = await client.from('publishing_channels').update({ status: 'desconectado', updated_at: new Date().toISOString() }).eq('id', channel.data.id)

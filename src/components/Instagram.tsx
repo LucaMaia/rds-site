@@ -32,7 +32,7 @@ const channelStatusNames: Record<PublishingChannel['status'], string> = { conect
 export function InstagramChannelCard() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [state, reload] = useChannels()
-  const [busy, setBusy] = useState<'connect' | 'disconnect' | null>(null)
+  const [busy, setBusy] = useState<'principal' | 'segundo' | 'disconnect' | null>(null)
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
   const result = searchParams.get('instagram')
   const [open, setOpen] = useState(Boolean(result))
@@ -50,21 +50,22 @@ export function InstagramChannelCard() {
     setSearchParams(next, { replace: true })
   }, [result, searchParams, setSearchParams])
 
-  const channel = state.loading ? undefined : state.data.find((item) => item.platform === 'instagram')
-  const connected = channel?.status === 'conectado'
+  // Até duas contas: a posição fica gravada no canal (linhas antigas, sem posição, são a principal).
+  const instagram = state.loading ? [] : state.data.filter((item) => item.platform === 'instagram')
+  const slotOf = (item: PublishingChannel) => (item.settings as { slot?: string } | null)?.slot === 'segundo' ? 'segundo' : 'principal'
+  const bySlot = { principal: instagram.find((item) => slotOf(item) === 'principal'), segundo: instagram.find((item) => slotOf(item) === 'segundo') }
 
-  async function connect() {
-    setBusy('connect'); setMessage(null)
+  async function connect(slot: 'principal' | 'segundo') {
+    setBusy(slot); setMessage(null)
     try {
-      await startInstagramConnection()
+      await startInstagramConnection(slot)
     } catch (reason) {
       setMessage({ tone: 'error', text: reason instanceof Error ? reason.message : 'Não foi possível iniciar a conexão.' })
       setBusy(null)
     }
   }
 
-  async function disconnect() {
-    if (!channel) return
+  async function disconnect(channel: PublishingChannel) {
     const confirmed = await confirmAction({
       title: 'Desconectar o Instagram?',
       message: <><p>Você tem certeza que quer desconectar <strong>{channel.account_name ?? channel.name}</strong>?</p><p>Os Reels já publicados <strong>continuam no Instagram</strong>. Publicações que ainda estão em andamento vão falhar até a conta ser conectada de novo.</p></>,
@@ -73,7 +74,7 @@ export function InstagramChannelCard() {
     if (!confirmed) return
     setBusy('disconnect'); setMessage(null)
     try {
-      await disconnectInstagram()
+      await disconnectInstagram(channel.id)
       setMessage({ tone: 'success', text: 'Instagram desconectado.' })
       reload()
     } catch (reason) {
@@ -82,25 +83,29 @@ export function InstagramChannelCard() {
   }
 
   return <details className="admin-panel settings-form settings-accordion" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    <summary className="panel-heading"><div><h2>Instagram</h2><p>Conta usada para publicar Reels dos imóveis. A publicação é sempre opcional, escolhida no cadastro.</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
+    <summary className="panel-heading"><div><h2>Instagram</h2><p>Conecte até 2 contas, usadas para publicar Reels dos imóveis e acompanhar as métricas. A publicação é sempre opcional, escolhida no cadastro.</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
     <div className="settings-accordion-body youtube-settings">
       <div className="youtube-slots instagram-slots">
-        <div className={`youtube-slot${connected ? ' is-connected' : ''}`}>
-          <span className="youtube-slot-label">{channel?.name ?? 'RD&S Imóveis — Instagram Business'}</span>
-          <div className="youtube-slot-body">
-            <span className={connected ? 'youtube-channel-icon instagram-icon is-on' : 'youtube-channel-icon'} aria-hidden="true"><Instagram size={20} /></span>
-            <div className="youtube-channel-info">
-              {state.loading ? <strong>Verificando…</strong> : channel
-                ? <><strong className={connected ? '' : 'is-empty'}>{channel.account_name ?? 'Conta do Instagram'}</strong><span>{channelStatusNames[channel.status]}{connected ? ` · desde ${new Date(channel.updated_at).toLocaleDateString('pt-BR')}` : ' · conecte de novo para voltar a publicar'}</span></>
-                : <><strong className="is-empty">Nenhuma conta</strong><span>Conecte a conta profissional do Instagram da imobiliária.</span></>}
+        {(['principal', 'segundo'] as const).map((slot) => {
+          const channel = bySlot[slot]
+          const connected = channel?.status === 'conectado'
+          return <div key={slot} className={`youtube-slot${connected ? ' is-connected' : ''}`}>
+            <span className="youtube-slot-label">{channel?.name ?? (slot === 'principal' ? 'RD&S Imóveis — Instagram Business' : 'Segunda conta (opcional)')}</span>
+            <div className="youtube-slot-body">
+              <span className={connected ? 'youtube-channel-icon instagram-icon is-on' : 'youtube-channel-icon'} aria-hidden="true"><Instagram size={20} /></span>
+              <div className="youtube-channel-info">
+                {state.loading ? <strong>Verificando…</strong> : channel
+                  ? <><strong className={connected ? '' : 'is-empty'}>{channel.account_name ?? 'Conta do Instagram'}</strong><span>{channelStatusNames[channel.status]}{connected ? ` · desde ${new Date(channel.updated_at).toLocaleDateString('pt-BR')}` : ' · conecte de novo para voltar a publicar'}</span></>
+                  : <><strong className="is-empty">Nenhuma conta</strong><span>{slot === 'principal' ? 'Conecte a conta profissional do Instagram da imobiliária.' : 'Opcional: outra conta profissional para publicar e acompanhar.'}</span></>}
+              </div>
             </div>
+            {!state.loading && <div className="youtube-slot-actions">
+              {connected && channel
+                ? <><button type="button" className="button button-outline" disabled={Boolean(busy)} onClick={() => void connect(slot)}>{busy === slot ? 'Abrindo o Instagram…' : 'Reconectar'}</button><button type="button" className="button button-outline youtube-disconnect" disabled={Boolean(busy)} onClick={() => void disconnect(channel)}>Desconectar</button></>
+                : <button type="button" className="button button-dark" disabled={Boolean(busy)} onClick={() => void connect(slot)}>{busy === slot ? 'Abrindo o Instagram…' : 'Conectar Instagram'}</button>}
+            </div>}
           </div>
-          {!state.loading && <div className="youtube-slot-actions">
-            {connected
-              ? <><button type="button" className="button button-outline" disabled={Boolean(busy)} onClick={() => void connect()}>{busy === 'connect' ? 'Abrindo o Instagram…' : 'Reconectar'}</button><button type="button" className="button button-outline youtube-disconnect" disabled={Boolean(busy)} onClick={() => void disconnect()}>Desconectar</button></>
-              : <button type="button" className="button button-dark" disabled={Boolean(busy)} onClick={() => void connect()}>{busy === 'connect' ? 'Abrindo o Instagram…' : 'Conectar Instagram'}</button>}
-          </div>}
-        </div>
+        })}
       </div>
       {!state.loading && state.error && <div className="admin-alert error-alert">{state.error}</div>}
       {message && <div className={`admin-alert ${message.tone === 'success' ? 'success-alert' : 'error-alert'}`} role="status">{message.text}</div>}

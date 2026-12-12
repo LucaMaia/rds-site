@@ -286,6 +286,31 @@ export type PublishingPlatform = 'youtube' | 'instagram'
 export type PublishingChannelStatus = 'conectado' | 'desconectado' | 'expirado' | 'erro'
 export type PublicationStatus = 'aguardando' | 'processando' | 'publicada' | 'falha'
 
+/** Vídeo de um perfil conectado (Instagram ou YouTube) com os indicadores que a API devolveu. Só o servidor grava. */
+export interface SocialMediaItem {
+  id: string
+  platform: PublishingPlatform
+  channel_id: string
+  external_id: string
+  media_type: string | null
+  title: string | null
+  thumbnail_url: string | null
+  permalink: string | null
+  published_at: string | null
+  metrics: Partial<Record<'views' | 'reach' | 'likes' | 'comments' | 'shares' | 'saved' | 'total_interactions', number>>
+  error_message: string | null
+  synced_at: string
+}
+
+/** Última atualização e números gerais de um perfil. */
+export interface SocialChannelSync {
+  channel_id: string
+  synced_at: string | null
+  status: 'ok' | 'parcial' | 'erro'
+  error_message: string | null
+  account_metrics: Partial<Record<'followers' | 'posts' | 'subscribers' | 'views' | 'videos', number>>
+}
+
 /** Canal de publicação externo (YouTube, Instagram...). As credenciais ficam em outra tabela, só no servidor. */
 export interface PublishingChannel {
   id: string
@@ -342,6 +367,9 @@ export interface Database {
       site_settings: DbTable<SiteSettings>
       publishing_channels: DbTable<PublishingChannel>
       property_publications: DbTable<PropertyPublication>
+      social_media_items: DbTable<SocialMediaItem>
+      social_channel_sync: DbTable<SocialChannelSync>
+      social_media_metric_history: DbTable<{ item_id: string; captured_on: string; metrics: Record<string, number> }>
       youtube_video_metrics: DbTable<{ video_id: string; comments: unknown; synced_at: string } & Record<string, string | number | boolean | null | unknown>>
     }
     Views: {

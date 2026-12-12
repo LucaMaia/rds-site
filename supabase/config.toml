@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.youtube-metrics]
 verify_jwt = false
+
+[functions.social-metrics]
+verify_jwt = false
