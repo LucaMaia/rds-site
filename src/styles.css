@@ -1547,7 +1547,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .ytm-leads li{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid #f0eee9;border-radius:10px;font-size:11px;color:#45463f}
 .ytm-leads li svg{flex:none;margin-top:2px;color:#a88e60}
 .ytm-leads li small{display:block;font-size:10px;color:#8b8573;margin-top:2px}
-.publication-property{color:#8a6d3b!important;font-weight:600}
 .instagram-status{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;border:1px solid #ece7da;background:#fff}
 .instagram-status.is-publicada{border-color:#cfe5d4;background:#f5fbf6}
 .instagram-status.is-falha{border-color:#f0d3d0;background:#fdf6f5}
@@ -1570,6 +1569,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .ytm-video,.ytm-columns{grid-template-columns:1fr}
 }
 .ytm-kpi-text>strong{font-size:20px!important;margin-top:16px!important}
-/* Métricas do YouTube: filtros por código e região */
-.ytm-filters .ytm-code{flex:0 1 190px;min-width:150px}
-.ytm-filters .clear-button:disabled{opacity:.4;cursor:default}
+/* Filtros padronizados (Nome, Código, Região): Todos os imóveis, Portais e Métricas do YouTube */
+.admin-filters:has(.property-search-name){flex-wrap:wrap}
+.admin-filters:has(.property-search-name) select{min-height:35px}
+.admin-filters .property-search-name{flex:1 1 200px}
+.admin-filters .property-search-code{flex:0 1 170px;min-width:140px}
+.admin-filters .property-search-region{flex:0 1 230px;max-width:230px}
+.admin-filters .clear-button:disabled{opacity:.4;cursor:default}
+@media (max-width:760px){
+  .admin-filters .property-search-name{flex-basis:100%}
+  .admin-filters .property-search-code{flex:1 1 140px;min-width:0}
+  .admin-filters .property-search-region{flex:1 1 140px;max-width:none}
+}

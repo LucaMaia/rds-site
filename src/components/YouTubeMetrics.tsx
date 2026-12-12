@@ -1,8 +1,9 @@
 // Métricas do YouTube: desempenho dos vídeos ligados aos imóveis e interessados reais de cada imóvel.
 // Os números vêm do banco (atualizado a cada 6 horas e pelo botão "Atualizar agora"); nada é estimado.
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Eye, MessageCircle, MessageSquare, RefreshCw, Search, ThumbsDown, ThumbsUp, Trophy, Users, Youtube } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, Eye, MessageCircle, MessageSquare, RefreshCw, ThumbsDown, ThumbsUp, Trophy, Users, Youtube } from 'lucide-react'
 import type { Property } from '../types'
+import { PropertySearchFields, emptyPropertySearch, hasPropertySearch, matchesPropertySearch, regionOptions, type PropertySearch } from './PropertySearchFields'
 import { getLeadEvents, getYouTubeMetrics, syncYouTubeMetrics, youtubeVideoId, type LeadEvent, type YouTubeVideoMetrics } from '../lib/youtubeMetrics'
 
 interface Row { key: string; property: Property; metrics: YouTubeVideoMetrics | null; videoId: string; leads: LeadEvent[] }
@@ -13,21 +14,6 @@ const privacyNames: Record<string, string> = { public: 'Público', unlisted: 'N�
 const leadNames: Record<string, string> = { contact_received: 'Contato pelo site', email_sent: 'E-mail enviado', whatsapp_click: 'Clique no WhatsApp' }
 const originNames: Record<string, string> = { youtube: 'YouTube' }
 const PAGE_SIZE = 5 // imóveis por página (mesmo padrão de "Todos os imóveis" e Relatórios)
-const normalize = (value: string | null | undefined) => (value ?? '').trim().toLocaleLowerCase('pt-BR')
-
-// Regiões vindas dos próprios imóveis cadastrados (bairro e cidade), no mesmo formato do filtro de E-mails/WhatsApp.
-function regionOptions(properties: Property[]): Array<[string, string]> {
-  return Array.from(new Map(properties.flatMap((property) => [
-    [`neighborhood:${normalize(property.neighborhood)}`, `Bairro — ${property.neighborhood}, ${property.city} - ${property.state}`],
-    [`city:${normalize(property.city)}`, `Cidade — ${property.city} - ${property.state}`],
-  ] as Array<[string, string]>).filter(([key]) => !key.endsWith(':'))).entries()).sort((left, right) => left[1].localeCompare(right[1], 'pt-BR'))
-}
-
-function matchesRegion(property: Property, region: string): boolean {
-  if (!region) return true
-  const [kind, value] = region.split(':', 2)
-  return kind === 'neighborhood' ? normalize(property.neighborhood) === value : kind === 'city' ? normalize(property.city) === value : false
-}
 
 function duration(seconds: number | null): string {
   if (seconds == null) return '—'
@@ -52,12 +38,10 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
   const [syncing, setSyncing] = useState(false)
   const [version, setVersion] = useState(0)
   const [selected, setSelected] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState<PropertySearch>(emptyPropertySearch)
   const [period, setPeriod] = useState('all')
   const [minViews, setMinViews] = useState(0)
   const [sort, setSort] = useState<'views' | 'likes' | 'comments' | 'engagement' | 'date'>('views')
-  const [code, setCode] = useState('')
-  const [region, setRegion] = useState('')
   const [page, setPage] = useState(1)
 
   useEffect(() => {
@@ -86,12 +70,9 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
   const top = [...rows].filter((row) => row.metrics?.available).sort((a, b) => (b.metrics?.view_count ?? 0) - (a.metrics?.view_count ?? 0)).slice(0, 3)
 
   const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase()
     const since = period === 'all' ? 0 : Date.now() - Number(period) * 24 * 3600 * 1000
     return rows.filter((row) => {
-      if (code.trim() && !normalize(row.property.code).includes(normalize(code))) return false
-      if (!matchesRegion(row.property, region)) return false
-      if (term && ![row.property.title, row.property.code, row.property.neighborhood, row.metrics?.title ?? ''].some((text) => text?.toLowerCase().includes(term))) return false
+      if (!matchesPropertySearch(row.property, search)) return false
       if (since && (!row.metrics?.published_at || new Date(row.metrics.published_at).getTime() < since)) return false
       if (minViews && (row.metrics?.view_count ?? 0) < minViews) return false
       return true
@@ -102,20 +83,20 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
       if (sort === 'date') return (b.metrics?.published_at ?? '').localeCompare(a.metrics?.published_at ?? '')
       return (b.metrics?.view_count ?? -1) - (a.metrics?.view_count ?? -1)
     })
-  }, [rows, query, period, minViews, sort, code, region])
+  }, [rows, search, period, minViews, sort])
 
   // Regiões só dos imóveis que têm vídeo, para não oferecer opção que sempre dá zero.
   const regions = useMemo(() => regionOptions([...new Map(rows.map((row) => [row.property.id, row.property])).values()]), [rows])
 
   // Paginação por imóvel: a filtragem vem antes; cada imóvel aparece numa única página, com todos os seus vídeos.
   const filteredProperties = useMemo(() => [...new Set(filtered.map((row) => row.property.id))], [filtered])
-  useEffect(() => { setPage(1) }, [query, period, minViews, sort, code, region])
+  useEffect(() => { setPage(1) }, [search, period, minViews, sort])
   const pageCount = Math.max(1, Math.ceil(filteredProperties.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const pageProperties = new Set(filteredProperties.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE))
   const pageRows = filtered.filter((row) => pageProperties.has(row.property.id))
-  const hasFilters = Boolean(query.trim() || code.trim() || region || period !== 'all' || minViews)
-  function clearFilters() { setQuery(''); setCode(''); setRegion(''); setPeriod('all'); setMinViews(0) }
+  const hasFilters = hasPropertySearch(search) || period !== 'all' || Boolean(minViews)
+  function clearFilters() { setSearch(emptyPropertySearch); setPeriod('all'); setMinViews(0) }
 
   async function sync() {
     setSyncing(true); setError('')
@@ -158,9 +139,7 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
 
       <div className="admin-panel listing-panel">
         <div className="admin-filters ytm-filters">
-          <label className="admin-search ytm-code"><Search size={16} /><input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Código do imóvel" aria-label="Código do imóvel" /></label>
-          <select value={region} onChange={(event) => setRegion(event.target.value)} aria-label="Região"><option value="">Todas as regiões</option>{regions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-          <label className="admin-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar pelo título do imóvel ou do vídeo" /></label>
+          <PropertySearchFields value={search} onChange={setSearch} regions={regions} />
           <select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Período de publicação"><option value="all">Qualquer data</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="180">Últimos 6 meses</option><option value="365">Último ano</option></select>
           <select value={minViews} onChange={(event) => setMinViews(Number(event.target.value))} aria-label="Visualizações mínimas"><option value={0}>Qualquer nº de visualizações</option><option value={50}>50 ou mais</option><option value={100}>100 ou mais</option><option value={500}>500 ou mais</option><option value={1000}>1.000 ou mais</option></select>
           <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} aria-label="Ordenar por"><option value="views">Mais visualizações</option><option value="likes">Mais curtidas</option><option value="comments">Mais comentários</option><option value="engagement">Maior engajamento</option><option value="date">Mais recentes</option></select>
