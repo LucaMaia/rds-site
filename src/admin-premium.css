@@ -1,0 +1,187 @@
+/*
+ * Visual premium da área administrativa (12/12/2026).
+ * Só aparência: nenhuma função muda. Para voltar ao visual anterior, apague a linha
+ *   import './admin-premium.css'
+ * em src/main.tsx (ou: git checkout versao-antes-admin-premium).
+ */
+
+.admin-shell{
+  --ap-gold:#c2a46d;
+  --ap-gold-soft:#e6d4ae;
+  --ap-gold-deep:#8f7140;
+  --ap-ink:#1f201b;
+  --ap-line:rgba(31,32,27,.07);
+  --ap-shadow:0 1px 2px rgba(31,32,27,.04),0 8px 24px -12px rgba(31,32,27,.12);
+  --ap-shadow-hover:0 2px 4px rgba(31,32,27,.05),0 18px 40px -16px rgba(31,32,27,.22);
+  background:
+    radial-gradient(1200px 500px at 85% -10%,rgba(194,164,109,.10),transparent 60%),
+    linear-gradient(180deg,#f7f5f0 0%,#f3f1ea 100%);
+  background-attachment:fixed;
+}
+
+/* ---------- Barra lateral ---------- */
+.admin-shell .admin-sidebar{
+  background:
+    radial-gradient(420px 260px at 0% 0%,rgba(194,164,109,.16),transparent 70%),
+    radial-gradient(300px 300px at 100% 100%,rgba(194,164,109,.08),transparent 70%),
+    linear-gradient(180deg,#24251f 0%,#1b1c17 100%);
+  box-shadow:inset -1px 0 0 rgba(194,164,109,.18),8px 0 30px -18px rgba(0,0,0,.5);
+}
+.admin-shell .sidebar-label{color:var(--ap-gold);opacity:.75;display:flex;align-items:center;gap:8px}
+.admin-shell .sidebar-label::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,rgba(194,164,109,.35),transparent)}
+.admin-shell .side-link{position:relative;border-radius:12px;color:#c4c5bd;transition:background .25s,color .25s,transform .25s}
+.admin-shell .side-link svg{transition:color .25s,transform .25s}
+.admin-shell .side-link:hover{background:rgba(255,255,255,.05);color:#fff}
+.admin-shell .side-link:hover svg{color:var(--ap-gold-soft);transform:translateX(1px)}
+.admin-shell .side-link.active{
+  background:linear-gradient(90deg,rgba(194,164,109,.22),rgba(194,164,109,.06));
+  color:#fff;box-shadow:inset 0 0 0 1px rgba(194,164,109,.22);
+}
+.admin-shell .side-link.active::before{
+  content:'';position:absolute;left:-16px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;
+  background:linear-gradient(180deg,var(--ap-gold-soft),var(--ap-gold));box-shadow:0 0 12px rgba(194,164,109,.6);
+}
+.admin-shell .side-link.active svg{color:var(--ap-gold-soft)}
+.admin-shell .side-count{border-radius:999px;background:rgba(194,164,109,.16);color:var(--ap-gold-soft);font-weight:600;padding:3px 8px}
+.admin-shell .admin-user{border-top-color:rgba(194,164,109,.16)}
+.admin-shell .user-avatar{background:linear-gradient(135deg,var(--ap-gold-soft),var(--ap-gold-deep));color:#1f201b;font-weight:700;box-shadow:0 0 0 2px rgba(194,164,109,.25),0 6px 14px -6px rgba(0,0,0,.6)}
+.admin-shell .view-site-link{transition:color .2s}
+.admin-shell .view-site-link:hover{color:var(--ap-gold-soft)}
+
+/* ---------- Barra superior (vidro) ---------- */
+.admin-shell .admin-topbar{
+  position:sticky;top:0;z-index:20;
+  background:rgba(255,255,255,.72);
+  -webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px);
+  border-bottom:1px solid transparent;
+  border-image:linear-gradient(90deg,transparent,rgba(194,164,109,.45),transparent) 1;
+}
+.admin-shell .admin-topcrumb strong{color:var(--ap-ink);font-weight:600}
+.admin-shell .logout-topbar-button{border-radius:999px;transition:background .2s,color .2s}
+.admin-shell .logout-topbar-button:hover{background:rgba(194,164,109,.12)}
+
+/* ---------- Títulos das páginas ---------- */
+.admin-shell .admin-page-heading .eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--ap-gold-deep)}
+.admin-shell .admin-page-heading .eyebrow::before{content:'';width:22px;height:1px;background:var(--ap-gold)}
+.admin-shell .admin-page-heading h1{letter-spacing:-.01em}
+
+/* Visão geral: faixa de boas-vindas escura com brilho dourado */
+.admin-shell .dashboard-view>.admin-page-heading{
+  position:relative;overflow:hidden;isolation:isolate;
+  padding:30px 32px;border-radius:22px;color:#f5f1e6;
+  background:
+    radial-gradient(520px 240px at 92% 0%,rgba(194,164,109,.38),transparent 65%),
+    radial-gradient(380px 200px at 0% 100%,rgba(194,164,109,.14),transparent 70%),
+    linear-gradient(135deg,#26271f 0%,#1a1b16 100%);
+  box-shadow:0 24px 48px -28px rgba(31,32,27,.55),inset 0 0 0 1px rgba(194,164,109,.18);
+}
+.admin-shell .dashboard-view>.admin-page-heading::after{
+  content:'';position:absolute;inset:0;z-index:-1;opacity:.5;
+  background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.06) 50%,transparent 60%);
+  background-size:250% 100%;animation:ap-sheen 7s ease-in-out infinite;
+}
+.admin-shell .dashboard-view>.admin-page-heading h1{color:#fff}
+.admin-shell .dashboard-view>.admin-page-heading p{color:rgba(245,241,230,.68)}
+.admin-shell .dashboard-view>.admin-page-heading .eyebrow{color:var(--ap-gold-soft)}
+.admin-shell .admin-greeting-date{display:block;margin-top:10px;font-size:11px;letter-spacing:.04em;color:var(--ap-gold-soft)}
+.admin-shell .admin-greeting-date::first-letter{text-transform:uppercase}
+.admin-shell .dashboard-view>.admin-page-heading .button-dark{
+  background:linear-gradient(135deg,var(--ap-gold-soft),var(--ap-gold) 55%,var(--ap-gold-deep));
+  color:#1f201b;font-weight:600;box-shadow:0 10px 24px -10px rgba(194,164,109,.7);
+}
+.admin-shell .dashboard-view>.admin-page-heading .button-dark:hover{filter:brightness(1.06);transform:translateY(-1px)}
+
+/* ---------- Botões ---------- */
+.admin-shell .button{transition:background .25s,transform .25s,box-shadow .25s,filter .25s,color .25s}
+.admin-shell .button-dark{background:linear-gradient(180deg,#2c2d26,#1f201b);box-shadow:0 8px 20px -12px rgba(31,32,27,.8),inset 0 1px 0 rgba(255,255,255,.08)}
+.admin-shell .button-dark:hover{background:linear-gradient(180deg,#36372f,#26271f);transform:translateY(-1px);box-shadow:0 12px 24px -12px rgba(31,32,27,.8),inset 0 0 0 1px rgba(194,164,109,.35)}
+.admin-shell .button-outline:hover{border-color:var(--ap-gold);color:var(--ap-gold-deep)}
+
+/* ---------- Cartões de números ---------- */
+.admin-shell .metric-card{
+  position:relative;overflow:hidden;border-radius:18px;border-color:var(--ap-line);
+  background:linear-gradient(180deg,#fff 0%,#fdfcf8 100%);box-shadow:var(--ap-shadow);
+  transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s;
+}
+.admin-shell .metric-card::before{
+  content:'';position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:0 0 2px 2px;
+  background:linear-gradient(90deg,transparent,var(--ap-gold),transparent);opacity:.55;
+}
+.admin-shell .metric-card.green::before{background:linear-gradient(90deg,transparent,#6f9a78,transparent)}
+.admin-shell .metric-card.blue::before{background:linear-gradient(90deg,transparent,#7590a2,transparent)}
+.admin-shell .metric-card:hover{transform:translateY(-3px);box-shadow:var(--ap-shadow-hover)}
+.admin-shell .metric-icon{border-radius:10px;box-shadow:inset 0 0 0 1px rgba(194,164,109,.18)}
+.admin-shell .metric-card>strong{font-size:32px;letter-spacing:-.02em;color:var(--ap-ink)}
+
+/* ---------- Painéis ---------- */
+.admin-shell .admin-panel,.admin-shell .form-section{border-radius:20px;border-color:var(--ap-line);box-shadow:var(--ap-shadow)}
+.admin-shell .admin-panel{overflow:hidden}
+.admin-shell .admin-panel.interaction-filter-panel{overflow:visible}
+.admin-shell .panel-heading{background:linear-gradient(180deg,#fdfcf8,#fff);border-bottom-color:var(--ap-line)}
+.admin-shell .panel-heading h2{color:var(--ap-ink)}
+
+/* Gráficos: barras arredondadas, com gradiente, que "crescem" ao abrir */
+.admin-shell .bar-track{height:8px;border-radius:999px;overflow:hidden}
+.admin-shell .bar-fill{border-radius:999px;background:linear-gradient(90deg,var(--ap-gold-soft),var(--ap-gold));transform-origin:left;animation:ap-grow-x 1s cubic-bezier(.2,.7,.2,1) both}
+.admin-shell .bar-fill.status-publicado{background:linear-gradient(90deg,#a6c4ab,#6f9a78)}
+.admin-shell .bar-fill.status-vendido,.admin-shell .bar-fill.status-alugado{background:linear-gradient(90deg,#a9bccb,#7590a2)}
+.admin-shell .month-bar>div{border-radius:10px;overflow:hidden}
+.admin-shell .month-bar>div span{border-radius:10px 10px 0 0;background:linear-gradient(180deg,var(--ap-gold-soft),var(--ap-gold));transform-origin:bottom;animation:ap-grow-y 1s cubic-bezier(.2,.7,.2,1) both}
+.admin-shell .location-row{transition:background .2s,padding .2s}
+.admin-shell .location-row:hover{background:linear-gradient(90deg,rgba(194,164,109,.08),transparent);padding-left:6px}
+.admin-shell .location-rank{font-weight:600;color:var(--ap-gold)}
+
+/* ---------- Tabela de imóveis ---------- */
+.admin-shell .property-table th{background:#faf8f2;color:#8b8573}
+.admin-shell .property-table tbody tr{transition:background .2s,box-shadow .2s}
+.admin-shell .property-table tbody tr:hover{background:linear-gradient(90deg,rgba(194,164,109,.07),rgba(194,164,109,0) 60%);box-shadow:inset 3px 0 0 var(--ap-gold)}
+.admin-shell .property-table td img{border-radius:10px;box-shadow:0 6px 14px -8px rgba(31,32,27,.45);transition:transform .3s}
+.admin-shell .property-table tbody tr:hover td img{transform:scale(1.05)}
+.admin-shell .admin-search,.admin-shell .admin-filters select{border-radius:12px;transition:border-color .2s,box-shadow .2s}
+.admin-shell .admin-search:focus-within,.admin-shell .admin-filters select:focus{border-color:var(--ap-gold);box-shadow:0 0 0 4px rgba(194,164,109,.14)}
+
+/* ---------- Formulários ---------- */
+.admin-shell .form-section-heading{border-bottom-color:var(--ap-line)}
+.admin-shell .form-section-heading>span:first-child{
+  flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+  font-size:13px;color:var(--ap-gold-deep);
+  background:radial-gradient(circle at 30% 25%,#fff,#f4ecdb);box-shadow:inset 0 0 0 1px rgba(194,164,109,.35),0 4px 10px -6px rgba(143,113,64,.5);
+}
+.admin-shell .admin-field input,.admin-shell .admin-field select,.admin-shell .admin-field textarea{border-radius:10px;transition:border-color .2s,box-shadow .2s,background .2s}
+.admin-shell .admin-field input:hover,.admin-shell .admin-field select:hover,.admin-shell .admin-field textarea:hover{border-color:#d6cdb8}
+.admin-shell .admin-field input:focus,.admin-shell .admin-field select:focus,.admin-shell .admin-field textarea:focus{border-color:var(--ap-gold);box-shadow:0 0 0 4px rgba(194,164,109,.14)}
+.admin-shell .property-option{transition:border-color .2s,background .2s,transform .2s}
+.admin-shell .property-option:hover{transform:translateY(-1px)}
+.admin-shell .admin-alert{border-radius:14px}
+
+/* ---------- Entrada suave dos elementos ---------- */
+.admin-shell .admin-content>section>*,.admin-shell .admin-content>div>.admin-editor>*{animation:ap-rise .6s cubic-bezier(.2,.7,.2,1) both}
+.admin-shell .metric-grid>*{animation:ap-rise .6s cubic-bezier(.2,.7,.2,1) both}
+.admin-shell .metric-grid>*:nth-child(2){animation-delay:.05s}
+.admin-shell .metric-grid>*:nth-child(3){animation-delay:.1s}
+.admin-shell .metric-grid>*:nth-child(4){animation-delay:.15s}
+.admin-shell .metric-grid>*:nth-child(5){animation-delay:.2s}
+.admin-shell .metric-grid>*:nth-child(6){animation-delay:.25s}
+.admin-shell .admin-content>section>*:nth-child(2){animation-delay:.08s}
+.admin-shell .admin-content>section>*:nth-child(3){animation-delay:.16s}
+.admin-shell .admin-content>section>*:nth-child(n+4){animation-delay:.22s}
+
+@keyframes ap-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes ap-grow-x{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ap-grow-y{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes ap-sheen{0%,100%{background-position:120% 0}50%{background-position:-20% 0}}
+
+/* ---------- Celular ---------- */
+@media (max-width:760px){
+  .admin-shell{background-attachment:scroll}
+  .admin-shell .admin-sidebar{box-shadow:0 10px 30px -18px rgba(0,0,0,.6)}
+  .admin-shell .sidebar-label{display:none}
+  .admin-shell .side-link.active::before{left:12px;right:12px;top:auto;bottom:2px;width:auto;height:2px;border-radius:2px}
+  .admin-shell .dashboard-view>.admin-page-heading{padding:22px 20px;border-radius:18px}
+  .admin-shell .metric-card>strong{font-size:27px}
+  .admin-shell .admin-panel,.admin-shell .form-section{border-radius:16px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .admin-shell *,.admin-shell *::before,.admin-shell *::after{animation:none!important;transition:none!important}
+}
