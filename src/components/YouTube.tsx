@@ -150,7 +150,7 @@ function VideoProcessing({ video, showChannel }: { video: Sent; showChannel: boo
 }
 
 /** Seção 16 do cadastro: envia um arquivo de vídeo ao canal principal, ao segundo ou aos dois, e devolve os links. */
-export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defaultTitle: string; description: string; onUploaded: (url: string) => void }) {
+export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defaultTitle: string; description: string; onUploaded: (url: string, channelId: string) => void }) {
   const [state] = useYouTubeChannels()
   const [phase, setPhase] = useState<Phase>('idle')
   const [file, setFile] = useState<File | null>(null)
@@ -242,7 +242,7 @@ export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defau
         const id = await sendTo(channel, abort.signal)
         done.push({ channelId: channel.channelId, channelTitle: channel.channelTitle, videoId: id })
         setSent([...done])
-        onUploaded(youtubeWatchUrl(id))
+        onUploaded(youtubeWatchUrl(id), channel.channelId)
       }
       setCurrent(null)
       setPhase('done')

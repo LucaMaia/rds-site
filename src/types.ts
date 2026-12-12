@@ -280,6 +280,45 @@ export interface DbTable<Row, Insert = Partial<Row>, Update = Partial<Row>> {
   Relationships: []
 }
 
+export type PublishingPlatform = 'youtube' | 'instagram'
+export type PublishingChannelStatus = 'conectado' | 'desconectado' | 'expirado' | 'erro'
+export type PublicationStatus = 'aguardando' | 'processando' | 'publicada' | 'falha'
+
+/** Canal de publicação externo (YouTube, Instagram...). As credenciais ficam em outra tabela, só no servidor. */
+export interface PublishingChannel {
+  id: string
+  name: string
+  platform: PublishingPlatform
+  external_account_id: string | null
+  account_name: string | null
+  status: PublishingChannelStatus
+  settings: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+/** Publicação de um imóvel em um canal (histórico). */
+export interface PropertyPublication {
+  id: string
+  property_id: string
+  channel_id: string
+  status: PublicationStatus
+  media_path: string | null
+  media_name: string | null
+  media_size: number | null
+  media_duration: number | null
+  caption: string | null
+  container_id: string | null
+  external_media_id: string | null
+  permalink: string | null
+  error_message: string | null
+  attempts: number
+  next_check_at: string | null
+  requested_at: string
+  published_at: string | null
+  updated_at: string
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -297,6 +336,8 @@ export interface Database {
       kenlo_sync_runs: DbTable<KenloSyncRun>
       profiles: DbTable<{ id: string; role: string; full_name: string | null }>
       site_settings: DbTable<SiteSettings>
+      publishing_channels: DbTable<PublishingChannel>
+      property_publications: DbTable<PropertyPublication>
     }
     Views: {
       public_properties: DbTable<Property>

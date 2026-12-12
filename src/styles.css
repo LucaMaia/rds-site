@@ -1447,3 +1447,44 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .youtube-target-options{grid-template-columns:1fr}
   .youtube-target-options button{justify-content:flex-start}
 }
+
+/* Publicação em canais externos (YouTube / Instagram) — seção 16 do cadastro e histórico */
+.publish-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.publish-options .property-option{min-width:200px}
+.link-button{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:#8a6d3b;font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer}
+.instagram-upload .youtube-upload-head>svg{color:#c13584}
+.instagram-icon.is-on{background:#fbe8f1;color:#c13584}
+.instagram-channels{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.instagram-channels legend,.instagram-step .form-label{font-size:11.5px;font-weight:600;color:#33342e;margin-bottom:6px;display:block}
+.instagram-channels legend{float:left;width:100%}
+.instagram-step{display:flex;flex-direction:column;gap:8px}
+.instagram-file-info{display:flex;flex-direction:column;gap:6px}
+.instagram-specs{margin:0;font-size:11px;color:#6c6d66}
+.instagram-error{margin:0;font-size:11.5px;line-height:1.5;color:#a33e36;display:flex;gap:6px;align-items:flex-start}
+.instagram-error svg{flex:none;margin-top:2px}
+.instagram-caption textarea{font-size:12.5px;line-height:1.5}
+.instagram-caption-meta{font-size:10.5px;color:#7a7b74;font-weight:400}
+.instagram-upload .success-alert{display:flex;align-items:center;gap:7px;margin:0}
+.instagram-upload .info-alert{margin:0}
+.publication-history{margin-top:14px;padding:14px;border:1px solid #ece7da;border-radius:var(--radius-small);background:#fff}
+.publication-history-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.publication-history-head h3{margin:0;font-size:13px;color:#33342e}
+.publication-history ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.publication-item{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid #f0ece2;border-radius:8px;background:#fdfbf6}
+.publication-item>svg{color:#9a9b94}
+.publication-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.publication-main strong{font-size:12px;color:#33342e}
+.publication-main small{font-weight:400;color:#7a7b74}
+.publication-main span{font-size:10.5px;color:#7a7b74;overflow-wrap:anywhere}
+.publication-main .publication-error{color:#a33e36}
+.publication-status{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f1f0eb;color:#6c6d66;white-space:nowrap}
+.publication-status.is-publicada{background:#e7f4ea;color:#2f6b3c}
+.publication-status.is-falha{background:#fbeceb;color:#a33e36}
+.publication-status.is-processando,.publication-status.is-aguardando{background:#fdf3e1;color:#8a6d3b}
+.publication-actions{display:flex;gap:8px;align-items:center}
+.publication-actions .button{border-radius:999px;min-height:32px;padding:0 12px;font-size:11px}
+@media (max-width:760px){
+  .publication-item{grid-template-columns:auto 1fr;}
+  .publication-status,.publication-actions{grid-column:2}
+  .publish-options .property-option{flex:1 1 100%}
+}

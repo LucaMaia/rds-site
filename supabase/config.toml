@@ -21,3 +21,9 @@ verify_jwt = false
 
 [functions.youtube-upload]
 verify_jwt = false
+
+[functions.instagram-auth]
+verify_jwt = false
+
+[functions.property-publications]
+verify_jwt = false
