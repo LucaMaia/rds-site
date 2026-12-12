@@ -1612,3 +1612,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .table-property.is-clickable{cursor:pointer}
 .table-property.is-clickable:hover strong{text-decoration:underline}
 .portal-level-select:disabled{opacity:.75;cursor:default}
+
+/* Mostrar/ocultar senha no login */
+.password-wrap{position:relative;display:block}
+.password-wrap input{padding-right:38px}
+.password-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:grid;place-items:center;border:0;background:transparent;color:#8a877d;cursor:pointer;border-radius:var(--radius-small)}
+.password-toggle:hover,.password-toggle:focus-visible{color:#393a34;background:#f3f1ea}
