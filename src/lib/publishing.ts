@@ -64,7 +64,7 @@ export async function getPublishingChannels(): Promise<PublishingChannel[]> {
 }
 
 export async function getPropertyPublications(propertyId: string): Promise<PropertyPublication[]> {
-  const { data, error } = await client().from('property_publications').select('*').eq('property_id', propertyId).order('requested_at', { ascending: false })
+  const { data, error } = await client().from('property_publications').select('*').or(`property_id.eq.${propertyId},reserved_property_id.eq.${propertyId}`).order('requested_at', { ascending: false })
   if (error) {
     if (missingTable(error.message)) return []
     throw new PublishingError(`Não foi possível ler o histórico de publicações: ${error.message}`)
@@ -232,6 +232,21 @@ export async function retryPublication(publicationId: string): Promise<PropertyP
   return publication
 }
 
+/** Todas as publicações (página "Publicações"), da mais recente para a mais antiga. */
+export async function getAllPublications(): Promise<PropertyPublication[]> {
+  const { data, error } = await client().from('property_publications').select('*').order('requested_at', { ascending: false }).limit(500)
+  if (error) {
+    if (missingTable(error.message)) return []
+    throw new PublishingError(`Não foi possível ler as publicações: ${error.message}`)
+  }
+  return (data ?? []) as PropertyPublication[]
+}
+
+/** Depois de salvar um imóvel novo: liga a ele as publicações feitas antes de salvar. */
+export async function linkPublications(propertyId: string): Promise<void> {
+  await invoke<{ ok: boolean }>('property-publications', { action: 'vincular', propertyId }, 'Não foi possível ligar as publicações ao imóvel.')
+}
+
 /** Registra no histórico os vídeos enviados ao YouTube no cadastro (não muda o fluxo do YouTube). */
 export async function recordYouTubePublications(propertyId: string, videos: Array<{ channelId: string; url: string }>): Promise<void> {
   if (!videos.length) return
@@ -256,8 +271,3 @@ export function captionProblems(caption: string): string[] {
   return problems
 }
 
-/** Guarda no imóvel o link de um vídeo publicado no YouTube depois de salvar (sem mexer nos links já existentes). */
-export async function addPropertyVideo(propertyId: string, url: string, displayOrder: number): Promise<void> {
-  const { error } = await client().from('property_videos').insert({ property_id: propertyId, url, display_order: displayOrder })
-  if (error) throw new PublishingError(`O vídeo foi publicado, mas o link não foi guardado no imóvel: ${error.message}. Cole o link ${url} em “Links de vídeo”.`)
-}

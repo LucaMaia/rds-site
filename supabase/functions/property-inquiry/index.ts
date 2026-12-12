@@ -48,6 +48,12 @@ type InquiryBody = {
   email?: unknown
   whatsapp?: unknown
   honeypot?: unknown
+  visitOrigin?: unknown
+}
+
+/** Origem da visita (ex.: "youtube", vinda de ?origem= no link do imóvel). Só letras, números, - e _. */
+function visitOriginOf(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-z0-9_-]{1,40}$/i.test(value.trim()) ? value.trim().toLowerCase() : null
 }
 
 type ContactRecord = { name: string; whatsapp: string | null; phone: string | null }
@@ -211,7 +217,7 @@ function propertyRows(property: PropertyRecord, images: string[], broker: Contac
   return rows
 }
 
-async function recordWhatsAppClick(baseUrl: string, serviceKey: string, propertyId: string) {
+async function recordWhatsAppClick(baseUrl: string, serviceKey: string, propertyId: string, visitOrigin: string | null) {
   const [properties, settings] = await Promise.all([
     restRows<PropertyRecord>(baseUrl, serviceKey, 'public_properties', {
       select: propertyFields,
@@ -263,6 +269,7 @@ async function recordWhatsAppClick(baseUrl: string, serviceKey: string, property
     interested_phone: null,
     interaction_type: 'whatsapp_click' satisfies InteractionType,
     interaction_source: 'public_property_page',
+    visit_origin: visitOrigin,
   }
   await recordInteraction(baseUrl, serviceKey, interaction)
 }
@@ -313,7 +320,7 @@ Deno.serve(async (request) => {
         ?? request.headers.get('x-real-ip')
       if (!ip) throw new HttpError(400, 'Não foi possível validar a origem da solicitação.')
       await consumeRateLimit(baseUrl, serviceKey, ip, 20, 60, 'whatsapp-click')
-      await recordWhatsAppClick(baseUrl, serviceKey, propertyId)
+      await recordWhatsAppClick(baseUrl, serviceKey, propertyId, visitOriginOf(body.visitOrigin))
       return jsonResponse({ ok: true }, 200, origin)
     }
 
@@ -360,6 +367,7 @@ Deno.serve(async (request) => {
       interested_name: name,
       interested_email: email,
       interested_phone: whatsapp,
+      visit_origin: visitOriginOf(body.visitOrigin),
     }
     await recordInteraction(baseUrl, serviceKey, { ...interaction, interaction_type: 'contact_received' satisfies InteractionType })
 

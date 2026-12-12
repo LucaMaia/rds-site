@@ -1,11 +1,14 @@
 // Publicações dos imóveis em canais externos (Instagram Reels pela API oficial da Meta) e histórico.
-// O cadastro do imóvel NUNCA depende desta função: ela só é chamada depois que o imóvel foi salvo.
+// O cadastro do imóvel NUNCA depende desta função.
 //
 // Administrador (com login):
 //   { action: 'solicitar', propertyId, channelId, mediaPath, mediaName, mediaSize, mediaDuration, caption }
 //   { action: 'verificar', publicationId }          → avança a publicação (se estiver na hora) e devolve o estado
 //   { action: 'tentar_novamente', publicationId }   → só para publicações com falha
 //   { action: 'registrar_youtube', propertyId, videos: [{ channelId, url }] } → histórico do YouTube
+//   { action: 'vincular', propertyId }              → liga ao imóvel salvo as publicações feitas antes de salvar
+// O Instagram pode ser publicado ANTES de o imóvel ser salvo: a publicação guarda o id reservado do imóvel novo
+// (reserved_property_id) e é ligada ao imóvel quando ele é salvo.
 // Agendador (pg_cron, cabeçalho x-worker-secret):
 //   { action: 'processar_pendentes' } | { action: 'manutencao' }
 //
@@ -262,10 +265,16 @@ Deno.serve(async (request) => {
     const channel = await db.from('publishing_channels').select('id, platform, status').eq('id', channelId).maybeSingle()
     if (!channel.data || channel.data.platform !== 'instagram') return json({ error: 'Canal do Instagram não encontrado.' }, 404)
     if (channel.data.status !== 'conectado') return json({ error: 'A conta do Instagram não está conectada. Conecte em Configurações.' }, 409)
+    // Imóvel ainda não salvo: guarda o id reservado e liga depois, ao salvar.
     const property = await db.from('properties').select('id').eq('id', propertyId).maybeSingle()
-    if (!property.data) return json({ error: 'Salve o imóvel antes de publicar.' }, 404)
+    const saved = Boolean(property.data)
+    if (!saved) {
+      const duplicate = await db.from('property_publications').select('id').eq('reserved_property_id', propertyId).eq('channel_id', channelId).is('property_id', null).in('status', ['aguardando', 'processando', 'publicada']).limit(1)
+      if (duplicate.data?.length) return json({ error: 'Este imóvel já tem uma publicação em andamento ou publicada neste canal. Para evitar duplicidade, não foi criada outra.', code: 'duplicate' }, 409)
+    }
     const inserted = await db.from('property_publications').insert({
-      property_id: propertyId,
+      property_id: saved ? propertyId : null,
+      reserved_property_id: saved ? null : propertyId,
       channel_id: channelId,
       status: 'aguardando',
       media_path: mediaPath,
@@ -307,6 +316,17 @@ Deno.serve(async (request) => {
     return json({ publication: await readPublication(db, id) })
   }
 
+  if (action === 'vincular') {
+    const propertyId = text('propertyId')
+    if (!uuid.test(propertyId)) return json({ error: 'Imóvel inválido.' }, 400)
+    const property = await db.from('properties').select('id').eq('id', propertyId).maybeSingle()
+    if (!property.data) return json({ error: 'Imóvel não encontrado.' }, 404)
+    const linked = await db.from('property_publications').update({ property_id: propertyId, updated_at: new Date().toISOString() })
+      .eq('reserved_property_id', propertyId).is('property_id', null).select('id')
+    if (linked.error) return json({ error: `Não foi possível ligar as publicações ao imóvel: ${linked.error.message}` }, 500)
+    return json({ ok: true, linked: linked.data?.length ?? 0 })
+  }
+
   if (action === 'registrar_youtube') {
     const propertyId = text('propertyId')
     const videos = Array.isArray(body.videos) ? body.videos as Array<{ channelId?: unknown; url?: unknown }> : []
@@ -317,8 +337,9 @@ Deno.serve(async (request) => {
       const channel = await db.from('publishing_channels').select('id').eq('platform', 'youtube').eq('external_account_id', video.channelId).maybeSingle()
       if (!channel.data) continue
       const now = new Date().toISOString()
+      const property = await db.from('properties').select('id').eq('id', propertyId).maybeSingle()
       const { error } = await db.from('property_publications').insert({
-        property_id: propertyId, channel_id: channel.data.id, status: 'publicada',
+        property_id: property.data ? propertyId : null, reserved_property_id: property.data ? null : propertyId, channel_id: channel.data.id, status: 'publicada',
         external_media_id: new URL(video.url).searchParams.get('v'), permalink: video.url, requested_at: now, published_at: now,
       })
       if (!error) saved += 1 // 23505 = já registrado (não duplica)

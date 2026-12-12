@@ -1,12 +1,13 @@
 // Instagram Reels: cartão de conexão (Configurações), escolha do vídeo no cadastro e histórico de publicações.
 // Para voltar à versão anterior: git checkout versao-antes-instagram.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Check, ChevronDown, ExternalLink, Instagram, RefreshCw, Upload, X, Youtube } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import {
-  captionProblems, checkPublication, disconnectInstagram, formatDuration, formatSize, getPropertyPublications, getPublishingChannels,
-  inspectInstagramVideo, instagramConnectionErrors, publicationStatusNames, retryPublication, startInstagramConnection, type VideoCheck,
+  captionProblems, checkPublication, disconnectInstagram, formatDuration, formatSize, getAllPublications, getPropertyPublications, getPublishingChannels,
+  inspectInstagramVideo, instagramConnectionErrors, publicationStatusNames, requestInstagramPublication, retryPublication, startInstagramConnection,
+  uploadInstagramVideo, type VideoCheck,
 } from '../lib/publishing'
 import type { PropertyPublication, PublishingChannel } from '../types'
 
@@ -108,97 +109,140 @@ export function InstagramChannelCard() {
   </details>
 }
 
-type Phase = 'pick' | 'checking' | 'review' | 'ready'
+type Phase = 'pick' | 'checking' | 'review' | 'uploading'
 
-/** Vídeo escolhido para o Reel: só é enviado DEPOIS que o imóvel for salvo. */
-export interface InstagramJob { channelId: string; channelName: string; file: File; mediaDuration: number | null; caption: string }
+/** Situação de uma publicação, com link, erro e "Tentar novamente". */
+function PublicationStatus({ item, onRetry, busy }: { item: PropertyPublication; onRetry: () => void; busy: boolean }) {
+  const active = item.status === 'aguardando' || item.status === 'processando'
+  return <div className={`instagram-status is-${item.status}`}>
+    <div className="instagram-status-head">
+      {active ? <span className="instagram-status-spinner" aria-hidden="true" /> : item.status === 'publicada' ? <Check size={15} /> : <AlertTriangle size={15} />}
+      <strong>{publicationStatusNames[item.status]}</strong>
+      <span>{item.media_name ?? ''}</span>
+    </div>
+    {active && <p className="youtube-note">A Meta está processando o Reel (costuma levar de 1 a 3 minutos). Pode continuar preenchendo e salvar o imóvel normalmente.</p>}
+    {item.status === 'publicada' && <p className="youtube-note">Publicado em {new Date(item.published_at ?? item.updated_at).toLocaleString('pt-BR')}.{item.permalink && <> <a href={item.permalink} target="_blank" rel="noreferrer">Ver no Instagram <ExternalLink size={11} /></a></>}</p>}
+    {item.status === 'falha' && <p className="instagram-error"><X size={13} /> {item.error_message ?? 'A publicação falhou.'}</p>}
+    {item.status === 'falha' && item.media_path && <button type="button" className="button button-outline publish-retry" disabled={busy} onClick={onRetry}><RefreshCw size={13} /> {busy ? 'Tentando…' : 'Tentar novamente'}</button>}
+  </div>
+}
 
-/** Seção de vídeos do cadastro: escolha do canal, do vídeo e da legenda para o Reel. O envio acontece ao salvar. */
-export function InstagramPublisher({ propertyId, defaultCaption, value, onChange }: {
-  propertyId: string
-  defaultCaption: string
-  value: InstagramJob | null
-  onChange: (job: InstagramJob | null) => void
-}) {
+/** Seção de vídeos do cadastro: publica o Reel NA HORA (antes ou depois de salvar o imóvel), como o envio ao YouTube. */
+export function InstagramPublisher({ propertyId, defaultCaption }: { propertyId: string; defaultCaption: string }) {
   const [channels] = useChannels()
   const [publications, setPublications] = useState<PropertyPublication[] | null>(null)
-  const [channelId, setChannelId] = useState(value?.channelId ?? '')
-  const [phase, setPhase] = useState<Phase>(value ? 'ready' : 'pick')
-  const [file, setFile] = useState<File | null>(value?.file ?? null)
+  const [version, setVersion] = useState(0)
+  const [channelId, setChannelId] = useState('')
+  const [phase, setPhase] = useState<Phase>('pick')
+  const [file, setFile] = useState<File | null>(null)
   const [check, setCheck] = useState<VideoCheck | null>(null)
-  const [caption, setCaption] = useState(value?.caption ?? defaultCaption)
+  const [caption, setCaption] = useState(defaultCaption)
+  const [progress, setProgress] = useState({ sent: 0, total: 0 })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const controller = useRef<AbortController | null>(null)
 
   useEffect(() => {
     let active = true
     getPropertyPublications(propertyId).then((data) => { if (active) setPublications(data) }).catch(() => { if (active) setPublications([]) })
     return () => { active = false }
-  }, [propertyId])
+  }, [propertyId, version])
+  useEffect(() => () => controller.current?.abort(), [])
+  // Evita fechar a página no meio do envio do arquivo.
+  useEffect(() => {
+    if (phase !== 'uploading') return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [phase])
 
   const instagram = channels.loading ? [] : channels.data.filter((channel) => channel.platform === 'instagram')
   const usable = instagram.filter((channel) => channel.status === 'conectado')
   const selected = usable.find((channel) => channel.id === channelId)
-  const existing = selected && publications?.find((item) => item.channel_id === selected.id && item.status !== 'falha')
+  const latest = selected ? publications?.find((item) => item.channel_id === selected.id) : undefined
+  const blocking = latest && latest.status !== 'falha'
   const problems = captionProblems(caption)
+
+  // Enquanto a Meta processa, consulta a cada 20 s.
+  const activeId = latest && (latest.status === 'aguardando' || latest.status === 'processando') ? latest.id : ''
+  useEffect(() => {
+    if (!activeId) return
+    const timer = window.setInterval(() => { void checkPublication(activeId).catch(() => null).then(() => setVersion((current) => current + 1)) }, 20_000)
+    return () => window.clearInterval(timer)
+  }, [activeId])
 
   async function choose(next: File | undefined) {
     if (!next) return
-    setFile(next); setCheck(null); setPhase('checking')
+    setError(''); setFile(next); setCheck(null); setPhase('checking')
     const result = await inspectInstagramVideo(next)
     setCheck(result)
     setPhase('review')
   }
 
-  async function confirmChoice() {
+  async function confirmAndPublish() {
     if (!file || !check || !selected || check.errors.length || problems.length) return
     const confirmed = await confirmAction({
-      title: 'Publicar este vídeo no Instagram?',
+      title: 'Publicar este vídeo no Instagram agora?',
       tone: 'default',
-      confirmLabel: 'Sim, publicar ao salvar',
+      confirmLabel: 'Sim, publicar agora',
       cancelLabel: 'Voltar',
       message: <div className="youtube-confirm">
         <p>O vídeo <strong>{check.name}</strong> ({formatSize(check.size)}{check.duration ? ` · ${formatDuration(check.duration)}` : ''}) será publicado como Reel em <strong>{selected.account_name ?? selected.name}</strong>.</p>
         <ul>
-          <li><strong>O envio só começa quando você salvar o imóvel.</strong> Depois de salvar, mantenha a página aberta até o envio terminar.</li>
+          <li><strong>A publicação acontece agora</strong>, mesmo que o imóvel ainda não tenha sido salvo. Ao salvar o imóvel, ela não é feita de novo.</li>
           <li>Depois de publicado, o Reel fica no Instagram. Para apagar ou editar, use o app do Instagram.</li>
           <li>O vídeo é apagado do armazenamento do site assim que o Reel for publicado.</li>
         </ul>
       </div>,
     })
     if (!confirmed) return
-    onChange({ channelId: selected.id, channelName: selected.account_name ?? selected.name, file, mediaDuration: check.duration, caption: caption.trim() })
-    setPhase('ready')
+    const abort = new AbortController()
+    controller.current = abort
+    setError(''); setProgress({ sent: 0, total: file.size }); setPhase('uploading')
+    try {
+      const mediaPath = await uploadInstagramVideo(file, propertyId, (sent, total) => setProgress({ sent, total }), abort.signal)
+      await requestInstagramPublication(propertyId, { channelId: selected.id, mediaPath, mediaName: check.name, mediaSize: check.size, mediaDuration: check.duration, caption: caption.trim() })
+      setFile(null); setCheck(null); setPhase('pick')
+      setVersion((current) => current + 1)
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') { setPhase('review'); return }
+      setError(reason instanceof Error ? reason.message : 'Não foi possível publicar no Instagram.')
+      setPhase('review')
+    } finally {
+      if (controller.current === abort) controller.current = null
+    }
   }
 
-  function changeCaption(next: string) {
-    setCaption(next)
-    if (value) onChange({ ...value, caption: next.trim() })
-  }
-
-  function removeVideo() {
-    onChange(null)
-    setFile(null); setCheck(null); setPhase('pick')
+  async function retry(item: PropertyPublication) {
+    setBusy(true); setError('')
+    try {
+      await retryPublication(item.id)
+      setVersion((current) => current + 1)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível tentar de novo.')
+    } finally { setBusy(false) }
   }
 
   if (channels.loading || publications === null) return <div className="youtube-upload instagram-upload is-disabled"><Instagram size={15} aria-hidden="true" /><span>Carregando o Instagram…</span></div>
   if (!usable.length) return <div className="youtube-upload instagram-upload is-disabled"><AlertTriangle size={15} aria-hidden="true" /><span>{instagram.length ? 'O acesso ao Instagram expirou ou foi desconectado.' : 'Nenhuma conta do Instagram conectada.'} Conecte em <strong>Configurações → Instagram</strong>. O imóvel pode ser salvo normalmente sem publicar.</span></div>
 
+  const percent = progress.total ? Math.round((progress.sent / progress.total) * 100) : 0
   return <div className="youtube-upload instagram-upload">
-    <div className="youtube-upload-head"><Instagram size={16} aria-hidden="true" /><div><strong>Publicar Reel no Instagram</strong><span>Vídeo escolhido do computador · MP4 ou MOV, até 50 MB, de 3 s a 15 min, vertical 9:16 · o envio acontece ao salvar o imóvel</span></div></div>
+    <div className="youtube-upload-head"><Instagram size={16} aria-hidden="true" /><div><strong>Publicar Reel no Instagram</strong><span>Vídeo do computador · MP4 ou MOV, até 50 MB, de 3 s a 15 min, vertical 9:16 · publica na hora, antes ou depois de salvar o imóvel</span></div></div>
 
-    <fieldset className="instagram-channels" disabled={phase === 'ready'}>
+    <fieldset className="instagram-channels" disabled={phase === 'uploading'}>
       <legend>1. Canal</legend>
       {usable.map((channel) => <label key={channel.id} className={channel.id === channelId ? 'property-option selected' : 'property-option'}><input type="radio" name="instagram-channel" checked={channel.id === channelId} onChange={() => setChannelId(channel.id)} />{channel.name}{channel.account_name ? ` (${channel.account_name})` : ''}</label>)}
     </fieldset>
 
-    {selected && existing && <div className="admin-alert info-alert">Este imóvel já {existing.status === 'publicada' ? 'foi publicado' : 'tem uma publicação em andamento'} neste canal{existing.permalink ? <> (<a href={existing.permalink} target="_blank" rel="noreferrer">ver post</a>)</> : ''}. Para evitar duplicidade, não é possível publicar de novo.</div>}
+    {latest && <PublicationStatus item={latest} busy={busy} onRetry={() => void retry(latest)} />}
+    {blocking && <p className="youtube-note">Para evitar duplicidade, este imóvel não pode ser publicado de novo neste canal.</p>}
 
-    {selected && !existing && <>
-      <div className="instagram-step"><span className="form-label">2. Vídeo</span>
-        {phase === 'ready' && value
-          ? <div className="youtube-file"><span className="youtube-file-name"><Check size={13} /> {value.file.name}</span><span className="youtube-file-size">{formatSize(value.file.size)}{value.mediaDuration ? ` · ${formatDuration(value.mediaDuration)}` : ''}</span></div>
-          : <label className="button button-outline youtube-pick"><Upload size={15} /> {file ? 'Escolher outro vídeo' : 'Escolher vídeo do computador'}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" disabled={phase === 'checking'} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
+    {selected && !blocking && <>
+      <div className="instagram-step"><span className="form-label">2. Vídeo{latest?.status === 'falha' ? ' (ou escolha outro vídeo)' : ''}</span>
+        <label className="button button-outline youtube-pick"><Upload size={15} /> {file ? 'Escolher outro vídeo' : 'Escolher vídeo do computador'}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" disabled={phase === 'uploading' || phase === 'checking'} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} /></label>
         {phase === 'checking' && <p className="youtube-note">Conferindo o vídeo…</p>}
-        {check && phase !== 'ready' && <div className="instagram-file-info">
+        {check && <div className="instagram-file-info">
           <div className="youtube-file"><span className="youtube-file-name">{check.name}</span><span className="youtube-file-size">{formatSize(check.size)}</span></div>
           <p className="instagram-specs">{check.type === 'video/quicktime' ? 'MOV' : 'MP4'}{check.duration ? ` · ${formatDuration(check.duration)}` : ''}{check.width && check.height ? ` · ${check.width}×${check.height}` : ''}</p>
           {check.errors.map((item) => <p key={item} className="instagram-error"><X size={13} /> {item}</p>)}
@@ -206,23 +250,26 @@ export function InstagramPublisher({ propertyId, defaultCaption, value, onChange
         </div>}
       </div>
 
-      <label className="admin-field instagram-caption">3. Legenda<textarea rows={7} value={caption} onChange={(event) => changeCaption(event.target.value)} />
-        <span className="instagram-caption-meta">{caption.length}/2.200 caracteres · {caption.match(/(^|\s)#[^\s#]+/g)?.length ?? 0}/30 hashtags{caption !== defaultCaption && <> · <button type="button" className="link-button" onClick={() => changeCaption(defaultCaption)}>usar a legenda sugerida</button></>}</span>
+      <label className="admin-field instagram-caption">3. Legenda<textarea rows={7} value={caption} onChange={(event) => setCaption(event.target.value)} disabled={phase === 'uploading'} />
+        <span className="instagram-caption-meta">{caption.length}/2.200 caracteres · {caption.match(/(^|\s)#[^\s#]+/g)?.length ?? 0}/30 hashtags{caption !== defaultCaption && <> · <button type="button" className="link-button" onClick={() => setCaption(defaultCaption)}>usar a legenda sugerida</button></>}</span>
       </label>
       {problems.map((item) => <p key={item} className="instagram-error"><X size={13} /> {item}</p>)}
 
-      {phase === 'ready' && <div className="admin-alert success-alert"><Check size={14} /> Pronto. O Reel será enviado e publicado <strong>quando você salvar o imóvel</strong>.</div>}
+      {phase === 'uploading' && <><div className="youtube-progress" aria-label="Progresso do envio"><span style={{ width: `${percent}%` }} /></div><p className="youtube-note">Enviando o vídeo… {percent}% ({formatSize(progress.sent)} de {formatSize(progress.total)}). Mantenha a página aberta.</p></>}
+      {error && <div className="admin-alert error-alert">{error}</div>}
 
       <div className="youtube-actions">
-        {phase === 'review' && check && <button type="button" className="button button-dark" disabled={Boolean(check.errors.length || problems.length)} onClick={() => void confirmChoice()}><Check size={15} /> 4. Confirmar vídeo</button>}
-        {(phase === 'ready' || phase === 'review') && <button type="button" className="button button-outline youtube-cancel" onClick={removeVideo}><X size={15} /> Remover vídeo</button>}
+        {phase === 'review' && check && <button type="button" className="button button-dark" disabled={Boolean(check.errors.length || problems.length)} onClick={() => void confirmAndPublish()}><Instagram size={15} /> 4. Publicar no Instagram</button>}
+        {phase === 'uploading' && <button type="button" className="button button-outline youtube-cancel" onClick={() => controller.current?.abort()}><X size={15} /> Cancelar envio</button>}
+        {phase === 'review' && <button type="button" className="button button-outline" onClick={() => { setFile(null); setCheck(null); setPhase('pick') }}>Remover vídeo</button>}
       </div>
     </>}
   </div>
 }
 
-/** Histórico de publicações do imóvel em todos os canais, com "Tentar novamente". */
-export function PublicationHistory({ propertyId }: { propertyId: string }) {
+/** Histórico de publicações em todos os canais, com "Tentar novamente".
+ *  Com propertyId: só daquele imóvel (no editor). Sem: todas (página "Publicações"), com o nome do imóvel. */
+export function PublicationHistory({ propertyId, propertyNames }: { propertyId?: string; propertyNames?: Map<string, string> }) {
   const [channels] = useChannels()
   const [items, setItems] = useState<PropertyPublication[] | null>(null)
   const [error, setError] = useState('')
@@ -231,7 +278,7 @@ export function PublicationHistory({ propertyId }: { propertyId: string }) {
 
   useEffect(() => {
     let active = true
-    getPropertyPublications(propertyId)
+    ;(propertyId ? getPropertyPublications(propertyId) : getAllPublications())
       .then((data) => { if (active) { setItems(data); setError('') } })
       .catch((reason: unknown) => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível ler o histórico.') })
     return () => { active = false }
@@ -261,9 +308,9 @@ export function PublicationHistory({ propertyId }: { propertyId: string }) {
   const list = items ?? []
   const byId = new Map((channels.loading ? [] : channels.data).map((channel) => [channel.id, channel]))
   return <div className="publication-history">
-    <div className="publication-history-head"><h3>Histórico de publicações</h3><button type="button" className="link-button" onClick={() => setVersion((current) => current + 1)}><RefreshCw size={12} /> Atualizar</button></div>
+    <div className="publication-history-head"><h3>{propertyId ? 'Histórico de publicações' : `${list.length} ${list.length === 1 ? 'publicação' : 'publicações'}`}</h3><button type="button" className="link-button" onClick={() => setVersion((current) => current + 1)}><RefreshCw size={12} /> Atualizar</button></div>
     {error && <div className="admin-alert error-alert">{error}</div>}
-    {!list.length ? <p className="youtube-note">Nenhuma publicação em canais externos ainda.</p> : <ul>
+    {!list.length ? <p className="youtube-note">{propertyId ? 'Nenhuma publicação em canais externos ainda.' : 'Nenhuma publicação feita pelo sistema ainda. Publique pelo cadastro do imóvel (seção 16).'}</p> : <ul>
       {list.map((item) => {
         const channel = byId.get(item.channel_id)
         const Icon = channel?.platform === 'youtube' ? Youtube : Instagram
@@ -271,6 +318,7 @@ export function PublicationHistory({ propertyId }: { propertyId: string }) {
           <Icon size={16} aria-hidden="true" />
           <div className="publication-main">
             <strong>{channel?.name ?? 'Canal'}{channel?.account_name && channel.account_name !== channel.name ? <small> {channel.account_name}</small> : null}</strong>
+            {!propertyId && <span className="publication-property">{item.property_id ? propertyNames?.get(item.property_id) ?? 'Imóvel excluído' : 'Imóvel ainda não salvo'}</span>}
             <span>{new Date(item.published_at ?? item.requested_at).toLocaleString('pt-BR')}{item.media_name ? ` · ${item.media_name}` : ''}</span>
             {item.error_message && item.status !== 'publicada' && <span className="publication-error">{item.error_message}</span>}
           </div>

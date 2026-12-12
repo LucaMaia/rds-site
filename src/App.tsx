@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, DoorOpen, Download, Filter, Globe, Home, Instagram,
   KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
-  RotateCcw, Square, Trash2, Upload, Users, X,
+  RotateCcw, Send, Square, Trash2, Upload, Users, X, Youtube,
 } from 'lucide-react'
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
@@ -18,9 +18,11 @@ import { supabase } from './lib/supabase'
 import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
-import { YouTubeChannelCard, YouTubeUpload, type YouTubeJob } from './components/YouTube'
-import { InstagramChannelCard, InstagramPublisher, PublicationHistory, type InstagramJob } from './components/Instagram'
-import { PublishAfterSave, type PublishJobs } from './components/PublishAfterSave'
+import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
+import { InstagramChannelCard, InstagramPublisher, PublicationHistory } from './components/Instagram'
+import { YouTubeMetrics } from './components/YouTubeMetrics'
+import { linkPublications, recordYouTubePublications } from './lib/publishing'
+import { captureVisitOrigin } from './lib/visitOrigin'
 import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useIsMobile, useRevealOnScroll } from './components/Premium'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
@@ -1016,15 +1018,14 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     brokers: brokers.filter((member) => member.active).map((member) => ({ id: member.id, name: member.name.replace(' · corretor', '') })),
   }), [captors, brokers])
   // Título e descrição sugeridos para o vídeo enviado ao YouTube (seção 16).
-  const youtube = youtubeVideoTexts(values, `${window.location.origin}/imoveis/${savedPropertyId}`, siteSettings)
+  const youtube = youtubeVideoTexts(values, `${window.location.origin}/imoveis/${savedPropertyId}?origem=youtube`, siteSettings)
   // Publicação nos canais externos: nenhuma opção vem marcada; o cadastro nunca depende delas.
   const [publishYouTube, setPublishYouTube] = useState(false)
   const [publishInstagram, setPublishInstagram] = useState(false)
   const [youtubeMounted, setYoutubeMounted] = useState(false)
-  // Os vídeos escolhidos só são enviados depois que o imóvel for salvo (janela PublishAfterSave).
-  const [youtubeJob, setYoutubeJob] = useState<YouTubeJob | null>(null)
-  const [instagramJob, setInstagramJob] = useState<InstagramJob | null>(null)
-  const [publishJobs, setPublishJobs] = useState<PublishJobs | null>(null)
+  const [instagramMounted, setInstagramMounted] = useState(false)
+  // YouTube e Instagram publicam NA HORA (antes ou depois de salvar); o "Salvar" não publica de novo.
+  const youtubeSent = useRef<Array<{ channelId: string; url: string }>>([])
   const suggestedCaption = instagramCaption(values, siteSettings)
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
@@ -1190,28 +1191,15 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
         owner_name: values.owner_name?.trim() || null,
         owner_phone: values.owner_phone?.trim() || null,
       }
-      const missing = [publishYouTube && !youtubeJob ? 'YouTube' : '', publishInstagram && !instagramJob ? 'Instagram' : ''].filter(Boolean)
-      if (missing.length) {
-        const proceed = await confirmAction({
-          title: `Salvar sem publicar no ${missing.join(' e no ')}?`,
-          tone: 'default',
-          message: `Você marcou “Publicar no ${missing.join('” e “Publicar no ')}”, mas não confirmou o vídeo. Se salvar agora, o imóvel é salvo, mas sem publicar ${missing.length > 1 ? 'nesses canais' : 'nesse canal'}.`,
-          confirmLabel: 'Salvar sem publicar',
-          cancelLabel: 'Voltar',
-        })
-        if (!proceed) { setSaving(false); return }
-      }
       await saveProperty(propertyValues, property?.id ?? null, photos, videoUrls, links, images, [], activePortals, property ? undefined : savedPropertyId)
       clearPropertyEditorDraft(userId, property?.id ?? null)
       if (!property) clearPendingPropertyId(userId)
       setSuccess('Imóvel salvo com sucesso.')
-      // Depois de salvo: envia os vídeos escolhidos (YouTube e/ou Instagram). Falhas aqui não desfazem o cadastro.
-      const youtubeToSend = publishYouTube && youtubeJob ? { job: youtubeJob, description: youtube.description } : null
-      const instagramToSend = publishInstagram && instagramJob ? instagramJob : null
-      if (youtubeToSend || instagramToSend) {
-        setPublishJobs({ propertyId: property?.id ?? savedPropertyId, youtube: youtubeToSend, instagram: instagramToSend, videoCount: videoUrls.length })
-        return
-      }
+      // Depois de salvo: histórico do YouTube e ligação das publicações feitas antes de salvar. Falhas aqui não desfazem o cadastro.
+      const savedId = property?.id ?? savedPropertyId
+      const sentToYouTube = youtubeSent.current.filter((video) => videoUrls.includes(video.url))
+      if (sentToYouTube.length) void recordYouTubePublications(savedId, sentToYouTube).catch((reason: unknown) => console.warn('Histórico do YouTube não registrado:', reason))
+      if (!property) void linkPublications(savedId).catch((reason: unknown) => console.warn('Publicações não ligadas ao imóvel:', reason))
       onSaved()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o imóvel.')
@@ -1281,11 +1269,11 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos e publicação</h2><p>Cole links do YouTube (um por linha) e, se quiser, publique no YouTube ou no Instagram</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
       <div className="publish-options" role="group" aria-label="Publicação em canais externos (opcional)">
         <label className={publishYouTube ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishYouTube} onChange={(event) => { setPublishYouTube(event.target.checked); if (event.target.checked) setYoutubeMounted(true) }} />Publicar no YouTube</label>
-        <label className={publishInstagram ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishInstagram} onChange={(event) => setPublishInstagram(event.target.checked)} />Publicar no Instagram</label>
+        <label className={publishInstagram ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishInstagram} onChange={(event) => { setPublishInstagram(event.target.checked); if (event.target.checked) setInstagramMounted(true) }} />Publicar no Instagram</label>
       </div>
-      {/* Montados na 1ª vez que marca e só escondidos ao desmarcar: a escolha não se perde. O envio acontece ao salvar. */}
-      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} value={youtubeJob} onChange={setYoutubeJob} /></div>}
-      {publishInstagram && <InstagramPublisher propertyId={savedPropertyId} defaultCaption={suggestedCaption} value={instagramJob} onChange={setInstagramJob} />}
+      {/* Montados na 1ª vez que marca e só escondidos ao desmarcar: um envio em andamento não é interrompido. */}
+      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url, channelId) => { youtubeSent.current.push({ url, channelId }); setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url) }} /></div>}
+      {instagramMounted && <div hidden={!publishInstagram}><InstagramPublisher propertyId={savedPropertyId} defaultCaption={suggestedCaption} /></div>}
       {property && <PublicationHistory propertyId={property.id} />}
     </section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
@@ -1305,7 +1293,6 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     </section>
     <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
-    {publishJobs && <PublishAfterSave jobs={publishJobs} onDone={() => { setPublishJobs(null); onSaved() }} />}
     {saving && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>}
   </form>
 }
@@ -1903,10 +1890,12 @@ function AdminPage() {
       <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>
       <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>
       <button className={view === 'reports' ? 'side-link active' : 'side-link'} onClick={() => changeView('reports')}><Filter size={17} /> Relatórios</button>
+      <button className={view === 'publications' ? 'side-link active' : 'side-link'} onClick={() => changeView('publications')}><Send size={17} /> Publicações</button>
+      <button className={view === 'youtube' ? 'side-link active' : 'side-link'} onClick={() => changeView('youtube')}><Youtube size={17} /> Métricas do YouTube</button>
       <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>
     </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>Administrador</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
-      <header className="admin-topbar"><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'reports' ? 'Relatórios' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
+      <header className="admin-topbar"><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'reports' ? 'Relatórios' : view === 'publications' ? 'Publicações' : view === 'youtube' ? 'Métricas do YouTube' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
       <div className="admin-content">
         {dataError && <div className="admin-alert error-alert">{dataError}<button onClick={() => setDataError('')} aria-label="Fechar"><X size={15} /></button></div>}
         {loadingData && <div className="admin-loading-inline"><span className="spinner" />Atualizando dados...</div>}
@@ -2127,6 +2116,8 @@ function AdminPage() {
           </div>
         </section>}
         {view === 'portals' && <PortalTransmissions />}
+        {view === 'youtube' && <YouTubeMetrics properties={properties} />}
+        {view === 'publications' && <section><div className="admin-page-heading"><div><span className="eyebrow gold">YOUTUBE E INSTAGRAM</span><h1>Publicações</h1><p>Tudo o que foi publicado pelo sistema, de todos os imóveis, com a situação de cada publicação.</p></div></div><PublicationHistory propertyNames={new Map(properties.map((item) => [item.id, `${item.code} · ${item.title}`]))} /></section>}
         {view === 'reports' && <section className="portfolio-report-section"><div className="admin-page-heading"><div><span className="eyebrow gold">ANÁLISE DA CARTEIRA</span><h1>Relatórios</h1><p>Explore seus imóveis por período, status, tipo, finalidade e captador.</p></div></div><div className="admin-panel report-filter-panel"><div className="admin-filters"><select value={reportFilters.captor} onChange={(event) => setReportFilters((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><select value={reportFilters.status} onChange={(event) => setReportFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={reportFilters.type} onChange={(event) => setReportFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={reportFilters.purpose} onChange={(event) => setReportFilters((current) => ({ ...current, purpose: event.target.value }))}><option value="">Todas as finalidades</option><option value="VENDA">Venda</option><option value="ALUGUEL">Aluguel</option><option value="AMBOS">Ambos</option></select><input aria-label="Região" placeholder="Região" value={reportFilters.region} onChange={(event) => setReportFilters((current) => ({ ...current, region: event.target.value }))} /><label className="report-date">De<input type="date" value={reportFilters.from} onChange={(event) => setReportFilters((current) => ({ ...current, from: event.target.value }))} /></label><label className="report-date">Até<input type="date" value={reportFilters.to} onChange={(event) => setReportFilters((current) => ({ ...current, to: event.target.value }))} /></label><button className="clear-button" onClick={() => setReportFilters({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })}>Limpar</button></div></div><div className="metric-grid report-metrics"><Metric label="Imóveis no recorte" value={reportProperties.length} icon={<Building2 />} /><Metric label="Publicados" value={reportProperties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Valor total de venda" value={currency(reportProperties.reduce((sum, item) => sum + (item.sale_price ?? 0), 0))} icon={<Square />} /></div><div className="dashboard-charts report-charts"><section className="admin-panel report-results-panel"><div className="panel-heading"><div><h2>Resultados filtrados</h2><p>{reportProperties.length} imóveis encontrados</p></div></div><PropertyTable properties={paginatedReportProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} onDuplicate={(item) => void duplicateProperty(item)} /><div className="report-pagination"><span>{reportProperties.length ? `Exibindo ${(currentReportPropertyPage - 1) * 5 + 1}–${Math.min(currentReportPropertyPage * 5, reportProperties.length)} de ${reportProperties.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior" disabled={currentReportPropertyPage <= 1} onClick={() => setReportPropertyPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportPropertyPage} de {reportPropertyPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página" disabled={currentReportPropertyPage >= reportPropertyPageCount} onClick={() => setReportPropertyPage((page) => Math.min(reportPropertyPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></section><section className="admin-panel report-captor-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Distribuição no período e filtros selecionados</p></div></div><div className="status-chart">{captorCounts.map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / reportMax * 100}%` }} /></div><strong>{count}</strong></div>)}{!captorCounts.length && <p className="muted-empty">Nenhum imóvel corresponde aos filtros.</p>}</div></section></div></section>}
         {view === 'settings' && <section>
           <div className="admin-page-heading"><div><span className="eyebrow gold">PRESENÇA DA IMOBILIÁRIA</span><h1>Configurações</h1><p>Essas informações aparecem nos contatos da área pública.</p></div></div>
@@ -2453,8 +2444,10 @@ function PropertyTable({ properties, onEdit, onDelete, onStatus, onDuplicate }: 
 }
 
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useRevealOnScroll()
+  // Guarda a origem da visita (?origem=youtube) para registrar junto com o contato ou o clique no WhatsApp.
+  useEffect(() => { captureVisitOrigin(search) }, [search])
   const isPublicPage = !pathname.startsWith('/admin')
   return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /></>
 }

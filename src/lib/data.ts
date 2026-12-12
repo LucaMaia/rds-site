@@ -1,4 +1,5 @@
 import { demoCaptors, demoProperties } from './demo'
+import { currentVisitOrigin } from './visitOrigin'
 import { isSupabaseConfigured, supabase } from './supabase'
 import type { Captor, IntegrationPortal, KenloListingLink, KenloSyncRun, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInquiryInput, PropertyIntegration, PropertyInteraction, PropertyInteractionType, PropertyLink, PropertyVideo, SiteSettings } from '../types'
 
@@ -256,7 +257,7 @@ export async function registerPropertyVisit(interaction: PropertyInteraction, ty
 export async function trackPropertyWhatsAppClick(propertyId: string): Promise<void> {
   const client = requireSupabase()
   const { error } = await client.functions.invoke('property-inquiry', {
-    body: { action: 'track_whatsapp_click', propertyId },
+    body: { action: 'track_whatsapp_click', propertyId, visitOrigin: currentVisitOrigin() },
   })
   if (error) throw error
 }
@@ -271,7 +272,7 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
 export async function sendPropertyInquiry(inquiry: PropertyInquiryInput): Promise<void> {
   const client = requireSupabase()
-  const { error } = await client.functions.invoke('property-inquiry', { body: inquiry })
+  const { error } = await client.functions.invoke('property-inquiry', { body: { ...inquiry, visitOrigin: currentVisitOrigin() } })
   if (!error) return
 
   if ('context' in error && error.context instanceof Response) {

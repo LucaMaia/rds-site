@@ -199,6 +199,8 @@ export interface PropertyInteraction {
   interested_phone: string | null
   interaction_type: PropertyInteractionType
   interaction_source?: PropertyInteractionSource
+  /** Origem real da visita (ex.: youtube), quando o link tinha ?origem=. */
+  visit_origin?: string | null
   occurred_at: string
   status: string | null
   created_at: string
@@ -300,7 +302,9 @@ export interface PublishingChannel {
 /** Publicação de um imóvel em um canal (histórico). */
 export interface PropertyPublication {
   id: string
-  property_id: string
+  /** null enquanto o imóvel ainda não foi salvo (usa reserved_property_id). */
+  property_id: string | null
+  reserved_property_id: string | null
   channel_id: string
   status: PublicationStatus
   media_path: string | null
@@ -338,6 +342,7 @@ export interface Database {
       site_settings: DbTable<SiteSettings>
       publishing_channels: DbTable<PublishingChannel>
       property_publications: DbTable<PropertyPublication>
+      youtube_video_metrics: DbTable<{ video_id: string; comments: unknown; synced_at: string } & Record<string, string | number | boolean | null | unknown>>
     }
     Views: {
       public_properties: DbTable<Property>

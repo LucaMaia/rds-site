@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.property-publications]
 verify_jwt = false
+
+[functions.youtube-metrics]
+verify_jwt = false
