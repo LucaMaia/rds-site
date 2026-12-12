@@ -2,11 +2,17 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { setupPwa } from './lib/pwa'
 import './styles.css'
 // Visual premium da área pública (para voltar: remova esta linha e o uso de ./components/Premium no App).
 import './premium.css'
 // Visual premium do painel administrativo — apague esta linha para voltar ao visual anterior.
 import './admin-premium.css'
+// Ajustes de leitura e toque no celular — apague esta linha para voltar ao anterior.
+import './mobile.css'
+
+// Aplicativo instalável (PWA): service worker, instalação e aviso de nova versão.
+setupPwa()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

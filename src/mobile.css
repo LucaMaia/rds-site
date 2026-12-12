@@ -1,0 +1,100 @@
+/*
+ * Ajustes de leitura e toque no celular (site e aplicativo instalado).
+ * Só vale até 760px de largura: o visual do computador não muda.
+ * Para voltar ao anterior: apague a linha que importa este arquivo em src/main.tsx.
+ */
+@media (max-width:760px){
+  /* Toque: botões com pelo menos ~40px */
+  .mobile-menu{width:44px;height:44px;display:grid;place-items:center;margin-right:-8px}
+  .carousel-arrow{width:40px;height:40px}
+  .login-back{padding:10px 0;font-size:13px}
+  .detail-topline{font-size:12px}
+  .detail-topline a{padding:10px 0}
+  .gallery-video-button{min-height:38px;font-size:12px}
+  .gallery-count{font-size:11px}
+  .more-photos span{font-size:11px}
+
+  /* Cartões de imóveis */
+  .card-specs{flex-wrap:wrap;row-gap:8px;column-gap:12px;font-size:12px}
+  .card-specs span{gap:5px}
+  .card-location{font-size:12px}
+  .card-code,.featured-label,.exclusive-label{font-size:10px}
+  .rent-price{font-size:12px}
+  .region-tile span{font-size:10px}
+
+  /* Textos de apoio e botões */
+  .eyebrow{font-size:10px}
+  .button,.text-link{font-size:13px}
+  .section-heading p{font-size:13px}
+  .results-breadcrumb,.results-breadcrumb a{font-size:12px}
+  .filter-toggle{font-size:12px}
+  .result-toolbar,.result-toolbar strong,.result-toolbar span{font-size:12px}
+  .carousel-controls span{font-size:11px}
+
+  /* Página do imóvel */
+  .detail-location{font-size:13px}
+  .detail-specs span{font-size:12px}
+  .detail-facts span,.detail-facts strong{font-size:13px}
+  .feature-tags span{font-size:12px}
+  .detail-price span{font-size:11px}
+  .agent strong{font-size:14px}
+  .agent span{font-size:12px}
+  .property-code-note{font-size:11px}
+  .property-inquiry-copy p{font-size:13px}
+  .property-inquiry .admin-field{font-size:12px}
+  .inquiry-consent span{font-size:12px}
+
+  /* Rodapé: links maiores e mais fáceis de tocar */
+  .footer-main>div:not(:first-child){gap:2px;font-size:14px}
+  .footer-main a,.footer-install-app{padding:8px 0;font-size:14px}
+  .footer-title{font-size:11px;margin-bottom:6px}
+  .footer-bottom,.footer-bottom a,.footer-bottom span{font-size:11px}
+  .footer-main p{font-size:13px}
+}
+
+@media (max-width:760px){
+  /* Campos de digitação do site público com letra legível */
+  .property-inquiry input:not([type=checkbox]),.property-inquiry textarea,.inquiry-modal input:not([type=checkbox]),.inquiry-modal textarea,.search-input input,.filter-panel input,.filter-panel select,.results-filters input,.results-filters select{font-size:14px}
+}
+
+@media (max-width:760px){
+  /* Menu do celular */
+  .main-nav>a:not(.admin-link){font-size:15px}
+  .main-nav .admin-link{font-size:13px;min-height:44px}
+  /* Barra de resultados: contagem e ordenação legíveis */
+  .result-toolbar{flex-wrap:wrap;row-gap:10px}
+  .result-toolbar>div>span{font-size:12px}
+  .sort-select,.sort-select select{font-size:13px}
+  .sort-select select{min-height:40px}
+}
+
+/* ===== Painel administrativo no celular ===== */
+@media (max-width:760px){
+  /* Tabelas de imóveis (Todos os imóveis, Relatórios e Portais) viram cartões: nada fica escondido à direita */
+  .table-scroll:has(.stack-on-mobile){overflow:visible}
+  .property-table.stack-on-mobile{min-width:0}
+  .property-table.stack-on-mobile thead{display:none}
+  .property-table.stack-on-mobile tbody{display:block}
+  .property-table.stack-on-mobile tr{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;padding:16px;border-bottom:1px solid #f0eee9}
+  .property-table.stack-on-mobile tbody tr:last-child{border-bottom:0}
+  .property-table.stack-on-mobile td{display:block;padding:0;border:0;font-size:13px;color:#393a34;min-width:0}
+  .property-table.stack-on-mobile td:first-child{grid-column:1/-1}
+  .property-table.stack-on-mobile td[data-label]:before{content:attr(data-label);display:block;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#92938c;margin-bottom:4px}
+  .property-table.stack-on-mobile td small{font-size:11px}
+  .property-table.stack-on-mobile td:last-child:not([data-label]){align-self:end}
+  .property-table.stack-on-mobile td[colspan]{grid-column:1/-1}
+  .property-table.stack-on-mobile .table-property{min-width:0;gap:12px}
+  .property-table.stack-on-mobile .table-property>img{width:72px;height:54px;flex:none}
+  .property-table.stack-on-mobile .table-property strong{font-size:14px;white-space:normal;max-width:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .property-table.stack-on-mobile .table-property span{font-size:12px}
+  .property-table.stack-on-mobile .status-select,.property-table.stack-on-mobile .portal-level-select{min-height:38px;font-size:13px;width:100%;max-width:220px}
+  .property-table.stack-on-mobile .table-actions{gap:8px;justify-content:flex-end}
+  .property-table.stack-on-mobile .icon-button{width:40px;height:40px}
+  .admin-shell .property-table.stack-on-mobile tbody tr:hover{box-shadow:none}
+
+  /* Botões pequenos do painel e campos de data */
+  .icon-button{min-width:36px;min-height:36px}
+  .clear-button{min-height:36px}
+  .member-status{min-height:34px}
+  .admin-shell input[type=date]{min-height:40px}
+}

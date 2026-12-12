@@ -8,6 +8,13 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <!-- Aplicativo instalável (PWA): Android usa o manifest; iPhone usa as tags apple-* -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="application-name" content="RDS Imóveis" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="RDS Imóveis" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>RDS Imóveis — Endereços para viver bem</title>
     <!-- og:start (prévia de links no WhatsApp/redes; nas páginas de imóvel, api/imovel.ts troca este bloco pela foto e título do imóvel) -->
     <meta property="og:type" content="website" />
