@@ -47,7 +47,7 @@ function fromItem(item: SocialMediaItem, channelTitle: string, legacy: YouTubeVi
   }
 }
 
-export function YouTubeMetrics({ properties }: { properties: Property[] }) {
+export function YouTubeMetrics({ properties, readOnly = false }: { properties: Property[]; readOnly?: boolean }) {
   const [profiles, setProfiles] = useState<SocialProfile[] | null>(null)
   const [profileId, setProfileId] = useState('')
   const [items, setItems] = useState<SocialMediaItem[] | null>(null)
@@ -180,7 +180,7 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
   }
 
   const legacySync = (legacy ?? []).reduce<string | null>((latest, item) => !latest || item.synced_at > latest ? item.synced_at : latest, null)
-  const syncBar = <SyncBar syncedAt={isOthers ? legacySync : profile?.sync?.synced_at} syncing={syncing} onSync={() => void sync()} />
+  const syncBar = <SyncBar syncedAt={isOthers ? legacySync : profile?.sync?.synced_at} syncing={syncing} onSync={readOnly ? undefined : () => void sync()} />
   const profileProblem = !isOthers && profile?.sync?.status !== 'ok' ? profile?.sync?.error_message : null
 
   const current = selected ? rows.find((row) => row.key === selected) ?? null : null
@@ -190,7 +190,7 @@ export function YouTubeMetrics({ properties }: { properties: Property[] }) {
   const noProfiles = profiles !== null && !profiles.length
   return <section className="ytm">
     <div className="admin-page-heading"><div><span className="eyebrow gold">DESEMPENHO DOS VÍDEOS</span><h1>Métricas do YouTube</h1><p>Escolha o canal e acompanhe os vídeos, os números de cada um e os interessados dos imóveis.</p></div></div>
-    {noProfiles && <div className="admin-alert info-alert">Nenhum canal do YouTube conectado. Conecte em <Link to="/admin?view=settings">Configurações → Canais do YouTube</Link> para ver todos os vídeos do canal.</div>}
+    {noProfiles && <div className="admin-alert info-alert">Nenhum canal do YouTube conectado. {readOnly ? 'Peça ao administrador geral para conectar o canal.' : <>Conecte em <Link to="/admin?view=settings">Configurações → Canais do YouTube</Link> para ver todos os vídeos do canal.</>}</div>}
     {profileOptions.length > 0 && <div className="metrics-toolbar"><ProfileSelect options={profileOptions} value={profileId} onChange={(value) => { setProfileId(value); setError('') }} />{syncBar}</div>}
     {error && <div className="admin-alert error-alert">{error}</div>}
     {profileProblem && <div className="admin-alert error-alert">{profileProblem}</div>}

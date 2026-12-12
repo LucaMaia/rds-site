@@ -28,10 +28,11 @@ export function ProfileSelect({ options, value, onChange }: { options: Array<[st
   </label>
 }
 
-export function SyncBar({ syncedAt, syncing, onSync, note }: { syncedAt: string | null | undefined; syncing: boolean; onSync: () => void; note?: string }) {
+/** Sem `onSync` (administrador consultivo), mostra só a data da última atualização. */
+export function SyncBar({ syncedAt, syncing, onSync, note }: { syncedAt: string | null | undefined; syncing: boolean; onSync?: () => void; note?: string }) {
   return <div className="ytm-sync">
     <span>{syncedAt ? <>Última atualização: <strong>{new Date(syncedAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</strong> · atualiza sozinho a cada 6 horas</> : 'Ainda não atualizado'}{note ? <> · {note}</> : null}</span>
-    <button type="button" className="button button-outline" disabled={syncing} onClick={onSync}><RefreshCw size={14} className={syncing ? 'ytm-spin' : ''} /> {syncing ? 'Atualizando…' : 'Atualizar agora'}</button>
+    {onSync && <button type="button" className="button button-outline" disabled={syncing} onClick={onSync}><RefreshCw size={14} className={syncing ? 'ytm-spin' : ''} /> {syncing ? 'Atualizando…' : 'Atualizar agora'}</button>}
   </div>
 }
 

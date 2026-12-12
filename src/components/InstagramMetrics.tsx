@@ -24,7 +24,7 @@ const metricInfo: Array<[MetricKey, string, React.ReactNode]> = [
 const productNames: Record<string, string> = { REELS: 'Reels', FEED: 'Vídeo do feed', STORY: 'Story' }
 const normalize = (value: string | null | undefined) => (value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLocaleLowerCase('pt-BR')
 
-export function InstagramMetrics() {
+export function InstagramMetrics({ readOnly = false }: { readOnly?: boolean }) {
   const [profiles, setProfiles] = useState<SocialProfile[] | null>(null)
   const [profileId, setProfileId] = useState('')
   const [items, setItems] = useState<SocialMediaItem[] | null>(null)
@@ -95,10 +95,10 @@ export function InstagramMetrics() {
   return <section className="ytm igm">
     <div className="admin-page-heading"><div><span className="eyebrow gold">DESEMPENHO DOS VÍDEOS</span><h1>Métricas do Instagram</h1><p>Escolha a conta e acompanhe os Reels e vídeos publicados, com os números fornecidos pela Meta.</p></div></div>
     {profiles === null ? <div className="admin-loading-inline"><span className="spinner" />Carregando perfis…</div>
-      : !profiles.length ? <div className="admin-panel metrics-empty"><Instagram size={26} /><h2>Nenhuma conta do Instagram conectada</h2><p>Conecte a conta profissional da imobiliária (e, se quiser, uma segunda conta) para acompanhar as métricas dos vídeos.</p><Link className="button button-dark" to="/admin?view=settings">Ir para Configurações → Instagram</Link>{error && <div className="admin-alert error-alert">{error}</div>}</div>
+      : !profiles.length ? <div className="admin-panel metrics-empty"><Instagram size={26} /><h2>Nenhuma conta do Instagram conectada</h2><p>Conecte a conta profissional da imobiliária (e, se quiser, uma segunda conta) para acompanhar as métricas dos vídeos.</p>{!readOnly && <Link className="button button-dark" to="/admin?view=settings">Ir para Configurações → Instagram</Link>}{error && <div className="admin-alert error-alert">{error}</div>}</div>
         : <>
-          <div className="metrics-toolbar"><ProfileSelect options={options} value={profileId} onChange={(value) => { setProfileId(value); setError('') }} /><SyncBar syncedAt={profile?.sync?.synced_at} syncing={syncing} onSync={() => void sync()} /></div>
-          {notConnected && <div className="admin-alert error-alert">Esta conta está {profile.channel.status === 'expirado' ? 'com o acesso expirado' : 'com problema de conexão'}. Reconecte em <Link to="/admin?view=settings">Configurações → Instagram</Link>; os números abaixo são da última atualização.</div>}
+          <div className="metrics-toolbar"><ProfileSelect options={options} value={profileId} onChange={(value) => { setProfileId(value); setError('') }} /><SyncBar syncedAt={profile?.sync?.synced_at} syncing={syncing} onSync={readOnly ? undefined : () => void sync()} /></div>
+          {notConnected && <div className="admin-alert error-alert">Esta conta está {profile.channel.status === 'expirado' ? 'com o acesso expirado' : 'com problema de conexão'}. {readOnly ? 'O administrador geral precisa reconectá-la' : <>Reconecte em <Link to="/admin?view=settings">Configurações → Instagram</Link></>}; os números abaixo são da última atualização.</div>}
           {error && <div className="admin-alert error-alert">{error}</div>}
           {problem && !notConnected && <div className="admin-alert error-alert">{problem}</div>}
           {items === null ? <div className="admin-loading-inline"><span className="spinner" />Carregando vídeos…</div> : <>

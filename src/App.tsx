@@ -539,6 +539,10 @@ function ResultsPage() {
 
 function DetailPage() {
   const { id = '' } = useParams()
+  // Modo consulta: aberto pela listagem do painel (administrador consultivo). Só leitura: sem formulário de contato,
+  // sem a janela automática e sem registrar clique no WhatsApp; "Voltar" devolve à listagem com os filtros.
+  const location = useLocation()
+  const fromAdmin = typeof (location.state as { fromAdmin?: unknown } | null)?.fromAdmin === 'string' && ((location.state as { fromAdmin: string }).fromAdmin).startsWith('/admin') ? (location.state as { fromAdmin: string }).fromAdmin : ''
   const [property, setProperty] = useState<Property | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -568,18 +572,19 @@ function DetailPage() {
     setInquiryModalOpen(false)
     setInquiryModalDismissed(false)
     let active = true
-    getPublicProperties().then((properties) => {
+    // No modo consulta lê também os imóveis não publicados (o banco só libera para a equipe logada).
+    ;(fromAdmin ? getAdminProperties().then((list) => list.length ? list : getPublicProperties()).catch(() => getPublicProperties()) : getPublicProperties()).then((properties) => {
       const found = properties.find((candidate) => candidate.id === id || candidate.code === id)
       if (active) setProperty(found ?? null)
     }).catch((reason: Error) => { if (active) setError(reason.message) }).finally(() => { if (active) setLoading(false) })
     getSiteSettings().then((siteSettings) => { if (active) setSettings(siteSettings) }).catch((reason: Error) => { if (active) setSettingsError(reason.message) })
     return () => { active = false }
-  }, [id])
+  }, [id, fromAdmin])
   useEffect(() => {
-    if (!property || (property.id !== id && property.code !== id) || inquiryModalDismissed || inquirySent) return
+    if (fromAdmin || !property || (property.id !== id && property.code !== id) || inquiryModalDismissed || inquirySent) return
     const timer = window.setTimeout(() => setInquiryModalOpen(true), 10_000)
     return () => window.clearTimeout(timer)
-  }, [id, property, inquiryModalDismissed, inquirySent])
+  }, [id, property, inquiryModalDismissed, inquirySent, fromAdmin])
   useEffect(() => {
     if (!inquiryModalOpen) return
     const previousOverflow = document.body.style.overflow
@@ -639,7 +644,7 @@ function DetailPage() {
   const otherFeatures = property.features.filter((feature) => !groupedFeatureNames.has(feature))
   const hasVideo = Boolean(property.property_videos?.some((video) => youtubeEmbed(video.url)))
   return <><Header /><main className="detail-page">
-    <div className="detail-topline"><Link to="/imoveis"><ArrowLeft size={15} /> Voltar aos imóveis</Link><span>{property.code}</span></div>
+    <div className="detail-topline">{fromAdmin ? <Link to={fromAdmin}><ArrowLeft size={15} /> Voltar à listagem</Link> : <Link to="/imoveis"><ArrowLeft size={15} /> Voltar aos imóveis</Link>}<span>{property.code}{fromAdmin ? ` · ${statusNames[property.status]}` : ''}</span></div>
     <div className="gallery">
       <div className={watermark?.position === 'bottom_right' ? 'gallery-main-wrap count-left' : 'gallery-main-wrap'}>
         <button className="gallery-main" onClick={() => setLightbox(true)} aria-label="Ampliar foto"><img src={images[photo].url} alt={`${property.title} — foto ${photo + 1}`} onError={(event) => { event.currentTarget.src = imageFallback }} /><WatermarkOverlay settings={watermark} /></button>
@@ -678,11 +683,11 @@ function DetailPage() {
         <div className="contact-divider" />
         <span className="eyebrow">ATENDIMENTO</span>
         <div className="agent"><div className="agent-avatar">{property.broker?.photo_url || property.captor?.photo_url ? <img src={property.broker?.photo_url ?? property.captor?.photo_url ?? ''} alt="" /> : <CircleUserRound size={25} />}</div><div><strong>{property.broker?.name ?? property.captor?.name ?? 'Equipe RDS'}</strong><span>Especialista imobiliário</span></div></div>
-        {contactPhone ? <a className="button button-dark full-button" href={whatsappUrl(contactPhone, property.code)} target="_blank" rel="noreferrer" onClick={trackWhatsAppClick}>Conversar pelo WhatsApp <ArrowUpRight size={17} /></a> : <span className="contact-unavailable">{settingsError ? 'Não foi possível carregar os canais de contato.' : 'WhatsApp não configurado para este atendimento.'}</span>}
+        {fromAdmin ? null : contactPhone ? <a className="button button-dark full-button" href={whatsappUrl(contactPhone, property.code)} target="_blank" rel="noreferrer" onClick={trackWhatsAppClick}>Conversar pelo WhatsApp <ArrowUpRight size={17} /></a> : <span className="contact-unavailable">{settingsError ? 'Não foi possível carregar os canais de contato.' : 'WhatsApp não configurado para este atendimento.'}</span>}
         <span className="property-code-note">Código do imóvel: {property.code}</span>
       </aside>
     </div>
-    <section className="property-inquiry" aria-labelledby="property-inquiry-title">
+    {!fromAdmin && <section className="property-inquiry" aria-labelledby="property-inquiry-title">
       <div className="property-inquiry-copy"><span className="eyebrow gold">FALE COM A RDS</span><h2 id="property-inquiry-title">Gostou deste imóvel?</h2><p>Deixe seus dados para recebermos seu interesse. Enviaremos os detalhes do imóvel e suas informações para nossa equipe.</p></div>
       {inquirySent ? <div className="inquiry-result success-alert" role="status"><strong>Solicitação enviada!</strong><span>Enviamos os dados do imóvel e seu contato para a equipe RDS.</span><a className="button button-dark full-button" href={inquiryWhatsAppUrl} target="_blank" rel="noreferrer" onClick={trackWhatsAppClick}><MessageCircle size={17} /> Enviar também pelo WhatsApp</a></div> : <form className="property-inquiry-form" onSubmit={(event) => void submitInquiry(event)}>
         {inquiryError && <div className="admin-alert error-alert" role="alert">{inquiryError}</div>}
@@ -693,8 +698,8 @@ function DetailPage() {
         <label className="inquiry-consent"><input required type="checkbox" checked={inquiryConsent} onChange={(event) => setInquiryConsent(event.target.checked)} /><span>Autorizo o uso destes dados pela RDS Imóveis e pelo responsável por este anúncio para tratar do meu interesse neste imóvel.</span></label>
         <button className="button button-dark full-button" disabled={inquirySending}>{inquirySending ? 'Enviando solicitação...' : 'Enviar meu interesse'} <ArrowRight size={17} /></button>
       </form>}
-    </section>
-    {inquiryModalOpen && !inquirySent && <div className="inquiry-modal-backdrop" onClick={() => { setInquiryModalOpen(false); setInquiryModalDismissed(true) }}>
+    </section>}
+    {!fromAdmin && inquiryModalOpen && !inquirySent && <div className="inquiry-modal-backdrop" onClick={() => { setInquiryModalOpen(false); setInquiryModalDismissed(true) }}>
       <section className="inquiry-modal" role="dialog" aria-modal="true" aria-labelledby="inquiry-modal-title" onClick={(event) => event.stopPropagation()}>
         <button type="button" className="inquiry-modal-close" aria-label="Fechar formulário de interesse" onClick={() => { setInquiryModalOpen(false); setInquiryModalDismissed(true) }}><X size={19} /></button>
         <span className="eyebrow gold">FALE COM A RDS</span>
@@ -1300,11 +1305,30 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   </form>
 }
 
+// Dois níveis de administrador. 'admin' = geral (tudo). 'consultor' = só consulta, nestas telas:
+// a interface esconde o resto e o banco (RLS) e as Edge Functions recusam qualquer alteração dele.
+type AdminRole = 'admin' | 'consultor'
+const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'youtube', 'instagram']
+const LIST_STATE_KEY = 'rds:consulta-lista'
+
+/** Filtros e página da listagem guardados ao abrir o detalhe (modo consulta); lidos uma vez, na volta. */
+function takeListState(): { filter?: Record<string, string>; page?: number; reportFilters?: Record<string, string>; reportPage?: number } | null {
+  try {
+    const raw = sessionStorage.getItem(LIST_STATE_KEY)
+    sessionStorage.removeItem(LIST_STATE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
 function AdminPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const authUserId = useRef<string | null>(null)
   const [authorized, setAuthorized] = useState(false)
+  const [role, setRole] = useState<AdminRole | null>(null)
+  const readOnly = role === 'consultor'
+  const restoredList = useRef(takeListState())
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
   const [identifier, setIdentifier] = useState('')
@@ -1316,7 +1340,7 @@ function AdminPage() {
   const [brokers, setBrokers] = useState<Captor[]>([])
   const [loadingData, setLoadingData] = useState(false)
   const [dataError, setDataError] = useState('')
-  const [filter, setFilter] = useState({ ...emptyPropertySearch, status: '', type: '', captor: '' })
+  const [filter, setFilter] = useState({ ...emptyPropertySearch, status: '', type: '', captor: '', ...restoredList.current?.filter })
   const [memberKind, setMemberKind] = useState<'captor' | 'broker'>('captor')
   const [memberName, setMemberName] = useState('')
   const [memberPhone, setMemberPhone] = useState('')
@@ -1326,7 +1350,7 @@ function AdminPage() {
   const [memberPhoto, setMemberPhoto] = useState<File | null>(null)
   const [memberPhotoPreview, setMemberPhotoPreview] = useState('')
   const [selectedMemberId, setSelectedMemberId] = useState('')
-  const [reportFilters, setReportFilters] = useState({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })
+  const [reportFilters, setReportFilters] = useState({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '', ...restoredList.current?.reportFilters })
   const [emailFilterDraft, setEmailFilterDraft] = useState<{ regions: string[]; from: string; to: string }>({ regions: [], from: '', to: '' })
   const [emailFilters, setEmailFilters] = useState<{ regions: string[]; from: string; to: string }>({ regions: [], from: '', to: '' })
   const [whatsappFilterDraft, setWhatsappFilterDraft] = useState<{ regions: string[]; from: string; to: string; propertyId: string }>({ regions: [], from: '', to: '', propertyId: '' })
@@ -1362,22 +1386,26 @@ function AdminPage() {
   // KENLO-OFF const [imageCopyProgress, setImageCopyProgress] = useState<string | null>(null)
   const [memberError, setMemberError] = useState('')
   const [memberSuccess, setMemberSuccess] = useState('')
-  const [reportPropertyPage, setReportPropertyPage] = useState(1)
+  const [reportPropertyPage, setReportPropertyPage] = useState(restoredList.current?.reportPage ?? 1)
   const [reportEmailPage, setReportEmailPage] = useState(1)
   const [reportWhatsAppPage, setReportWhatsAppPage] = useState(1)
-  const [propertyListPage, setPropertyListPage] = useState(1)
+  const [propertyListPage, setPropertyListPage] = useState(restoredList.current?.page ?? 1)
   useEffect(() => {
     if (!memberPhoto) { setMemberPhotoPreview(''); return }
     const previewUrl = URL.createObjectURL(memberPhoto)
     setMemberPhotoPreview(previewUrl)
     return () => URL.revokeObjectURL(previewUrl)
   }, [memberPhoto])
-  useEffect(() => { setReportPropertyPage(1) }, [reportFilters])
+  const lastReportFilters = useRef(reportFilters)
+  useEffect(() => { if (lastReportFilters.current === reportFilters) return; lastReportFilters.current = reportFilters; setReportPropertyPage(1) }, [reportFilters])
   useEffect(() => { setReportEmailPage(1) }, [reportFilters, emailFilters])
   useEffect(() => { setReportWhatsAppPage(1) }, [reportFilters, whatsappFilters])
-  useEffect(() => { setPropertyListPage(1) }, [filter])
+  const lastFilter = useRef(filter)
+  useEffect(() => { if (lastFilter.current === filter) return; lastFilter.current = filter; setPropertyListPage(1) }, [filter])
   // A antiga aba "Publicações" foi removida: links salvos para ela abrem a Visão geral.
-  const view = searchParams.get('view') === 'publications' ? 'overview' : searchParams.get('view') ?? 'overview'
+  const requestedView = searchParams.get('view') === 'publications' ? 'overview' : searchParams.get('view') ?? 'overview'
+  // Consultor: qualquer tela fora da lista (inclusive por URL direta) vira "Todos os imóveis".
+  const view = readOnly && !CONSULTOR_VIEWS.includes(requestedView) ? 'properties' : requestedView
   const [editorOpened, setEditorOpened] = useState(() => searchParams.get('view') === 'editor')
   const [editorPropertyId, setEditorPropertyId] = useState<string | null>(() => searchParams.get('id'))
   useEffect(() => {
@@ -1416,7 +1444,7 @@ function AdminPage() {
     supabase.from('profiles').select('role').eq('id', user.id).maybeSingle().then(async ({ data, error }) => {
       if (!active) return
       if (error) { setAuthError(error.message); setAuthorized(false); setAuthLoading(false); return }
-      if (data?.role === 'admin') { setAuthorized(true); setAuthLoading(false); return }
+      if (data?.role === 'admin' || data?.role === 'consultor') { setRole(data.role); setAuthorized(true); setAuthLoading(false); return }
       await supabase?.auth.signOut()
       setAuthError('Esta conta não possui acesso administrativo.')
       setAuthLoading(false)
@@ -1532,6 +1560,7 @@ function AdminPage() {
     setAuthorized(false)
   }
   function changeView(next: string, id?: string) {
+    if (readOnly && !CONSULTOR_VIEWS.includes(next)) next = 'properties'
     if (next === 'editor') {
       setEditorOpened(true)
       setEditorPropertyId(id ?? null)
@@ -1540,6 +1569,11 @@ function AdminPage() {
     params.set('view', next)
     if (id) params.set('id', id)
     setSearchParams(params)
+  }
+  /** Consultor: abre o detalhe do imóvel (mesma página do site) em modo consulta, guardando filtros e página. */
+  function viewProperty(property: Property) {
+    try { sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify({ filter, page: propertyListPage, reportFilters, reportPage: reportPropertyPage })) } catch { /* sem armazenamento: volta sem filtros */ }
+    navigate(`/imoveis/${property.id}`, { state: { fromAdmin: `/admin?view=${view}` } })
   }
   function closeEditor() {
     setEditorOpened(false)
@@ -1558,14 +1592,6 @@ function AdminPage() {
     if (!await confirmAction({ title: 'Excluir imóvel?', message: <><p>Você tem certeza que quer excluir este imóvel?</p><p><strong>{property.code}</strong> · {property.title}</p><p>Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Excluir imóvel' })) return
     try { await deleteProperty(property.id); await refreshData() }
     catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível excluir o imóvel.') }
-  }
-  async function duplicateProperty(property: Property) {
-    const copied = propertyInput(property)
-    copied.code = ''
-    copied.title = `${copied.title} (cópia)`
-    copied.status = 'CRIADO'
-    try { await saveProperty(copied, null, [], property.property_videos?.map((video) => video.url) ?? [], (property.property_links ?? []).map((link) => ({ ...link, id: '' })), [], property.property_images?.map((image) => image.url) ?? []); await refreshData() }
-    catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível duplicar o imóvel.') }
   }
   async function addMember(event: React.FormEvent) {
     event.preventDefault()
@@ -1649,7 +1675,8 @@ function AdminPage() {
       setSettingsSuccess('Configurações salvas. Os canais públicos já estão atualizados.')
     } catch (reason) { setSettingsError(reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.') }
   }
-  const canCleanInteractions = !loadingData && properties.length > 0
+  // Apagar registros de imóveis excluídos: só o administrador geral (o banco também recusa o consultor).
+  const canCleanInteractions = !readOnly && !loadingData && properties.length > 0
   const isDeletedProperty = (interaction: PropertyInteraction) => !interaction.property_id || !propertyById.has(interaction.property_id)
   async function removeInteractions(items: PropertyInteraction[], kind: 'email' | 'whatsapp', scope: 'all' | 'one') {
     if (!items.length) return
@@ -1887,17 +1914,17 @@ function AdminPage() {
   const reportMax = Math.max(1, ...captorCounts.map(([, count]) => count))
   return <div className="admin-shell">
     <aside className="admin-sidebar"><Link className="brand admin-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><span className="sidebar-label">GESTÃO</span><nav className="side-nav">
-      <button className={view === 'overview' ? 'side-link active' : 'side-link'} onClick={() => changeView('overview')}><LayoutDashboard size={17} /> Visão geral</button>
+      {!readOnly && <button className={view === 'overview' ? 'side-link active' : 'side-link'} onClick={() => changeView('overview')}><LayoutDashboard size={17} /> Visão geral</button>}
       <button className={view === 'properties' ? 'side-link active' : 'side-link'} onClick={() => changeView('properties')}><Home size={17} /> Todos os imóveis<span className="side-count">{properties.length}</span></button>
-      <button className={view === 'editor' ? 'side-link active' : 'side-link'} onClick={() => changeView('editor')}><Plus size={17} /> Cadastrar imóvel</button>
+      {!readOnly && <button className={view === 'editor' ? 'side-link active' : 'side-link'} onClick={() => changeView('editor')}><Plus size={17} /> Cadastrar imóvel</button>}
       <button className={view === 'emails' ? 'side-link active' : 'side-link'} onClick={() => changeView('emails')}><Mail size={17} /> E-mails enviados</button>
       <button className={view === 'whatsapp' ? 'side-link active' : 'side-link'} onClick={() => changeView('whatsapp')}><MessageCircle size={17} /> Cliques no WhatsApp</button>
       <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>
-      <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>
+      {!readOnly && <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>}
       <button className={view === 'reports' ? 'side-link active' : 'side-link'} onClick={() => changeView('reports')}><Filter size={17} /> Relatórios</button>
       <button className={view === 'youtube' || view === 'instagram' ? 'side-link active' : 'side-link'} onClick={() => changeView(sessionStorage.getItem('rds:metricas') === 'instagram' ? 'instagram' : 'youtube')}><BarChart3 size={17} /> Métricas</button>
-      <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>
-    </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>Administrador</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
+      {!readOnly && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
+    </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{readOnly ? 'Consulta (somente leitura)' : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
       <header className="admin-topbar"><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'reports' ? 'Relatórios' : view === 'youtube' ? 'Métricas / YouTube' : view === 'instagram' ? 'Métricas / Instagram' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
       <div className="admin-content">
@@ -2064,13 +2091,13 @@ function AdminPage() {
             </div>
           </div>
         </section>}
-        {view === 'overview' && <section className="dashboard-view"><div className="admin-page-heading"><div><span className="eyebrow gold">PAINEL ADMINISTRATIVO</span><h1>{greeting()}, equipe.</h1><p>Acompanhe sua carteira e os anúncios ativos.</p><span className="admin-greeting-date">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div><button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button></div>
+        {view === 'overview' && <section className="dashboard-view"><div className="admin-page-heading"><div><span className="eyebrow gold">PAINEL ADMINISTRATIVO</span><h1>{greeting()}, equipe.</h1><p>Acompanhe sua carteira e os anúncios ativos.</p><span className="admin-greeting-date">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>{!readOnly && <button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button>}</div>
           <div className="metric-grid overview-metrics"><Metric label="Total de imóveis" value={properties.length} icon={<Building2 />} /><Metric label="Publicados" value={properties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Criados" value={properties.filter((item) => item.status === 'CRIADO').length} icon={<Plus />} /><Metric label="Pausados" value={properties.filter((item) => item.status === 'PAUSADO').length} icon={<Clock />} /><Metric label="Vendidos" value={properties.filter((item) => item.status === 'VENDIDO').length} icon={<BadgeCheck />} tone="blue" /><Metric label="Alugados" value={properties.filter((item) => item.status === 'ALUGADO').length} icon={<KeyRound />} tone="blue" /></div>
           <div className="overview-charts"><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por status</h2><p>Distribuição da carteira cadastrada</p></div></div><div className="status-chart overview-panel-body">{statusCounts.map(({ status, count }) => <div className="status-bar-row" key={status}><span>{statusNames[status]}</span><div className="bar-track"><div className={`bar-fill status-${status.toLowerCase()}`} style={{ width: `${count / maxStatusCount * 100}%` }} /></div><strong>{count}</strong></div>)}</div></section><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por região</h2><p>As regiões com mais anúncios</p></div></div>{locationCounts.length ? <div className="location-chart overview-panel-body">{locationCounts.map(([name, count], index) => <div className="location-row" key={name}><span className="location-rank">0{index + 1}</span><span>{name}</span><strong>{count}</strong></div>)}</div> : <p className="muted-empty">Cadastre imóveis para ver a distribuição.</p>}</section><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Carteira por responsável pela captação</p></div></div><div className="location-chart overview-panel-body">{dashboardCaptors.map(([name, count], index) => <div className="location-row" key={name}><span className="location-rank">{String(index + 1).padStart(2, '0')}</span><span>{name}</span><strong>{count}</strong></div>)}{!dashboardCaptors.length && <p className="muted-empty">Cadastre imóveis para ver os dados.</p>}</div></section><section className="admin-panel"><div className="panel-heading"><div><h2>Evolução de cadastros</h2><p>Novos imóveis nos últimos seis meses</p></div></div><div className="monthly-chart overview-panel-body">{monthlyCounts.map((entry) => <div className="month-bar" key={entry.label}><strong>{entry.count}</strong><div><span style={{ height: `${Math.max(4, entry.count / maxMonthly * 100)}%` }} /></div><small>{entry.label}</small></div>)}</div></section></div>
 
         </section>}
-        {view === 'properties' && <section><div className="admin-page-heading"><div><span className="eyebrow gold">CARTEIRA IMOBILIÁRIA</span><h1>Todos os imóveis</h1><p>Gerencie, atualize e acompanhe seus anúncios.</p></div><button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button></div><div className="admin-panel listing-panel"><div className="admin-filters"><PropertySearchFields value={filter} onChange={(next) => setFilter((current) => ({ ...current, ...next }))} regions={propertyRegions} /><select value={filter.status} onChange={(event) => setFilter((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={filter.type} onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={filter.captor} onChange={(event) => setFilter((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><button type="button" className="clear-button" disabled={!filterActive} onClick={() => setFilter({ ...emptyPropertySearch, status: '', type: '', captor: '' })}>Limpar filtros</button></div><div className="listing-count">{filtered.length} imóveis encontrados</div><PropertyTable properties={paginatedFilteredProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} onDuplicate={(item) => void duplicateProperty(item)} /><div className="report-pagination"><span>{filtered.length ? `Exibindo ${(currentPropertyListPage - 1) * 5 + 1}–${Math.min(currentPropertyListPage * 5, filtered.length)} de ${filtered.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior de imóveis" disabled={currentPropertyListPage <= 1} onClick={() => setPropertyListPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentPropertyListPage} de {propertyListPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de imóveis" disabled={currentPropertyListPage >= propertyListPageCount} onClick={() => setPropertyListPage((page) => Math.min(propertyListPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></div></section>}
-        {editorOpened && (!editorPropertyId || selectedProperty) && <div hidden={view !== 'editor'}><PropertyEditor key={`${user.id}:${editorPropertyId ?? 'new-property'}`} userId={user.id} property={selectedProperty} captors={captors} brokers={brokers} onCancel={cancelEditor} onSaved={() => { void refreshData(); closeEditor() }} /></div>}
+        {view === 'properties' && <section><div className="admin-page-heading"><div><span className="eyebrow gold">CARTEIRA IMOBILIÁRIA</span><h1>Todos os imóveis</h1><p>Gerencie, atualize e acompanhe seus anúncios.</p></div>{!readOnly && <button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button>}</div><div className="admin-panel listing-panel"><div className="admin-filters"><PropertySearchFields value={filter} onChange={(next) => setFilter((current) => ({ ...current, ...next }))} regions={propertyRegions} /><select value={filter.status} onChange={(event) => setFilter((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={filter.type} onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={filter.captor} onChange={(event) => setFilter((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><button type="button" className="clear-button" disabled={!filterActive} onClick={() => setFilter({ ...emptyPropertySearch, status: '', type: '', captor: '' })}>Limpar filtros</button></div><div className="listing-count">{filtered.length} imóveis encontrados</div><PropertyTable properties={paginatedFilteredProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} readOnly={readOnly} onView={viewProperty} /><div className="report-pagination"><span>{filtered.length ? `Exibindo ${(currentPropertyListPage - 1) * 5 + 1}–${Math.min(currentPropertyListPage * 5, filtered.length)} de ${filtered.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior de imóveis" disabled={currentPropertyListPage <= 1} onClick={() => setPropertyListPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentPropertyListPage} de {propertyListPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de imóveis" disabled={currentPropertyListPage >= propertyListPageCount} onClick={() => setPropertyListPage((page) => Math.min(propertyListPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></div></section>}
+        {!readOnly && editorOpened && (!editorPropertyId || selectedProperty) && <div hidden={view !== 'editor'}><PropertyEditor key={`${user.id}:${editorPropertyId ?? 'new-property'}`} userId={user.id} property={selectedProperty} captors={captors} brokers={brokers} onCancel={cancelEditor} onSaved={() => { void refreshData(); closeEditor() }} /></div>}
         {view === 'team' && <section>
           <div className="admin-page-heading"><div><span className="eyebrow gold">TIME RDS</span><h1>Captadores e corretores</h1><p>Gerencie os integrantes responsáveis por captar e atender os imóveis.</p></div></div>
           <div className="team-columns">
@@ -2119,13 +2146,13 @@ function AdminPage() {
             </section>
           </div>
         </section>}
-        {view === 'portals' && <PortalTransmissions />}
+        {view === 'portals' && <PortalTransmissions readOnly={readOnly} />}
         {(view === 'youtube' || view === 'instagram') && <section className="metrics-hub">
           {/* Métricas separadas por plataforma; cada aba tem o seu seletor de perfil (independentes). */}
           <MetricsTabs active={view} onChange={(platform) => { sessionStorage.setItem('rds:metricas', platform); changeView(platform) }} />
-          {view === 'youtube' ? <YouTubeMetrics properties={properties} /> : <InstagramMetrics />}
+          {view === 'youtube' ? <YouTubeMetrics properties={properties} readOnly={readOnly} /> : <InstagramMetrics readOnly={readOnly} />}
         </section>}
-        {view === 'reports' && <section className="portfolio-report-section"><div className="admin-page-heading"><div><span className="eyebrow gold">ANÁLISE DA CARTEIRA</span><h1>Relatórios</h1><p>Explore seus imóveis por período, status, tipo, finalidade e captador.</p></div></div><div className="admin-panel report-filter-panel"><div className="admin-filters"><select value={reportFilters.captor} onChange={(event) => setReportFilters((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><select value={reportFilters.status} onChange={(event) => setReportFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={reportFilters.type} onChange={(event) => setReportFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={reportFilters.purpose} onChange={(event) => setReportFilters((current) => ({ ...current, purpose: event.target.value }))}><option value="">Todas as finalidades</option><option value="VENDA">Venda</option><option value="ALUGUEL">Aluguel</option><option value="AMBOS">Ambos</option></select><input aria-label="Região" placeholder="Região" value={reportFilters.region} onChange={(event) => setReportFilters((current) => ({ ...current, region: event.target.value }))} /><label className="report-date">De<input type="date" value={reportFilters.from} onChange={(event) => setReportFilters((current) => ({ ...current, from: event.target.value }))} /></label><label className="report-date">Até<input type="date" value={reportFilters.to} onChange={(event) => setReportFilters((current) => ({ ...current, to: event.target.value }))} /></label><button className="clear-button" onClick={() => setReportFilters({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })}>Limpar</button></div></div><div className="metric-grid report-metrics"><Metric label="Imóveis no recorte" value={reportProperties.length} icon={<Building2 />} /><Metric label="Publicados" value={reportProperties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Valor total de venda" value={currency(reportProperties.reduce((sum, item) => sum + (item.sale_price ?? 0), 0))} icon={<Square />} /></div><div className="dashboard-charts report-charts"><section className="admin-panel report-results-panel"><div className="panel-heading"><div><h2>Resultados filtrados</h2><p>{reportProperties.length} imóveis encontrados</p></div></div><PropertyTable properties={paginatedReportProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} onDuplicate={(item) => void duplicateProperty(item)} /><div className="report-pagination"><span>{reportProperties.length ? `Exibindo ${(currentReportPropertyPage - 1) * 5 + 1}–${Math.min(currentReportPropertyPage * 5, reportProperties.length)} de ${reportProperties.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior" disabled={currentReportPropertyPage <= 1} onClick={() => setReportPropertyPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportPropertyPage} de {reportPropertyPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página" disabled={currentReportPropertyPage >= reportPropertyPageCount} onClick={() => setReportPropertyPage((page) => Math.min(reportPropertyPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></section><section className="admin-panel report-captor-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Distribuição no período e filtros selecionados</p></div></div><div className="status-chart">{captorCounts.map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / reportMax * 100}%` }} /></div><strong>{count}</strong></div>)}{!captorCounts.length && <p className="muted-empty">Nenhum imóvel corresponde aos filtros.</p>}</div></section></div></section>}
+        {view === 'reports' && <section className="portfolio-report-section"><div className="admin-page-heading"><div><span className="eyebrow gold">ANÁLISE DA CARTEIRA</span><h1>Relatórios</h1><p>Explore seus imóveis por período, status, tipo, finalidade e captador.</p></div></div><div className="admin-panel report-filter-panel"><div className="admin-filters"><select value={reportFilters.captor} onChange={(event) => setReportFilters((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><select value={reportFilters.status} onChange={(event) => setReportFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={reportFilters.type} onChange={(event) => setReportFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={reportFilters.purpose} onChange={(event) => setReportFilters((current) => ({ ...current, purpose: event.target.value }))}><option value="">Todas as finalidades</option><option value="VENDA">Venda</option><option value="ALUGUEL">Aluguel</option><option value="AMBOS">Ambos</option></select><input aria-label="Região" placeholder="Região" value={reportFilters.region} onChange={(event) => setReportFilters((current) => ({ ...current, region: event.target.value }))} /><label className="report-date">De<input type="date" value={reportFilters.from} onChange={(event) => setReportFilters((current) => ({ ...current, from: event.target.value }))} /></label><label className="report-date">Até<input type="date" value={reportFilters.to} onChange={(event) => setReportFilters((current) => ({ ...current, to: event.target.value }))} /></label><button className="clear-button" onClick={() => setReportFilters({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })}>Limpar</button></div></div><div className="metric-grid report-metrics"><Metric label="Imóveis no recorte" value={reportProperties.length} icon={<Building2 />} /><Metric label="Publicados" value={reportProperties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Valor total de venda" value={currency(reportProperties.reduce((sum, item) => sum + (item.sale_price ?? 0), 0))} icon={<Square />} /></div><div className="dashboard-charts report-charts"><section className="admin-panel report-results-panel"><div className="panel-heading"><div><h2>Resultados filtrados</h2><p>{reportProperties.length} imóveis encontrados</p></div></div><PropertyTable properties={paginatedReportProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} readOnly={readOnly} onView={viewProperty} /><div className="report-pagination"><span>{reportProperties.length ? `Exibindo ${(currentReportPropertyPage - 1) * 5 + 1}–${Math.min(currentReportPropertyPage * 5, reportProperties.length)} de ${reportProperties.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior" disabled={currentReportPropertyPage <= 1} onClick={() => setReportPropertyPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportPropertyPage} de {reportPropertyPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página" disabled={currentReportPropertyPage >= reportPropertyPageCount} onClick={() => setReportPropertyPage((page) => Math.min(reportPropertyPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></section><section className="admin-panel report-captor-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Distribuição no período e filtros selecionados</p></div></div><div className="status-chart">{captorCounts.map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / reportMax * 100}%` }} /></div><strong>{count}</strong></div>)}{!captorCounts.length && <p className="muted-empty">Nenhum imóvel corresponde aos filtros.</p>}</div></section></div></section>}
         {view === 'settings' && <section>
           <div className="admin-page-heading"><div><span className="eyebrow gold">PRESENÇA DA IMOBILIÁRIA</span><h1>Configurações</h1><p>Essas informações aparecem nos contatos da área pública.</p></div></div>
           <details className="admin-panel settings-form settings-accordion">
@@ -2350,7 +2377,7 @@ function Metric({ label, value, icon, tone = '' }: { label: string; value: numbe
 
 const portalNames: Record<IntegrationPortal, string> = { olx: 'Grupo OLX', wimoveis: 'Wimóveis', dfimoveis: 'DF Imóveis' }
 
-function PortalTransmissions() {
+function PortalTransmissions({ readOnly = false }: { readOnly?: boolean }) {
   const [selectedPortal, setSelectedPortal] = useState<IntegrationPortal | ''>('')
   const [searchedPortal, setSearchedPortal] = useState<IntegrationPortal | ''>('')
   const [listings, setListings] = useState<PortalListing[] | null>(null)
@@ -2396,6 +2423,7 @@ function PortalTransmissions() {
   }
 
   async function changeLevel(integrationId: string, level: PortalHighlightLevel, label: string) {
+    if (readOnly) return
     setSavingId(integrationId); setError(''); setSuccess('')
     try {
       await updatePortalHighlightLevel(integrationId, level)
@@ -2427,7 +2455,7 @@ function PortalTransmissions() {
             const level = integration.nivel_destaque ?? 'basico'
             const missing = integration.portal === 'dfimoveis' ? dfImoveisMissingFields(property) : integration.portal === 'olx' ? vrsyncMissingFields(property) : wimoveisMissingFields(property)
             const feedNote = property.status !== 'PUBLICADO' ? 'Fora do feed: imóvel não publicado' : missing.length ? `Fora do feed: falta ${missing.join(', ')}` : 'No feed XML'
-            return <tr key={integration.id}><td><div className="table-property"><Photo property={property} /><div><strong>{property.title}</strong><span>{property.code} · {property.type}</span></div></div></td><td>{feedNote}</td><td>{statusNames[property.status]}</td><td>{new Date(integration.atualizado_em).toLocaleDateString('pt-BR')}</td><td><select className="portal-level-select" aria-label={`Nível do anúncio de ${property.code} no ${portalNames[integration.portal]}`} value={level} disabled={savingId === integration.id} onChange={(event) => void changeLevel(integration.id, event.target.value as PortalHighlightLevel, `${property.code} no ${portalNames[integration.portal]}`)}>{portalHighlightLevels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>
+            return <tr key={integration.id}><td><div className="table-property"><Photo property={property} /><div><strong>{property.title}</strong><span>{property.code} · {property.type}</span></div></div></td><td>{feedNote}</td><td>{statusNames[property.status]}</td><td>{new Date(integration.atualizado_em).toLocaleDateString('pt-BR')}</td><td><select className="portal-level-select" title={readOnly ? 'Somente consulta' : undefined} aria-label={`Nível do anúncio de ${property.code} no ${portalNames[integration.portal]}`} value={level} disabled={readOnly || savingId === integration.id} onChange={(event) => void changeLevel(integration.id, event.target.value as PortalHighlightLevel, `${property.code} no ${portalNames[integration.portal]}`)}>{portalHighlightLevels.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>
           })}
           {!filteredRows.length && <tr><td colSpan={5}><div className="table-empty">{listings.length ? 'Nenhum imóvel encontrado com estes filtros.' : `Nenhum registro encontrado para ${searchedPortal ? portalNames[searchedPortal] : 'este portal'}.`}</div></td></tr>}
         </tbody></table></div>
@@ -2437,15 +2465,17 @@ function PortalTransmissions() {
   </section>
 }
 
-function PropertyTable({ properties, onEdit, onDelete, onStatus, onDuplicate }: {
+function PropertyTable({ properties, onEdit, onDelete, onStatus, readOnly = false, onView }: {
   properties: Property[]
   onEdit: (property: Property) => void
   onDelete: (property: Property) => void
   onStatus: (property: Property, status: PropertyStatus) => void
-  onDuplicate: (property: Property) => void
+  /** Administrador consultivo: status só como etiqueta e um único botão que abre o detalhe. */
+  readOnly?: boolean
+  onView?: (property: Property) => void
 }) {
   return <div className="table-scroll"><table className="property-table"><thead><tr><th>Imóvel</th><th>Região</th><th>Valor</th><th>Captador</th><th>Cadastro</th><th>Status</th><th aria-label="Ações" /></tr></thead><tbody>
-    {properties.map((property) => <tr key={property.id}><td><div className="table-property"><Photo property={property} /><div><strong>{property.title}</strong><span>{property.code} · {property.type}{property.exclusive && <em className="table-exclusive">Exclusividade</em>}</span></div></div></td><td>{property.neighborhood}<small>{property.city}</small></td><td>{currency(property.sale_price ?? property.rent_price)}</td><td>{property.captor?.name ?? '—'}</td><td>{new Date(property.created_at).toLocaleDateString('pt-BR')}</td><td><select className={`status-select status-${property.status.toLowerCase()}`} value={property.status} onChange={(event) => onStatus(property, event.target.value as PropertyStatus)} aria-label={`Status de ${property.code}`}>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select></td><td><div className="table-actions"><button className="icon-button" onClick={() => onEdit(property)} aria-label="Editar"><ArrowUpRight size={16} /></button><button className="icon-button" onClick={() => onDuplicate(property)} aria-label="Duplicar"><Plus size={16} /></button><button className="icon-button danger" onClick={() => onDelete(property)} aria-label="Excluir"><Trash2 size={16} /></button></div></td></tr>)}
+    {properties.map((property) => <tr key={property.id}><td><div className={readOnly ? 'table-property is-clickable' : 'table-property'} onClick={readOnly ? () => onView?.(property) : undefined}><Photo property={property} /><div><strong>{property.title}</strong><span>{property.code} · {property.type}{property.exclusive && <em className="table-exclusive">Exclusividade</em>}</span></div></div></td><td>{property.neighborhood}<small>{property.city}</small></td><td>{currency(property.sale_price ?? property.rent_price)}</td><td>{property.captor?.name ?? '—'}</td><td>{new Date(property.created_at).toLocaleDateString('pt-BR')}</td><td>{readOnly ? <span className={`status-select status-${property.status.toLowerCase()} status-readonly`}>{statusNames[property.status]}</span> : <select className={`status-select status-${property.status.toLowerCase()}`} value={property.status} onChange={(event) => onStatus(property, event.target.value as PropertyStatus)} aria-label={`Status de ${property.code}`}>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select>}</td><td><div className="table-actions">{readOnly ? <button className="icon-button" onClick={() => onView?.(property)} aria-label={`Ver detalhes de ${property.code}`} title="Ver detalhes"><ArrowUpRight size={16} /></button> : <><button className="icon-button" onClick={() => onEdit(property)} aria-label="Editar"><ArrowUpRight size={16} /></button><button className="icon-button danger" onClick={() => onDelete(property)} aria-label="Excluir"><Trash2 size={16} /></button></>}</div></td></tr>)}
     {!properties.length && <tr><td colSpan={7}><div className="table-empty">Nenhum imóvel encontrado.</div></td></tr>}
   </tbody></table></div>
 }
