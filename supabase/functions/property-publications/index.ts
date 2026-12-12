@@ -235,6 +235,16 @@ Deno.serve(async (request) => {
   const action = typeof body.action === 'string' ? body.action : ''
   const text = (key: string) => typeof body[key] === 'string' ? (body[key] as string).trim() : ''
 
+  // ===== INTEGRAÇÃO INSTAGRAM — DESATIVADA TEMPORARIAMENTE =====
+  // As ações do Instagram (publicar, verificar, tentar de novo e o agendador) respondem "desativada"
+  // sem chamar a API da Meta. O registro do YouTube e a ligação ao imóvel continuam funcionando.
+  // Para reativar: apague este bloco.
+  const INSTAGRAM_DESATIVADO = ['solicitar', 'verificar', 'tentar_novamente', 'processar_pendentes', 'manutencao']
+  if (INSTAGRAM_DESATIVADO.includes(action)) {
+    return json({ error: 'A integração com o Instagram está desativada temporariamente.', code: 'disabled' }, 503)
+  }
+  // ===== FIM: INTEGRAÇÃO INSTAGRAM — DESATIVADA TEMPORARIAMENTE =====
+
   // Chamadas do agendador
   const workerSecret = request.headers.get('x-worker-secret') ?? ''
   if (workerSecret) {

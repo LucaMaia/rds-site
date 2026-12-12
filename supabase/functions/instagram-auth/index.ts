@@ -97,60 +97,71 @@ async function handleCallback(request: Request): Promise<Response> {
   return backToPanel(returnTo, 'conectado', '', username ? `@${username}` : '')
 }
 
-Deno.serve(async (request) => {
-  if (request.method === 'GET') {
-    try {
-      return await handleCallback(request)
-    } catch (reason) {
-      console.error('instagram-auth: erro no retorno', reason instanceof Error ? reason.message : reason)
-      return backToPanel(siteUrl(), 'erro', 'meta')
-    }
-  }
-
-  const origin = request.headers.get('origin') ?? ''
-  const corsHeaders = corsFor(origin)
-  const json = jsonResponder(corsHeaders)
-  if (request.method === 'OPTIONS') return new Response(null, { status: origin && !corsHeaders['Access-Control-Allow-Origin'] ? 403 : 204, headers: corsHeaders })
-  if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405)
-
-  const { env, meta, internal } = readInstagramEnv()
-  if (!internal) return json({ error: 'Função sem as variáveis internas do Supabase.' }, 503)
-  if (!env || !meta) return json({ error: 'A integração com o Instagram ainda não foi configurada: faltam as chaves do app da Meta (INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET).', code: 'not_configured' }, 503)
-
-  const userId = await adminUserId(env.baseUrl, env.anonKey, request.headers.get('authorization') ?? '')
-  if (!userId) return json({ error: 'Apenas administradores podem conectar o Instagram.' }, 401)
-
-  let action = ''
-  try {
-    const body = await request.json() as { action?: unknown }
-    if (typeof body?.action === 'string') action = body.action
-  } catch {
-    action = ''
-  }
-
-  if (action === 'start') {
-    const returnTo = allowedOrigins().includes(origin) ? origin : siteUrl()
-    const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID() })
-    const url = new URL(AUTHORIZE_URL)
-    url.searchParams.set('enable_fb_login', '0')
-    url.searchParams.set('force_authentication', '1')
-    url.searchParams.set('client_id', env.appId)
-    url.searchParams.set('redirect_uri', redirectUri(env.baseUrl))
-    url.searchParams.set('response_type', 'code')
-    url.searchParams.set('scope', SCOPES.join(','))
-    url.searchParams.set('state', state)
-    return json({ url: url.toString() })
-  }
-
-  if (action === 'disconnect') {
-    const client = db(env)
-    const channel = await client.from('publishing_channels').select('id').eq('platform', 'instagram').order('created_at').limit(1).maybeSingle()
-    if (!channel.data) return json({ error: 'Nenhuma conta do Instagram conectada.' }, 404)
-    await client.from('publishing_channel_credentials').delete().eq('channel_id', channel.data.id)
-    const { error } = await client.from('publishing_channels').update({ status: 'desconectado', updated_at: new Date().toISOString() }).eq('id', channel.data.id)
-    if (error) return json({ error: `Não foi possível desconectar: ${error.message}` }, 500)
-    return json({ ok: true })
-  }
-
-  return json({ error: 'Ação inválida.' }, 400)
+// ===== INTEGRAÇÃO INSTAGRAM — DESATIVADA TEMPORARIAMENTE =====
+// A conexão com a Meta está desligada: esta função só responde "desativada" e não chama nenhuma API.
+// Para reativar: apague o Deno.serve abaixo e tire os "// " do handler original (logo depois).
+Deno.serve((request) => {
+  const corsHeaders = corsFor(request.headers.get('origin') ?? '')
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders })
+  return jsonResponder(corsHeaders)({ error: 'A integração com o Instagram está desativada temporariamente.', code: 'disabled' }, 503)
 })
+
+// Handler original (desativado):
+// Deno.serve(async (request) => {
+//   if (request.method === 'GET') {
+//     try {
+//       return await handleCallback(request)
+//     } catch (reason) {
+//       console.error('instagram-auth: erro no retorno', reason instanceof Error ? reason.message : reason)
+//       return backToPanel(siteUrl(), 'erro', 'meta')
+//     }
+//   }
+//
+//   const origin = request.headers.get('origin') ?? ''
+//   const corsHeaders = corsFor(origin)
+//   const json = jsonResponder(corsHeaders)
+//   if (request.method === 'OPTIONS') return new Response(null, { status: origin && !corsHeaders['Access-Control-Allow-Origin'] ? 403 : 204, headers: corsHeaders })
+//   if (request.method !== 'POST') return json({ error: 'Método não permitido.' }, 405)
+//
+//   const { env, meta, internal } = readInstagramEnv()
+//   if (!internal) return json({ error: 'Função sem as variáveis internas do Supabase.' }, 503)
+//   if (!env || !meta) return json({ error: 'A integração com o Instagram ainda não foi configurada: faltam as chaves do app da Meta (INSTAGRAM_APP_ID e INSTAGRAM_APP_SECRET).', code: 'not_configured' }, 503)
+//
+//   const userId = await adminUserId(env.baseUrl, env.anonKey, request.headers.get('authorization') ?? '')
+//   if (!userId) return json({ error: 'Apenas administradores podem conectar o Instagram.' }, 401)
+//
+//   let action = ''
+//   try {
+//     const body = await request.json() as { action?: unknown }
+//     if (typeof body?.action === 'string') action = body.action
+//   } catch {
+//     action = ''
+//   }
+//
+//   if (action === 'start') {
+//     const returnTo = allowedOrigins().includes(origin) ? origin : siteUrl()
+//     const state = await signState(env.stateSecret, { u: userId, r: returnTo, e: Date.now() + STATE_TTL_MS, n: crypto.randomUUID() })
+//     const url = new URL(AUTHORIZE_URL)
+//     url.searchParams.set('enable_fb_login', '0')
+//     url.searchParams.set('force_authentication', '1')
+//     url.searchParams.set('client_id', env.appId)
+//     url.searchParams.set('redirect_uri', redirectUri(env.baseUrl))
+//     url.searchParams.set('response_type', 'code')
+//     url.searchParams.set('scope', SCOPES.join(','))
+//     url.searchParams.set('state', state)
+//     return json({ url: url.toString() })
+//   }
+//
+//   if (action === 'disconnect') {
+//     const client = db(env)
+//     const channel = await client.from('publishing_channels').select('id').eq('platform', 'instagram').order('created_at').limit(1).maybeSingle()
+//     if (!channel.data) return json({ error: 'Nenhuma conta do Instagram conectada.' }, 404)
+//     await client.from('publishing_channel_credentials').delete().eq('channel_id', channel.data.id)
+//     const { error } = await client.from('publishing_channels').update({ status: 'desconectado', updated_at: new Date().toISOString() }).eq('id', channel.data.id)
+//     if (error) return json({ error: `Não foi possível desconectar: ${error.message}` }, 500)
+//     return json({ ok: true })
+//   }
+//
+//   return json({ error: 'Ação inválida.' }, 400)
+// })
+// ===== FIM: INTEGRAÇÃO INSTAGRAM — DESATIVADA TEMPORARIAMENTE =====
