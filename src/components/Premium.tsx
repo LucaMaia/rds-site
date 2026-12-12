@@ -11,6 +11,20 @@ import type { Property } from '../types'
 const prefersReducedMotion = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
+/** true enquanto a tela for de celular (até 760 px). A vitrine 3D não aparece no celular. */
+export function useIsMobile(): boolean {
+  const query = '(max-width: 760px)'
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const list = window.matchMedia(query)
+    const update = () => setMobile(list.matches)
+    update()
+    list.addEventListener('change', update)
+    return () => list.removeEventListener('change', update)
+  }, [])
+  return mobile
+}
+
 /** Revela com animação os elementos marcados com data-reveal quando entram na tela. */
 export function useRevealOnScroll() {
   const { pathname } = useLocation()

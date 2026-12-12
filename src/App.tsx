@@ -21,7 +21,7 @@ import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { InstagramChannelCard, InstagramPublisher, PublicationHistory } from './components/Instagram'
 import { recordYouTubePublications, removeInstagramVideo, requestInstagramPublication, type InstagramRequest } from './lib/publishing'
-import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useRevealOnScroll } from './components/Premium'
+import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useIsMobile, useRevealOnScroll } from './components/Premium'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
 import type { Captor, IntegrationPortal, PortalHighlightLevel, Property, PropertyImage, PropertyInput, PropertyInteraction, PropertyLink, PropertyStatus, Purpose, SiteSettings } from './types'
@@ -408,6 +408,7 @@ function HomePage() {
   useEffect(() => { getSiteSettings().then(setContactSettings).catch(() => undefined) }, [])
   // Vitrine 3D: todos os imóveis, os destacados primeiro.
   const showcase = useMemo(() => [...properties].sort((a, b) => Number(b.featured) - Number(a.featured)), [properties])
+  const isMobile = useIsMobile()
   const regionCards = useMemo(() => regions.map((region) => {
     const matchingProperties = properties.filter((property) => matchesLocationTerm(property, region))
     const selectedProperty = matchingProperties[0]
@@ -438,7 +439,8 @@ function HomePage() {
         <span className="hero-index">01 — 04</span>
       </section>
       <div className="section premium-stats-wrap"><StatsStrip properties={properties} regionCount={regionCards.filter((card) => card.count > 0).length} /></div>
-      {showcase.length > 2 && <section className="section showcase-section" data-reveal><div className="showcase-section-heading"><span className="eyebrow gold">VITRINE 3D</span><h2>Gire e descubra nossos imóveis</h2><p>Arraste para os lados e toque no imóvel da frente para ver os detalhes.</p></div><Showcase3D properties={showcase} variant="section" /></section>}
+      {/* Vitrine 3D fora do celular (pedido em 12/12/2026); no tablet continua nesta seção. */}
+      {showcase.length > 2 && !isMobile && <section className="section showcase-section" data-reveal><div className="showcase-section-heading"><span className="eyebrow gold">VITRINE 3D</span><h2>Gire e descubra nossos imóveis</h2><p>Arraste para os lados e toque no imóvel da frente para ver os detalhes.</p></div><Showcase3D properties={showcase} variant="section" /></section>}
       <section className="section featured-section">
         <div className="section-heading" data-reveal><div><span className="eyebrow gold">ESCOLHAS RDS</span><h2>Imóveis em destaque</h2><p>Espaços com personalidade, selecionados para você.</p></div><Link to="/imoveis" className="text-link">Ver todos os imóveis <ArrowRight size={16} /></Link></div>
         {error && <div className="inline-error">{error}</div>}
