@@ -1570,3 +1570,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .ytm-video,.ytm-columns{grid-template-columns:1fr}
 }
 .ytm-kpi-text>strong{font-size:20px!important;margin-top:16px!important}
+/* Métricas do YouTube: filtros por código e região */
+.ytm-filters .ytm-code{flex:0 1 190px;min-width:150px}
+.ytm-filters .clear-button:disabled{opacity:.4;cursor:default}
