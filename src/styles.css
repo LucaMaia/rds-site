@@ -1488,3 +1488,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .publication-status,.publication-actions{grid-column:2}
   .publish-options .property-option{flex:1 1 100%}
 }
+
+/* Janela de envio dos vídeos depois de salvar o imóvel */
+.publish-dialog{width:min(520px,100%);max-height:calc(100vh - 40px);overflow:auto}
+.publish-done-icon{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#e7f4ea;color:#2f6b3c;margin-bottom:6px}
+.publish-dialog:has(.publish-row.is-falha) .publish-done-icon{background:#fbeceb;color:#a33e36}
+.publish-list{list-style:none;margin:8px 0 0;padding:0;width:100%;display:grid;gap:10px;text-align:left}
+.publish-row{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border:1px solid #ece7da;border-radius:12px;background:#fdfbf6}
+.publish-row-head{display:flex;align-items:center;gap:8px}
+.publish-row-head svg{flex:none;color:#9a9b94}
+.publish-row-head strong{flex:1;min-width:0;font:600 12px var(--sans,inherit);color:#33342e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.publish-row-head span{font-size:11px;font-weight:600;color:#8a6d3b}
+.publish-row.is-concluido .publish-row-head span{color:#2f6b3c}
+.publish-row.is-falha .publish-row-head span,.publish-row .publish-error{color:#a33e36}
+.publish-row small{font-size:11px;line-height:1.5;color:#6c6d66}
+.publish-row .youtube-note{font-size:11px}
+.publish-retry{align-self:flex-start;border-radius:999px;min-height:34px;padding:0 14px;gap:6px;font-size:11px}
+.publish-actions{margin-top:10px;display:flex;justify-content:center}
+.publish-actions .button{border-radius:999px;min-height:40px;padding:0 22px}

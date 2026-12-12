@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { AlertTriangle, Check, ChevronDown, Pause, Play, Upload, X, Youtube } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, Upload, X, Youtube } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import {
   disconnectYouTube, formatBytes, forgetUploadSession, getYouTubeChannels, getYouTubeVideoStatus, openUploadSession, savedUploadSession,
@@ -113,12 +113,14 @@ export function YouTubeChannelCard() {
   </details>
 }
 
-type Phase = 'idle' | 'ready' | 'uploading' | 'paused' | 'done' | 'error'
 type Target = 'principal' | 'segundo' | 'ambos'
-type Sent = { channelId: string; channelTitle: string; videoId: string }
+export type Sent = { channelId: string; channelTitle: string; videoId: string }
+
+/** Vídeo escolhido no cadastro: só é enviado ao YouTube DEPOIS que o imóvel for salvo. */
+export interface YouTubeJob { file: File; title: string; channels: YouTubeChannel[] }
 
 /** Acompanha o processamento de um vídeo enviado (por até ~15 minutos). */
-function VideoProcessing({ video, showChannel }: { video: Sent; showChannel: boolean }) {
+export function VideoProcessing({ video, showChannel }: { video: Sent; showChannel: boolean }) {
   const [processing, setProcessing] = useState('')
   useEffect(() => {
     let active = true
@@ -149,198 +151,108 @@ function VideoProcessing({ video, showChannel }: { video: Sent; showChannel: boo
   </div>
 }
 
-/** Seção 16 do cadastro: envia um arquivo de vídeo ao canal principal, ao segundo ou aos dois, e devolve os links. */
-export function YouTubeUpload({ defaultTitle, description, onUploaded }: { defaultTitle: string; description: string; onUploaded: (url: string, channelId: string) => void }) {
+/** Seção 16 do cadastro: escolhe o vídeo, o(s) canal(is) e o título. O envio acontece ao salvar o imóvel. */
+export function YouTubeUpload({ defaultTitle, description, value, onChange }: { defaultTitle: string; description: string; value: YouTubeJob | null; onChange: (job: YouTubeJob | null) => void }) {
   const [state] = useYouTubeChannels()
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [file, setFile] = useState<File | null>(null)
-  const [title, setTitle] = useState('')
+  const [file, setFile] = useState<File | null>(value?.file ?? null)
+  const [title, setTitle] = useState(value?.title ?? '')
   const [target, setTarget] = useState<Target>('principal')
-  const [progress, setProgress] = useState({ sent: 0, total: 0 })
-  const [current, setCurrent] = useState<YouTubeChannel | null>(null)
-  const [sent, setSent] = useState<Sent[]>([])
   const [error, setError] = useState('')
-  const controller = useRef<AbortController | null>(null)
 
   const channels = state.loading ? [] : state.channels
   const principal = channels.find((channel) => channel.isDefault) ?? null
   const segundo = channels.find((channel) => !channel.isDefault) ?? null
   const both = Boolean(principal && segundo)
-  // Canais deste envio, na ordem em que serão enviados.
   const targets = (both
     ? target === 'ambos' ? [principal, segundo] : target === 'segundo' ? [segundo] : [principal]
     : [principal ?? segundo]).filter((channel): channel is YouTubeChannel => Boolean(channel))
-  const pending = targets.filter((channel) => !sent.some((video) => video.channelId === channel.channelId))
-  const resumable = Boolean(file && pending.some((channel) => savedUploadSession(file, channel.channelId)))
-  // Depois que o envio começou, não dá para trocar os canais escolhidos.
-  const started = resumable || sent.length > 0
-
-  // Evita fechar a página no meio do envio.
-  useEffect(() => {
-    if (phase !== 'uploading') return
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [phase])
-
-  useEffect(() => () => controller.current?.abort(), [])
 
   function choose(next: File | undefined) {
     if (!next) return
     const problem = validateVideoFile(next)
     setError(problem ?? '')
-    if (problem) { setPhase('idle'); setFile(null); return }
-    // Envio interrompido deste arquivo: volta com os mesmos canais e o mesmo título.
-    const savedPrincipal = principal ? savedUploadSession(next, principal.channelId) : null
-    const savedSegundo = segundo ? savedUploadSession(next, segundo.channelId) : null
-    if (both && savedPrincipal && savedSegundo) setTarget('ambos')
-    else if (both && savedSegundo) setTarget('segundo')
-    else if (savedPrincipal) setTarget('principal')
+    if (problem) { setFile(null); return }
     setFile(next)
-    setTitle(savedPrincipal?.title ?? savedSegundo?.title ?? defaultTitle)
-    setProgress({ sent: 0, total: next.size })
-    setSent([])
-    setPhase('ready')
+    setTitle(defaultTitle)
   }
 
-  /** Antes do primeiro envio: explica o que vai acontecer e as limitações, e pede confirmação. */
-  async function confirmAndSend() {
+  /** Explica o que vai acontecer e guarda a escolha; o envio só começa ao salvar o imóvel. */
+  async function confirmChoice() {
     if (!file || !targets.length) return
     const many = targets.length > 1
+    const finalTitle = title.trim() || defaultTitle
     const confirmed = await confirmAction({
-      title: many ? 'Enviar este vídeo para os dois canais?' : 'Enviar este vídeo para o YouTube?',
+      title: many ? 'Publicar este vídeo nos dois canais?' : 'Publicar este vídeo no YouTube?',
       tone: 'default',
-      confirmLabel: many ? 'Sim, enviar para os dois' : 'Sim, enviar para o YouTube',
+      confirmLabel: 'Sim, publicar ao salvar',
       cancelLabel: 'Voltar',
       message: <div className="youtube-confirm">
-        <p>O vídeo <strong>{file.name}</strong> ({formatBytes(file.size)}) será publicado {many ? <>nos canais <strong>{targets[0].channelTitle}</strong> e <strong>{targets[1].channelTitle}</strong></> : <>no canal <strong>{targets[0].channelTitle}</strong></>} com o título <strong>“{title.trim() || defaultTitle}”</strong>.</p>
+        <p>O vídeo <strong>{file.name}</strong> ({formatBytes(file.size)}) será publicado {many ? <>nos canais <strong>{targets[0].channelTitle}</strong> e <strong>{targets[1].channelTitle}</strong></> : <>no canal <strong>{targets[0].channelTitle}</strong></>} com o título <strong>“{finalTitle}”</strong>.</p>
         <p className="youtube-confirm-label">Antes de confirmar, saiba que:</p>
         <ul>
-          <li><strong>Não pode ser desfeito pelo site.</strong> Depois de enviado, o vídeo fica no YouTube. O site só envia: não edita nem apaga vídeos.</li>
-          <li><strong>Para apagar ou editar</strong> o vídeo, entre no <strong>YouTube Studio</strong> do canal e faça por lá.</li>
+          <li><strong>O envio só começa quando você salvar o imóvel.</strong> Depois de salvar, mantenha a página aberta até o envio terminar.</li>
+          <li><strong>Não pode ser desfeito pelo site.</strong> Para apagar ou editar o vídeo, use o <strong>YouTube Studio</strong> do canal.</li>
           {many && <li>O arquivo é enviado <strong>duas vezes</strong>, um canal depois do outro, e conta <strong>2 envios</strong> no limite diário do YouTube.</li>}
-          <li><strong>Tirar o link do campo “Links de vídeo”</strong> só desvincula o vídeo do imóvel; ele continua no YouTube.</li>
+          <li>O link do vídeo é guardado no imóvel automaticamente.</li>
           <li>O vídeo é enviado como <strong>público</strong>. Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube o deixa <strong>privado</strong>.</li>
-          <li>Mantenha esta página aberta até o envio terminar e, depois, <strong>salve o imóvel</strong> para guardar {many ? 'os links' : 'o link'}.</li>
         </ul>
       </div>,
     })
-    if (confirmed) void send()
-  }
-
-  /** Envia aos canais que ainda faltam, um de cada vez. */
-  async function send() {
-    if (!file) return
-    const abort = new AbortController()
-    controller.current = abort
-    setError(''); setPhase('uploading')
-    const done = [...sent]
-    try {
-      for (const channel of pending) {
-        setCurrent(channel)
-        setProgress({ sent: 0, total: file.size })
-        const id = await sendTo(channel, abort.signal)
-        done.push({ channelId: channel.channelId, channelTitle: channel.channelTitle, videoId: id })
-        setSent([...done])
-        onUploaded(youtubeWatchUrl(id), channel.channelId)
-      }
-      setCurrent(null)
-      setPhase('done')
-    } catch (reason) {
-      if (reason instanceof DOMException && reason.name === 'AbortError') { setPhase('paused'); return }
-      setError(reason instanceof Error ? reason.message : 'Não foi possível enviar o vídeo.')
-      setPhase('error')
-    } finally {
-      if (controller.current === abort) controller.current = null
-    }
-  }
-
-  async function sendTo(channel: YouTubeChannel, signal: AbortSignal, retried = false): Promise<string> {
-    if (!file) throw new YouTubeError('Escolha o arquivo de vídeo de novo.')
-    try {
-      const resume = Boolean(savedUploadSession(file, channel.channelId))
-      const uploadUrl = await openUploadSession(file, title.trim() || defaultTitle, description, channel.channelId)
-      return await uploadVideoFile(file, uploadUrl, { channelId: channel.channelId, signal, resume, onProgress: (sentBytes, total) => setProgress({ sent: sentBytes, total }) })
-    } catch (reason) {
-      // Não deu para retomar a sessão: recomeça numa sessão nova (não duplica: o vídeo só é criado ao terminar).
-      if (reason instanceof YouTubeError && reason.code === 'restart' && !retried) {
-        forgetUploadSession(file, channel.channelId)
-        return sendTo(channel, signal, true)
-      }
-      if (reason instanceof YouTubeError && (reason.code === 'expired' || reason.code === 'restart')) forgetUploadSession(file, channel.channelId)
-      throw reason
-    }
-  }
-
-  async function cancel() {
-    const partial = sent.length > 0
-    const confirmed = await confirmAction({
-      title: 'Cancelar o envio do vídeo?',
-      message: partial ? `O vídeo já foi publicado em ${sent.map((video) => video.channelTitle).join(' e ')} e o link continua no campo. O envio para o outro canal será descartado.` : 'Você tem certeza que quer cancelar? O que já foi enviado será descartado e nenhum vídeo será criado no canal.',
-      confirmLabel: 'Cancelar envio',
-      cancelLabel: 'Continuar enviando',
-    })
-    if (!confirmed) return
-    controller.current?.abort()
-    if (file) pending.forEach((channel) => forgetUploadSession(file, channel.channelId))
-    reset()
+    if (confirmed) onChange({ file, title: finalTitle, channels: targets })
   }
 
   function reset() {
-    setPhase('idle'); setFile(null); setError(''); setProgress({ sent: 0, total: 0 }); setSent([]); setCurrent(null)
+    setFile(null); setError(''); onChange(null)
   }
 
   if (state.loading) return null
-  if (!targets.length) return <div className="youtube-upload is-disabled"><Youtube size={16} aria-hidden="true" /><span>Para enviar vídeos do computador direto ao YouTube, um administrador precisa conectar um canal em <strong>Configurações → Canais do YouTube</strong>. Enquanto isso, cole o link acima normalmente.</span></div>
+  if (!channels.length) return <div className="youtube-upload is-disabled"><Youtube size={16} aria-hidden="true" /><span>Para publicar vídeos no YouTube, um administrador precisa conectar um canal em <strong>Configurações → Canais do YouTube</strong>. Enquanto isso, cole o link acima normalmente.</span></div>
 
-  const percent = progress.total ? Math.floor(progress.sent / progress.total * 100) : 0
-  const step = targets.length > 1 && current ? ` para ${current.channelTitle} (${targets.indexOf(current) + 1} de ${targets.length})` : ''
   const options: Array<[Target, string]> = both ? [['principal', principal!.channelTitle], ['segundo', segundo!.channelTitle], ['ambos', 'Os dois canais']] : []
   return <div className="youtube-upload">
-    <div className="youtube-upload-head"><Youtube size={16} aria-hidden="true" /><div><strong>Enviar vídeo do computador para o YouTube</strong><span>{both ? 'Escolha o canal (ou os dois) depois de selecionar o vídeo' : `Canal: ${targets[0].channelTitle}`} · o link entra sozinho no campo acima</span></div></div>
+    <div className="youtube-upload-head"><Youtube size={16} aria-hidden="true" /><div><strong>Publicar vídeo do computador no YouTube</strong><span>{both ? 'Escolha o canal (ou os dois) depois de selecionar o vídeo' : `Canal: ${targets[0]?.channelTitle ?? ''}`} · o envio acontece ao salvar o imóvel</span></div></div>
 
-    {(phase === 'idle' || phase === 'error') && !file && <label className="button button-outline youtube-pick"><Upload size={14} /> Escolher vídeo<input type="file" accept="video/*,.mp4,.m4v,.mov,.avi,.wmv,.mkv,.webm,.mpeg,.mpg,.3gp,.flv" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
-
-    {file && phase !== 'done' && <div className="youtube-file">
-      <span className="youtube-file-name">{file.name}</span><span className="youtube-file-size">{formatBytes(file.size)}</span>
-    </div>}
-
-    {phase === 'ready' && file && <>
-      {both && <div className="youtube-target" role="radiogroup" aria-label="Publicar em">
-        <span className="youtube-target-label">Publicar em</span>
-        <div className="youtube-target-options">
-          {options.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={target === value} className={target === value ? 'is-active' : ''} disabled={started} onClick={() => setTarget(value)}>{value === 'ambos' ? <><Youtube size={13} /><Youtube size={13} /></> : <Youtube size={13} />}<span>{label}</span>{value === 'principal' && <small>principal</small>}</button>)}
+    {value ? <>
+      <div className="youtube-file"><span className="youtube-file-name"><Check size={13} /> {value.file.name}</span><span className="youtube-file-size">{formatBytes(value.file.size)}</span></div>
+      <div className="admin-alert success-alert"><Check size={14} /> Pronto. Será publicado em {value.channels.map((channel) => channel.channelTitle).join(' e ')} com o título “{value.title}” <strong>quando você salvar o imóvel</strong>.</div>
+      <div className="youtube-actions"><button type="button" className="button button-outline youtube-cancel" onClick={reset}><X size={14} /> Remover vídeo</button></div>
+    </> : <>
+      {!file && <label className="button button-outline youtube-pick"><Upload size={14} /> Escolher vídeo<input type="file" accept="video/*,.mp4,.m4v,.mov,.avi,.wmv,.mkv,.webm,.mpeg,.mpg,.3gp,.flv" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
+      {file && <>
+        <div className="youtube-file"><span className="youtube-file-name">{file.name}</span><span className="youtube-file-size">{formatBytes(file.size)}</span></div>
+        {both && <div className="youtube-target" role="radiogroup" aria-label="Publicar em">
+          <span className="youtube-target-label">Publicar em</span>
+          <div className="youtube-target-options">
+            {options.map(([option, label]) => <button key={option} type="button" role="radio" aria-checked={target === option} className={target === option ? 'is-active' : ''} onClick={() => setTarget(option)}>{option === 'ambos' ? <><Youtube size={13} /><Youtube size={13} /></> : <Youtube size={13} />}<span>{label}</span>{option === 'principal' && <small>principal</small>}</button>)}
+          </div>
+        </div>}
+        <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <p className="youtube-note youtube-terms">Ao publicar, você concorda com os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>.</p>
+        <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
+        <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário).</p>
+        <div className="youtube-actions">
+          <button type="button" className="button button-dark" onClick={() => void confirmChoice()}><Check size={14} /> Confirmar vídeo</button>
+          <button type="button" className="button button-outline" onClick={() => { setFile(null); setError('') }}>Trocar arquivo</button>
         </div>
-        {started && <small className="youtube-target-hint">Este envio já começou e continua nos mesmos canais.</small>}
-      </div>}
-      <label className="admin-field">Título no YouTube<input maxLength={100} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-      <p className="youtube-note youtube-terms">Ao enviar, você concorda com os <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>.</p>
-      <details className="youtube-preview"><summary>Ver a descrição que vai junto no YouTube</summary><pre>{description}</pre></details>
-      <p className="youtube-note">A descrição leva os dados do imóvel, o <strong>link da página dele no site</strong> e o contato da imobiliária (sem endereço exato nem dados do proprietário). O vídeo é enviado como <strong>público</strong> (aparece no canal e nas buscas do YouTube). Enquanto a auditoria do YouTube não for aprovada, o próprio YouTube deixa o vídeo <strong>privado</strong>.</p>
-      <div className="youtube-actions">
-        <button type="button" className="button button-dark" onClick={() => void (started ? send() : confirmAndSend())}><Upload size={14} /> {started ? 'Continuar envio' : targets.length > 1 ? 'Enviar para os dois canais' : 'Enviar para o YouTube'}</button>
-        <button type="button" className="button button-outline" onClick={reset}>Trocar arquivo</button>
-      </div>
+      </>}
     </>}
-
-    {(phase === 'uploading' || phase === 'paused' || (phase === 'error' && file)) && <>
-      <div className="youtube-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></div>
-      <p className="youtube-note">{phase === 'uploading' ? `Enviando${step}… ${percent}% (${formatBytes(progress.sent)} de ${formatBytes(progress.total)}). Não feche esta página.` : phase === 'paused' ? `Pausado em ${percent}%${step}. O envio continua de onde parou.` : `Parou em ${percent}%${step}.`}</p>
-      {sent.length > 0 && <p className="youtube-note"><Check size={13} /> Já publicado em {sent.map((video) => video.channelTitle).join(' e ')} (link adicionado ao campo).</p>}
-      <div className="youtube-actions">
-        {phase === 'uploading'
-          ? <button type="button" className="button button-outline" onClick={() => controller.current?.abort()}><Pause size={14} /> Pausar</button>
-          : <button type="button" className="button button-dark" onClick={() => void send()}><Play size={14} /> {phase === 'error' ? 'Tentar novamente' : 'Continuar envio'}</button>}
-        <button type="button" className="button button-outline youtube-cancel" onClick={() => void cancel()}><X size={14} /> Cancelar</button>
-      </div>
-    </>}
-
-    {phase === 'done' && <div className="youtube-done">
-      <div className="admin-alert success-alert"><Check size={14} /> {sent.length > 1 ? 'Vídeo enviado aos dois canais! Os 2 links foram adicionados' : 'Vídeo enviado! O link foi adicionado'} em “Links de vídeo”. <strong>Clique em Salvar</strong> para vincular ao imóvel.</div>
-      {sent.map((video) => <VideoProcessing key={video.videoId} video={video} showChannel={sent.length > 1} />)}
-      <div className="youtube-actions"><button type="button" className="button button-outline" onClick={reset}>Enviar outro vídeo</button></div>
-    </div>}
-
     {error && <div className="admin-alert error-alert" role="alert">{error}</div>}
   </div>
+}
+
+/** Envia um vídeo a um canal (retoma sessão interrompida do mesmo arquivo) e devolve o id do vídeo. */
+export async function sendVideoToChannel(file: File, title: string, description: string, channelId: string, signal: AbortSignal, onProgress: (sent: number, total: number) => void, retried = false): Promise<string> {
+  try {
+    const resume = Boolean(savedUploadSession(file, channelId))
+    const uploadUrl = await openUploadSession(file, title, description, channelId)
+    return await uploadVideoFile(file, uploadUrl, { channelId, signal, resume, onProgress })
+  } catch (reason) {
+    // Não deu para retomar a sessão: recomeça numa sessão nova (não duplica: o vídeo só é criado ao terminar).
+    if (reason instanceof YouTubeError && reason.code === 'restart' && !retried) {
+      forgetUploadSession(file, channelId)
+      return sendVideoToChannel(file, title, description, channelId, signal, onProgress, true)
+    }
+    if (reason instanceof YouTubeError && (reason.code === 'expired' || reason.code === 'restart')) forgetUploadSession(file, channelId)
+    throw reason
+  }
 }

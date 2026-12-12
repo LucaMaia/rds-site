@@ -255,3 +255,9 @@ export function captionProblems(caption: string): string[] {
   if (mentions > 20) problems.push(`A legenda tem ${mentions} menções; o limite é 20.`)
   return problems
 }
+
+/** Guarda no imóvel o link de um vídeo publicado no YouTube depois de salvar (sem mexer nos links já existentes). */
+export async function addPropertyVideo(propertyId: string, url: string, displayOrder: number): Promise<void> {
+  const { error } = await client().from('property_videos').insert({ property_id: propertyId, url, display_order: displayOrder })
+  if (error) throw new PublishingError(`O vídeo foi publicado, mas o link não foi guardado no imóvel: ${error.message}. Cole o link ${url} em “Links de vídeo”.`)
+}

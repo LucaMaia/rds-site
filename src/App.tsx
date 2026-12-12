@@ -18,9 +18,9 @@ import { supabase } from './lib/supabase'
 import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
-import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
-import { InstagramChannelCard, InstagramPublisher, PublicationHistory } from './components/Instagram'
-import { recordYouTubePublications, removeInstagramVideo, requestInstagramPublication, type InstagramRequest } from './lib/publishing'
+import { YouTubeChannelCard, YouTubeUpload, type YouTubeJob } from './components/YouTube'
+import { InstagramChannelCard, InstagramPublisher, PublicationHistory, type InstagramJob } from './components/Instagram'
+import { PublishAfterSave, type PublishJobs } from './components/PublishAfterSave'
 import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useIsMobile, useRevealOnScroll } from './components/Premium'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
@@ -1021,17 +1021,11 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [publishYouTube, setPublishYouTube] = useState(false)
   const [publishInstagram, setPublishInstagram] = useState(false)
   const [youtubeMounted, setYoutubeMounted] = useState(false)
-  const [instagramRequest, setInstagramRequest] = useState<InstagramRequest | null>(null)
-  const [instagramUploading, setInstagramUploading] = useState(false)
-  const youtubeSent = useRef<Array<{ channelId: string; url: string }>>([])
+  // Os vídeos escolhidos só são enviados depois que o imóvel for salvo (janela PublishAfterSave).
+  const [youtubeJob, setYoutubeJob] = useState<YouTubeJob | null>(null)
+  const [instagramJob, setInstagramJob] = useState<InstagramJob | null>(null)
+  const [publishJobs, setPublishJobs] = useState<PublishJobs | null>(null)
   const suggestedCaption = instagramCaption(values, siteSettings)
-  function toggleInstagram(checked: boolean) {
-    setPublishInstagram(checked)
-    if (!checked && instagramRequest) {
-      void removeInstagramVideo(instagramRequest.mediaPath).catch(() => undefined)
-      setInstagramRequest(null)
-    }
-  }
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
     if (typeof patch.zip_code === 'string' && (patch.address || patch.neighborhood)) lastZipCode.current = patch.zip_code.replace(/\D/g, '')
@@ -1196,11 +1190,12 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
         owner_name: values.owner_name?.trim() || null,
         owner_phone: values.owner_phone?.trim() || null,
       }
-      if (publishInstagram && !instagramRequest) {
+      const missing = [publishYouTube && !youtubeJob ? 'YouTube' : '', publishInstagram && !instagramJob ? 'Instagram' : ''].filter(Boolean)
+      if (missing.length) {
         const proceed = await confirmAction({
-          title: 'Salvar sem publicar no Instagram?',
+          title: `Salvar sem publicar no ${missing.join(' e no ')}?`,
           tone: 'default',
-          message: instagramUploading ? 'O vídeo do Instagram ainda está sendo enviado. Se salvar agora, o imóvel é salvo, mas sem publicar no Instagram.' : 'Você marcou “Publicar no Instagram”, mas não confirmou o vídeo. Se salvar agora, o imóvel é salvo, mas sem publicar no Instagram.',
+          message: `Você marcou “Publicar no ${missing.join('” e “Publicar no ')}”, mas não confirmou o vídeo. Se salvar agora, o imóvel é salvo, mas sem publicar ${missing.length > 1 ? 'nesses canais' : 'nesse canal'}.`,
           confirmLabel: 'Salvar sem publicar',
           cancelLabel: 'Voltar',
         })
@@ -1210,22 +1205,12 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       clearPropertyEditorDraft(userId, property?.id ?? null)
       if (!property) clearPendingPropertyId(userId)
       setSuccess('Imóvel salvo com sucesso.')
-      // Depois de salvo: histórico do YouTube e pedido de publicação no Instagram. Falhas aqui não desfazem o cadastro.
-      const savedId = property?.id ?? savedPropertyId
-      const sentToYouTube = youtubeSent.current.filter((video) => videoUrls.includes(video.url))
-      if (sentToYouTube.length) void recordYouTubePublications(savedId, sentToYouTube).catch((reason: unknown) => console.warn('Histórico do YouTube não registrado:', reason))
-      if (publishInstagram && instagramRequest) {
-        try {
-          await requestInstagramPublication(savedId, instagramRequest)
-        } catch (reason) {
-          await confirmAction({
-            title: 'Imóvel salvo, mas o Instagram não foi pedido',
-            tone: 'default',
-            message: `${reason instanceof Error ? reason.message : 'Não foi possível pedir a publicação no Instagram.'} O imóvel foi salvo normalmente. Para publicar, abra o imóvel, marque “Publicar no Instagram” e escolha o vídeo de novo.`,
-            confirmLabel: 'Entendi',
-            cancelLabel: 'Fechar',
-          })
-        }
+      // Depois de salvo: envia os vídeos escolhidos (YouTube e/ou Instagram). Falhas aqui não desfazem o cadastro.
+      const youtubeToSend = publishYouTube && youtubeJob ? { job: youtubeJob, description: youtube.description } : null
+      const instagramToSend = publishInstagram && instagramJob ? instagramJob : null
+      if (youtubeToSend || instagramToSend) {
+        setPublishJobs({ propertyId: property?.id ?? savedPropertyId, youtube: youtubeToSend, instagram: instagramToSend, videoCount: videoUrls.length })
+        return
       }
       onSaved()
     } catch (reason) {
@@ -1296,11 +1281,11 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos e publicação</h2><p>Cole links do YouTube (um por linha) e, se quiser, publique no YouTube ou no Instagram</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
       <div className="publish-options" role="group" aria-label="Publicação em canais externos (opcional)">
         <label className={publishYouTube ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishYouTube} onChange={(event) => { setPublishYouTube(event.target.checked); if (event.target.checked) setYoutubeMounted(true) }} />Publicar no YouTube</label>
-        <label className={publishInstagram ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishInstagram} onChange={(event) => toggleInstagram(event.target.checked)} />Publicar no Instagram</label>
+        <label className={publishInstagram ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishInstagram} onChange={(event) => setPublishInstagram(event.target.checked)} />Publicar no Instagram</label>
       </div>
-      {/* Montado na 1ª vez que marca e só escondido ao desmarcar: um envio em andamento não é interrompido. */}
-      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url, channelId) => { youtubeSent.current.push({ url, channelId }); setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url) }} /></div>}
-      {publishInstagram && <InstagramPublisher propertyId={savedPropertyId} defaultCaption={suggestedCaption} value={instagramRequest} onChange={setInstagramRequest} onBusyChange={setInstagramUploading} />}
+      {/* Montados na 1ª vez que marca e só escondidos ao desmarcar: a escolha não se perde. O envio acontece ao salvar. */}
+      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} value={youtubeJob} onChange={setYoutubeJob} /></div>}
+      {publishInstagram && <InstagramPublisher propertyId={savedPropertyId} defaultCaption={suggestedCaption} value={instagramJob} onChange={setInstagramJob} />}
       {property && <PublicationHistory propertyId={property.id} />}
     </section>
     <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
@@ -1320,6 +1305,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     </section>
     <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
+    {publishJobs && <PublishAfterSave jobs={publishJobs} onDone={() => { setPublishJobs(null); onSaved() }} />}
     {saving && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>}
   </form>
 }

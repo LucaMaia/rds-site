@@ -1,13 +1,12 @@
 // Instagram Reels: cartão de conexão (Configurações), escolha do vídeo no cadastro e histórico de publicações.
 // Para voltar à versão anterior: git checkout versao-antes-instagram.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Check, ChevronDown, ExternalLink, Instagram, RefreshCw, Upload, X, Youtube } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import {
   captionProblems, checkPublication, disconnectInstagram, formatDuration, formatSize, getPropertyPublications, getPublishingChannels,
-  inspectInstagramVideo, instagramConnectionErrors, publicationStatusNames, removeInstagramVideo, retryPublication, startInstagramConnection,
-  uploadInstagramVideo, type InstagramRequest, type VideoCheck,
+  inspectInstagramVideo, instagramConnectionErrors, publicationStatusNames, retryPublication, startInstagramConnection, type VideoCheck,
 } from '../lib/publishing'
 import type { PropertyPublication, PublishingChannel } from '../types'
 
@@ -109,34 +108,31 @@ export function InstagramChannelCard() {
   </details>
 }
 
-type Phase = 'pick' | 'checking' | 'review' | 'uploading' | 'ready'
+type Phase = 'pick' | 'checking' | 'review' | 'ready'
 
-/** Seção de vídeos do cadastro: escolha do canal, do vídeo e da legenda para o Reel. */
-export function InstagramPublisher({ propertyId, defaultCaption, value, onChange, onBusyChange }: {
+/** Vídeo escolhido para o Reel: só é enviado DEPOIS que o imóvel for salvo. */
+export interface InstagramJob { channelId: string; channelName: string; file: File; mediaDuration: number | null; caption: string }
+
+/** Seção de vídeos do cadastro: escolha do canal, do vídeo e da legenda para o Reel. O envio acontece ao salvar. */
+export function InstagramPublisher({ propertyId, defaultCaption, value, onChange }: {
   propertyId: string
   defaultCaption: string
-  value: InstagramRequest | null
-  onChange: (request: InstagramRequest | null) => void
-  onBusyChange: (busy: boolean) => void
+  value: InstagramJob | null
+  onChange: (job: InstagramJob | null) => void
 }) {
   const [channels] = useChannels()
   const [publications, setPublications] = useState<PropertyPublication[] | null>(null)
   const [channelId, setChannelId] = useState(value?.channelId ?? '')
   const [phase, setPhase] = useState<Phase>(value ? 'ready' : 'pick')
-  const [file, setFile] = useState<File | null>(null)
+  const [file, setFile] = useState<File | null>(value?.file ?? null)
   const [check, setCheck] = useState<VideoCheck | null>(null)
   const [caption, setCaption] = useState(value?.caption ?? defaultCaption)
-  const [progress, setProgress] = useState({ sent: 0, total: 0 })
-  const [error, setError] = useState('')
-  const controller = useRef<AbortController | null>(null)
 
   useEffect(() => {
     let active = true
     getPropertyPublications(propertyId).then((data) => { if (active) setPublications(data) }).catch(() => { if (active) setPublications([]) })
     return () => { active = false }
   }, [propertyId])
-  useEffect(() => () => controller.current?.abort(), [])
-  useEffect(() => { onBusyChange(phase === 'uploading') }, [phase, onBusyChange])
 
   const instagram = channels.loading ? [] : channels.data.filter((channel) => channel.platform === 'instagram')
   const usable = instagram.filter((channel) => channel.status === 'conectado')
@@ -146,43 +142,31 @@ export function InstagramPublisher({ propertyId, defaultCaption, value, onChange
 
   async function choose(next: File | undefined) {
     if (!next) return
-    setError(''); setFile(next); setCheck(null); setPhase('checking')
+    setFile(next); setCheck(null); setPhase('checking')
     const result = await inspectInstagramVideo(next)
     setCheck(result)
     setPhase('review')
   }
 
-  async function confirmAndUpload() {
+  async function confirmChoice() {
     if (!file || !check || !selected || check.errors.length || problems.length) return
     const confirmed = await confirmAction({
-      title: 'Usar este vídeo no Instagram?',
+      title: 'Publicar este vídeo no Instagram?',
       tone: 'default',
-      confirmLabel: 'Sim, usar este vídeo',
+      confirmLabel: 'Sim, publicar ao salvar',
       cancelLabel: 'Voltar',
       message: <div className="youtube-confirm">
         <p>O vídeo <strong>{check.name}</strong> ({formatSize(check.size)}{check.duration ? ` · ${formatDuration(check.duration)}` : ''}) será publicado como Reel em <strong>{selected.account_name ?? selected.name}</strong>.</p>
         <ul>
-          <li>O arquivo é enviado agora, mas <strong>a publicação só começa depois que você salvar o imóvel</strong>.</li>
+          <li><strong>O envio só começa quando você salvar o imóvel.</strong> Depois de salvar, mantenha a página aberta até o envio terminar.</li>
           <li>Depois de publicado, o Reel fica no Instagram. Para apagar ou editar, use o app do Instagram.</li>
           <li>O vídeo é apagado do armazenamento do site assim que o Reel for publicado.</li>
         </ul>
       </div>,
     })
     if (!confirmed) return
-    const abort = new AbortController()
-    controller.current = abort
-    setError(''); setProgress({ sent: 0, total: file.size }); setPhase('uploading')
-    try {
-      const mediaPath = await uploadInstagramVideo(file, propertyId, (sent, total) => setProgress({ sent, total }), abort.signal)
-      onChange({ channelId: selected.id, mediaPath, mediaName: check.name, mediaSize: check.size, mediaDuration: check.duration, caption: caption.trim() })
-      setPhase('ready')
-    } catch (reason) {
-      if (reason instanceof DOMException && reason.name === 'AbortError') { setPhase('review'); return }
-      setError(reason instanceof Error ? reason.message : 'Não foi possível enviar o vídeo.')
-      setPhase('review')
-    } finally {
-      if (controller.current === abort) controller.current = null
-    }
+    onChange({ channelId: selected.id, channelName: selected.account_name ?? selected.name, file, mediaDuration: check.duration, caption: caption.trim() })
+    setPhase('ready')
   }
 
   function changeCaption(next: string) {
@@ -190,23 +174,18 @@ export function InstagramPublisher({ propertyId, defaultCaption, value, onChange
     if (value) onChange({ ...value, caption: next.trim() })
   }
 
-  async function removeVideo() {
-    controller.current?.abort()
-    if (value) {
-      await removeInstagramVideo(value.mediaPath).catch(() => undefined)
-      onChange(null)
-    }
-    setFile(null); setCheck(null); setError(''); setPhase('pick')
+  function removeVideo() {
+    onChange(null)
+    setFile(null); setCheck(null); setPhase('pick')
   }
 
   if (channels.loading || publications === null) return <div className="youtube-upload instagram-upload is-disabled"><Instagram size={15} aria-hidden="true" /><span>Carregando o Instagram…</span></div>
   if (!usable.length) return <div className="youtube-upload instagram-upload is-disabled"><AlertTriangle size={15} aria-hidden="true" /><span>{instagram.length ? 'O acesso ao Instagram expirou ou foi desconectado.' : 'Nenhuma conta do Instagram conectada.'} Conecte em <strong>Configurações → Instagram</strong>. O imóvel pode ser salvo normalmente sem publicar.</span></div>
 
-  const percent = progress.total ? Math.round((progress.sent / progress.total) * 100) : 0
   return <div className="youtube-upload instagram-upload">
-    <div className="youtube-upload-head"><Instagram size={16} aria-hidden="true" /><div><strong>Publicar Reel no Instagram</strong><span>Vídeo escolhido do computador · MP4 ou MOV, até 50 MB, de 3 s a 15 min, vertical 9:16</span></div></div>
+    <div className="youtube-upload-head"><Instagram size={16} aria-hidden="true" /><div><strong>Publicar Reel no Instagram</strong><span>Vídeo escolhido do computador · MP4 ou MOV, até 50 MB, de 3 s a 15 min, vertical 9:16 · o envio acontece ao salvar o imóvel</span></div></div>
 
-    <fieldset className="instagram-channels" disabled={phase === 'uploading' || phase === 'ready'}>
+    <fieldset className="instagram-channels" disabled={phase === 'ready'}>
       <legend>1. Canal</legend>
       {usable.map((channel) => <label key={channel.id} className={channel.id === channelId ? 'property-option selected' : 'property-option'}><input type="radio" name="instagram-channel" checked={channel.id === channelId} onChange={() => setChannelId(channel.id)} />{channel.name}{channel.account_name ? ` (${channel.account_name})` : ''}</label>)}
     </fieldset>
@@ -216,8 +195,8 @@ export function InstagramPublisher({ propertyId, defaultCaption, value, onChange
     {selected && !existing && <>
       <div className="instagram-step"><span className="form-label">2. Vídeo</span>
         {phase === 'ready' && value
-          ? <div className="youtube-file"><span className="youtube-file-name"><Check size={13} /> {value.mediaName}</span><span className="youtube-file-size">{formatSize(value.mediaSize)}{value.mediaDuration ? ` · ${formatDuration(value.mediaDuration)}` : ''}</span></div>
-          : <label className="button button-outline youtube-pick"><Upload size={15} /> {file ? 'Escolher outro vídeo' : 'Escolher vídeo do computador'}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" disabled={phase === 'uploading' || phase === 'checking'} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
+          ? <div className="youtube-file"><span className="youtube-file-name"><Check size={13} /> {value.file.name}</span><span className="youtube-file-size">{formatSize(value.file.size)}{value.mediaDuration ? ` · ${formatDuration(value.mediaDuration)}` : ''}</span></div>
+          : <label className="button button-outline youtube-pick"><Upload size={15} /> {file ? 'Escolher outro vídeo' : 'Escolher vídeo do computador'}<input type="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" disabled={phase === 'checking'} onChange={(event) => { void choose(event.target.files?.[0]); event.target.value = '' }} /></label>}
         {phase === 'checking' && <p className="youtube-note">Conferindo o vídeo…</p>}
         {check && phase !== 'ready' && <div className="instagram-file-info">
           <div className="youtube-file"><span className="youtube-file-name">{check.name}</span><span className="youtube-file-size">{formatSize(check.size)}</span></div>
@@ -227,18 +206,16 @@ export function InstagramPublisher({ propertyId, defaultCaption, value, onChange
         </div>}
       </div>
 
-      <label className="admin-field instagram-caption">3. Legenda<textarea rows={7} value={caption} onChange={(event) => changeCaption(event.target.value)} disabled={phase === 'uploading'} />
+      <label className="admin-field instagram-caption">3. Legenda<textarea rows={7} value={caption} onChange={(event) => changeCaption(event.target.value)} />
         <span className="instagram-caption-meta">{caption.length}/2.200 caracteres · {caption.match(/(^|\s)#[^\s#]+/g)?.length ?? 0}/30 hashtags{caption !== defaultCaption && <> · <button type="button" className="link-button" onClick={() => changeCaption(defaultCaption)}>usar a legenda sugerida</button></>}</span>
       </label>
       {problems.map((item) => <p key={item} className="instagram-error"><X size={13} /> {item}</p>)}
 
-      {phase === 'uploading' && <><div className="youtube-progress" aria-label="Progresso do envio"><span style={{ width: `${percent}%` }} /></div><p className="youtube-note">Enviando o vídeo… {percent}% ({formatSize(progress.sent)} de {formatSize(progress.total)}). Mantenha a página aberta.</p></>}
-      {error && <div className="admin-alert error-alert">{error}</div>}
-      {phase === 'ready' && <div className="admin-alert success-alert"><Check size={14} /> Vídeo pronto. O Reel será publicado quando você salvar o imóvel.</div>}
+      {phase === 'ready' && <div className="admin-alert success-alert"><Check size={14} /> Pronto. O Reel será enviado e publicado <strong>quando você salvar o imóvel</strong>.</div>}
 
       <div className="youtube-actions">
-        {phase === 'review' && check && <button type="button" className="button button-dark" disabled={Boolean(check.errors.length || problems.length)} onClick={() => void confirmAndUpload()}><Check size={15} /> 4. Confirmar vídeo</button>}
-        {(phase === 'uploading' || phase === 'ready' || phase === 'review') && <button type="button" className="button button-outline youtube-cancel" onClick={() => void removeVideo()}><X size={15} /> {phase === 'uploading' ? 'Cancelar envio' : 'Remover vídeo'}</button>}
+        {phase === 'review' && check && <button type="button" className="button button-dark" disabled={Boolean(check.errors.length || problems.length)} onClick={() => void confirmChoice()}><Check size={15} /> 4. Confirmar vídeo</button>}
+        {(phase === 'ready' || phase === 'review') && <button type="button" className="button button-outline youtube-cancel" onClick={removeVideo}><X size={15} /> Remover vídeo</button>}
       </div>
     </>}
   </div>
