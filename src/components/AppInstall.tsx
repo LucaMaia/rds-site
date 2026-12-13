@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { ArrowDown, Menu, RefreshCw, Smartphone, SquarePlus, WifiOff, X } from 'lucide-react'
 import { applyUpdate, getPwaState, promptInstall, subscribePwa } from '../lib/pwa'
@@ -100,7 +101,7 @@ function InstallHelp({ onClose }: { onClose: () => void }) {
   let intro = ''
   let steps: Step[]
   let note: JSX.Element | null = null
-  let pointer: 'bottom-right' | 'bottom-center' | 'top-right' | null = null
+  let pointer: 'bottom-right' | 'bottom-center' | 'top-right' | 'top-left' | null = null
 
   if (browser === 'in-app') {
     title = `Abra no ${appBrowser}`
@@ -124,14 +125,22 @@ function InstallHelp({ onClose }: { onClose: () => void }) {
     note = <>Não achou o botão? Toque uma vez na barra de endereço do Safari para ela aparecer.</>
     pointer = newSafari ? 'bottom-right' : 'bottom-center'
   } else if (platform === 'ios') {
-    intro = 'No iPhone, instale pelo botão Compartilhar do navegador:'
+    // Chrome, Edge, Firefox e outros no iPhone também instalam (iOS 16.4+), pelo Compartilhar do próprio navegador.
+    const ua = navigator.userAgent
+    const iosChrome = /crios/i.test(ua)
+    const iosFirefox = /fxios/i.test(ua)
+    intro = 'São 3 toques, aqui mesmo no navegador:'
     steps = [
-      { text: <>Toque em <b>Compartilhar</b> na barra de endereço</>, chip: chip(<IosShareIcon />) },
-      { text: <>Toque em <b>Adicionar à Tela de Início</b></>, chip: chip(<IosAddIcon />, 'Adicionar à Tela de Início') },
+      iosChrome
+        ? { text: <>Toque em <b>Compartilhar</b>, no alto da tela, ao lado do endereço</>, chip: chip(<IosShareIcon />) }
+        : iosFirefox
+          ? { text: <>Toque no menu <b>☰</b> e depois em <b>Compartilhar</b></>, chip: chip(<IosShareIcon />, 'Compartilhar') }
+          : { text: <>Toque no menu <b>•••</b> e depois em <b>Compartilhar</b></>, chip: chip(<IosShareIcon />, 'Compartilhar') },
+      { text: <>Role e toque em <b>Adicionar à Tela de Início</b></>, chip: chip(<IosAddIcon />, 'Adicionar à Tela de Início') },
       { text: <>Toque em <b>Adicionar</b></> },
     ]
-    note = <>Se a opção não aparecer, abra <b>rds-site.vercel.app</b> no <b>Safari</b>.</>
-    pointer = 'top-right'
+    note = <>Não aparece “Adicionar à Tela de Início”? Role a lista até o fim ou toque em <b>Mais</b>.</>
+    pointer = iosChrome ? 'top-left' : iosFirefox ? null : 'bottom-right'
   } else if (browser === 'samsung') {
     intro = 'No Samsung Internet são 3 toques:'
     steps = [
@@ -151,7 +160,7 @@ function InstallHelp({ onClose }: { onClose: () => void }) {
     pointer = 'top-right'
   }
 
-  return <div className={`ih-backdrop${pointer?.startsWith('bottom') ? ' ih-at-top' : ''}`} role="presentation" onClick={onClose}>
+  return createPortal(<div className={`ih-backdrop${pointer?.startsWith('bottom') ? ' ih-at-top' : ''}`} role="presentation" onClick={onClose}>
     <div className="ih-sheet" role="dialog" aria-modal="true" aria-labelledby="ih-title" onClick={(event) => event.stopPropagation()}>
       <div className="ih-head">
         <img src="/icons/icon-192.png" alt="" width={52} height={52} />
@@ -167,7 +176,7 @@ function InstallHelp({ onClose }: { onClose: () => void }) {
       {browser === 'in-app' && <button type="button" className="ih-copy" onClick={copyLink}>{copied ? 'Endereço copiado ✓' : 'Copiar endereço do site'}</button>}
     </div>
     {pointer && <span className={`ih-pointer ih-pointer-${pointer}`} aria-hidden="true"><ArrowDown size={30} strokeWidth={2.4} /></span>}
-  </div>
+  </div>, document.body)
 }
 
 /** Minutos fora do aplicativo depois dos quais a página pública é recarregada para mostrar os imóveis atualizados. */
