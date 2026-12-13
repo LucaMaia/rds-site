@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
@@ -1303,7 +1304,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     </section>
     <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
     <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
-    {saving && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>}
+    {saving && createPortal(<div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>, document.body)}
   </form>
 }
 
@@ -2413,7 +2414,8 @@ function PortalTransmissions({ readOnly = false }: { readOnly?: boolean }) {
     const request = ++searchRequest.current
     setSearching(true); setError(''); setSuccess('')
     try {
-      const result = await getPortalListings(selectedPortal)
+      // Mantém a tela "Pesquisando imóveis..." visível por um instante, para não piscar em pesquisas rápidas.
+      const [result] = await Promise.all([getPortalListings(selectedPortal), new Promise((resolve) => window.setTimeout(resolve, 800))])
       if (request !== searchRequest.current) return
       setListings(result)
       setSearchedPortal(selectedPortal)
@@ -2444,7 +2446,7 @@ function PortalTransmissions({ readOnly = false }: { readOnly?: boolean }) {
     {error && <div className="admin-alert error-alert">{error}<button onClick={() => setError('')} aria-label="Fechar"><X size={15} /></button></div>}
     {success && <div className="admin-alert success-alert">{success}<button onClick={() => setSuccess('')} aria-label="Fechar"><X size={15} /></button></div>}
     <div className="admin-panel listing-panel">
-      {searching && <div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Pesquisando imóveis...</strong><p>Consultando os imóveis vinculados a {selectedPortal ? portalNames[selectedPortal] : 'este portal'}. Isso pode levar alguns instantes.</p><button type="button" className="button button-outline portal-cancel-search" onClick={() => { searchRequest.current++; setSearching(false) }}>Cancelar</button></div></div>}
+      {searching && createPortal(<div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Pesquisando imóveis...</strong><p>Consultando os imóveis vinculados a {selectedPortal ? portalNames[selectedPortal] : 'este portal'}. Isso pode levar alguns instantes.</p><button type="button" className="button button-outline portal-cancel-search" onClick={() => { searchRequest.current++; setSearching(false) }}>Cancelar</button></div></div>, document.body)}
       <form className="admin-filters portal-search-form" onSubmit={(event) => void runSearch(event)}>
         <select required value={selectedPortal} onChange={(event) => setSelectedPortal(event.target.value as IntegrationPortal | '')} aria-label="Portal imobiliário"><option value="">Selecione o portal *</option>{(Object.keys(portalNames) as IntegrationPortal[]).map((portal) => <option key={portal} value={portal}>{portalNames[portal]}</option>)}</select>
         <button type="submit" className="button button-dark" disabled={searching}><Search size={15} />{searching ? 'Pesquisando...' : 'Pesquisar'}</button>

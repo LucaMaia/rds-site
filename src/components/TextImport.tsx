@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { AlertTriangle, Check, ClipboardCopy, FileText, Upload, X } from 'lucide-react'
 import { buildImportPrompt, parseImportText, type ImportReport } from '../lib/textImport'
 import type { VoiceContext } from '../lib/voiceCommands'
@@ -83,7 +84,7 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
   return <>
     <button type="button" className="editor-tool" onClick={start} title="Use a IA que preferir com o nosso prompt e importe tudo de uma vez"><FileText size={15} /><span>Importar por texto</span></button>
     {applied && <div className="editor-tool-toast" role="status"><Check size={15} /><span>{applied}</span><button type="button" onClick={() => setApplied('')} aria-label="Fechar aviso"><X size={14} /></button></div>}
-    {open && <div className="confirm-backdrop text-import-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}>
+    {open && createPortal(<div className="confirm-backdrop text-import-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false) }}>
       <div className="confirm-dialog text-import-dialog" role="dialog" aria-modal="true" aria-labelledby="text-import-title">
         <button type="button" className="confirm-close" onClick={() => setOpen(false)} aria-label="Fechar"><X size={16} /></button>
         <h2 id="text-import-title">{report ? 'Confira antes de preencher' : 'Importar cadastro por texto'}</h2>
@@ -134,6 +135,6 @@ export function TextImport({ context, onApply }: { context: VoiceContext; onAppl
           <button type="button" className="button button-dark" disabled={!report.filled.length} onClick={apply}>Preencher {report.filled.length} campos</button>
         </div>}
       </div>
-    </div>}
+    </div>, document.body)}
   </>
 }

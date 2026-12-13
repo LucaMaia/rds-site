@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, HelpCircle, Mic, MicOff, Undo2, X } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import { applyDictationPunctuation, interpretSpeech, voiceFields, type VoiceContext } from '../lib/voiceCommands'
@@ -216,7 +217,7 @@ export function VoiceFill({ values, context, onApply }: {
 
   return <>
     <button type="button" className={`editor-tool${listening ? ' is-listening' : ''}`} onClick={listening ? stop : start} title={listening ? 'Parar o microfone' : 'Fale a seção, o campo e o valor, e o formulário vai sendo preenchido'}>{listening ? <MicOff size={15} /> : <Mic size={15} />}<span>{listening ? 'Parar microfone' : 'Cadastrar por voz'}</span></button>
-    {open && <div className="voice-fill is-open"><div className="voice-panel" role="region" aria-label="Preenchimento por voz">
+    {open && createPortal(<div className="voice-fill is-open"><div className="voice-panel" role="region" aria-label="Preenchimento por voz">
       <div className="voice-panel-head">
         <div><strong>Preencher por voz</strong><span className={listening ? 'voice-status is-on' : 'voice-status'}>{listening ? (dictating ? 'Ditando a descrição… diga “fim da descrição” para encerrar' : 'Ouvindo… fale a seção, o campo e o valor') : 'Microfone desligado'}</span></div>
         <button type="button" className="voice-icon-button" onClick={() => setShowHelp((current) => !current)} aria-label="Ver exemplos" title="Exemplos"><HelpCircle size={16} /></button>
@@ -235,6 +236,6 @@ export function VoiceFill({ values, context, onApply }: {
           ? <button type="button" className="button voice-stop" onClick={stop}><MicOff size={14} /> Parar</button>
           : <button type="button" className="button button-dark" onClick={start}><Mic size={14} /> Ligar microfone</button>}
       </div>
-    </div></div>}
+    </div></div>, document.body)}
   </>
 }
