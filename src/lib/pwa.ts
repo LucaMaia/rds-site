@@ -13,6 +13,8 @@ export type MobileBrowser = 'safari' | 'chrome' | 'samsung' | 'in-app' | 'other'
 export type PwaState = {
   platform: Platform
   browser: MobileBrowser
+  /** Versão do Safari no iPhone (26+ = botão Compartilhar fica dentro do menu •••). 0 quando não se aplica. */
+  safariVersion: number
   /** Android/Chrome/Edge: o navegador permite abrir a janela de instalação. */
   canPrompt: boolean
   /** iPhone/iPad: instalação é pelo menu Compartilhar → Adicionar à Tela de Início. */
@@ -41,9 +43,12 @@ const browser: MobileBrowser = inApp ? 'in-app'
 const standaloneQuery = typeof window !== 'undefined' ? window.matchMedia('(display-mode: standalone)') : null
 const checkStandalone = () => Boolean(standaloneQuery?.matches || (navigator as Navigator & { standalone?: boolean }).standalone)
 
+const safariVersion = isIOS ? Number(/version\/(\d+)/i.exec(ua)?.[1] ?? 0) : 0
+
 let state: PwaState = {
   platform,
   browser,
+  safariVersion,
   canPrompt: false,
   isIOS,
   isStandalone: typeof window !== 'undefined' ? checkStandalone() : false,

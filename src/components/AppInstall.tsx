@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import { useLocation } from 'react-router-dom'
-import { Globe, Menu, RefreshCw, Share, Smartphone, SquarePlus, WifiOff, X } from 'lucide-react'
+import { ArrowDown, Menu, RefreshCw, Smartphone, SquarePlus, WifiOff, X } from 'lucide-react'
 import { applyUpdate, getPwaState, promptInstall, subscribePwa } from '../lib/pwa'
 
 export function usePwa() {
@@ -52,7 +52,7 @@ export function InstallBanner() {
     try { localStorage.setItem(BANNER_KEY, String(Date.now())) } catch { /* sem armazenamento */ }
   }
   return <>
-    {visible && eligible && <div className="install-banner" role="region" aria-label="Instalar aplicativo">
+    {visible && eligible && !helpOpen && <div className="install-banner" role="region" aria-label="Instalar aplicativo">
       <img src="/icons/icon-192.png" alt="" width={40} height={40} />
       <div><strong>App RDS Imóveis</strong><span>Tenha os imóveis na tela inicial do celular.</span></div>
       <button type="button" className="install-banner-action" onClick={() => void startInstall(() => setHelpOpen(true))}>Instalar</button>
@@ -62,69 +62,111 @@ export function InstallBanner() {
   </>
 }
 
-function MenuDots() {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
+/** Desenho do ícone "Compartilhar" do iPhone (quadrado com seta para cima). */
+function IosShareIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="m7.5 7.5 4.5-4.5 4.5 4.5" /><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V12a1.5 1.5 0 0 0-1.5-1.5H16" /></svg>
+}
+function IosAddIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></svg>
+}
+function DotsIcon({ vertical = false }: { vertical?: boolean }) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{vertical
+    ? <><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></>
+    : <><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></>}</svg>
 }
 
+type Step = { text: JSX.Element; chip?: JSX.Element }
+/** "Botão" desenhado igual ao que a pessoa vai procurar na tela. */
+const chip = (icon: JSX.Element | null, label?: string) => <span className="ih-chip">{icon}{label && <span>{label}</span>}</span>
+
 function InstallHelp({ onClose }: { onClose: () => void }) {
-  const { platform, browser } = usePwa()
+  const { platform, browser, safariVersion } = usePwa()
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = overflow }
   }, [onClose])
   const copyLink = () => {
     const url = window.location.origin + '/'
     navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => window.prompt('Copie o endereço:', url))
   }
   const appBrowser = platform === 'ios' ? 'Safari' : 'Chrome'
-  let title = 'Instale o aplicativo da RDS Imóveis'
-  let steps: Array<[JSX.Element, JSX.Element]>
+  // Safari 26+ (iOS 26): "Compartilhar" fica dentro do botão ••• da barra de endereço.
+  const newSafari = platform === 'ios' && browser === 'safari' && safariVersion >= 26
+  let title = 'Instalar o app'
+  let intro = ''
+  let steps: Step[]
   let note: JSX.Element | null = null
+  let pointer: 'bottom-right' | 'bottom-center' | 'top-right' | null = null
+
   if (browser === 'in-app') {
-    title = `Abra no ${appBrowser} para instalar`
+    title = `Abra no ${appBrowser}`
+    intro = 'Você abriu o site por dentro de outro aplicativo (Instagram, Facebook ou WhatsApp), que não permite instalar.'
     steps = [
-      [<MenuDots />, <>Toque no menu <strong>{platform === 'ios' ? '•••' : '⋮'}</strong> no canto da tela.</>],
-      [<Globe size={17} />, <>Escolha <strong>Abrir no {platform === 'ios' ? 'navegador' : 'Chrome'}</strong> (ou “Abrir no {appBrowser}”).</>],
-      [<Smartphone size={17} />, <>No {appBrowser}, toque de novo em <strong>Instalar aplicativo</strong>.</>],
+      { text: <>Toque no menu do canto da tela</>, chip: chip(<DotsIcon vertical={platform !== 'ios'} />) },
+      { text: <>Escolha <b>Abrir no {platform === 'ios' ? 'navegador' : 'Chrome'}</b></> },
+      { text: <>No {appBrowser}, toque de novo em <b>Instalar</b></> },
     ]
-    note = <>Aplicativos como Instagram, Facebook e WhatsApp abrem o site num navegador interno, que não permite instalar.</>
+  } else if (platform === 'ios' && browser === 'safari') {
+    intro = 'No iPhone, a Apple só permite instalar pelo menu do Safari. São 3 toques:'
+    steps = newSafari ? [
+      { text: <>Toque no botão <b>•••</b> na barra do Safari</>, chip: chip(<DotsIcon />) },
+      { text: <>Toque em <b>Compartilhar</b></>, chip: chip(<IosShareIcon />, 'Compartilhar') },
+      { text: <>Role e toque em <b>Adicionar à Tela de Início</b>, depois em <b>Adicionar</b></>, chip: chip(<IosAddIcon />, 'Adicionar à Tela de Início') },
+    ] : [
+      { text: <>Toque no botão <b>Compartilhar</b> na barra do Safari</>, chip: chip(<IosShareIcon />) },
+      { text: <>Role e toque em <b>Adicionar à Tela de Início</b></>, chip: chip(<IosAddIcon />, 'Adicionar à Tela de Início') },
+      { text: <>Toque em <b>Adicionar</b>, no canto de cima</> },
+    ]
+    note = <>Não achou o botão? Toque uma vez na barra de endereço do Safari para ela aparecer.</>
+    pointer = newSafari ? 'bottom-right' : 'bottom-center'
   } else if (platform === 'ios') {
+    intro = 'No iPhone, instale pelo botão Compartilhar do navegador:'
     steps = [
-      [<Share size={17} />, browser === 'safari'
-        ? <>Toque em <strong>Compartilhar</strong> na barra do Safari (embaixo, ou em cima no iPad).</>
-        : <>Toque em <strong>Compartilhar</strong> na barra de endereço do navegador.</>],
-      [<SquarePlus size={17} />, <>Role a lista e escolha <strong>Adicionar à Tela de Início</strong>.</>],
-      [<Smartphone size={17} />, <>Toque em <strong>Adicionar</strong>. O ícone aparece na tela inicial.</>],
+      { text: <>Toque em <b>Compartilhar</b> na barra de endereço</>, chip: chip(<IosShareIcon />) },
+      { text: <>Toque em <b>Adicionar à Tela de Início</b></>, chip: chip(<IosAddIcon />, 'Adicionar à Tela de Início') },
+      { text: <>Toque em <b>Adicionar</b></> },
     ]
-    if (browser !== 'safari') note = <>Se a opção não aparecer, abra o site no <strong>Safari</strong> e repita os passos.</>
+    note = <>Se a opção não aparecer, abra <b>rds-site.vercel.app</b> no <b>Safari</b>.</>
+    pointer = 'top-right'
   } else if (browser === 'samsung') {
+    intro = 'No Samsung Internet são 3 toques:'
     steps = [
-      [<Menu size={17} />, <>Toque no menu <strong>☰</strong> na barra de baixo do navegador.</>],
-      [<SquarePlus size={17} />, <>Escolha <strong>Adicionar página a</strong> e depois <strong>Tela inicial</strong>.</>],
-      [<Smartphone size={17} />, <>Confirme em <strong>Adicionar</strong>. O ícone aparece na tela inicial.</>],
+      { text: <>Toque no menu da barra de baixo</>, chip: chip(<Menu size={20} />) },
+      { text: <>Toque em <b>Adicionar página a</b></>, chip: chip(<SquarePlus size={20} />, 'Adicionar página a') },
+      { text: <>Escolha <b>Tela inicial</b> e confirme</> },
     ]
+    pointer = 'bottom-right'
   } else {
+    intro = browser === 'chrome' ? 'No Chrome são 3 toques:' : 'No navegador do Android:'
     steps = [
-      [<MenuDots />, <>Toque no menu <strong>⋮</strong> no canto superior direito do {browser === 'chrome' ? 'Chrome' : 'navegador'}.</>],
-      [<SquarePlus size={17} />, <>Escolha <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</>],
-      [<Smartphone size={17} />, <>Confirme em <strong>Instalar</strong>. O ícone aparece na tela inicial.</>],
+      { text: <>Toque no menu do canto de cima</>, chip: chip(<DotsIcon vertical />) },
+      { text: <>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b></>, chip: chip(<Smartphone size={20} />, 'Instalar app') },
+      { text: <>Confirme em <b>Instalar</b></> },
     ]
-    note = browser === 'chrome'
-      ? <>Se aparecer só “Abrir no Chrome”, toque nela primeiro e repita os passos.</>
-      : <>Se a opção não aparecer, abra o site no <strong>Chrome</strong>.</>
+    if (browser !== 'chrome') note = <>Se a opção não aparecer, abra o site no <b>Chrome</b>.</>
+    pointer = 'top-right'
   }
-  return <div className="install-help-backdrop" role="presentation" onClick={onClose}>
-    <div className="install-help" role="dialog" aria-modal="true" aria-labelledby="install-help-title" onClick={(event) => event.stopPropagation()}>
-      <button type="button" className="install-help-close" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-      <img src="/icons/icon-192.png" alt="" width={64} height={64} />
-      <h2 id="install-help-title">{title}</h2>
-      <ol>{steps.map(([icon, text], index) => <li key={index}><span>{icon}</span><p>{text}</p></li>)}</ol>
-      {note && <p className="install-help-note">{note}</p>}
-      {browser === 'in-app' && <button type="button" className="button button-outline full-button install-help-copy" onClick={copyLink}>{copied ? 'Endereço copiado' : 'Copiar endereço do site'}</button>}
-      <button type="button" className="button button-dark full-button" onClick={onClose}>Entendi</button>
+
+  return <div className={`ih-backdrop${pointer?.startsWith('bottom') ? ' ih-at-top' : ''}`} role="presentation" onClick={onClose}>
+    <div className="ih-sheet" role="dialog" aria-modal="true" aria-labelledby="ih-title" onClick={(event) => event.stopPropagation()}>
+      <div className="ih-head">
+        <img src="/icons/icon-192.png" alt="" width={52} height={52} />
+        <div><h2 id="ih-title">{title}</h2><span>RDS Imóveis</span></div>
+        <button type="button" className="ih-close" onClick={onClose} aria-label="Fechar"><X size={20} /></button>
+      </div>
+      {intro && <p className="ih-intro">{intro}</p>}
+      <ol className="ih-steps">{steps.map((step, index) => <li key={index}>
+        <span className="ih-num">{index + 1}</span>
+        <div><p>{step.text}</p>{step.chip}</div>
+      </li>)}</ol>
+      {note && <p className="ih-note">{note}</p>}
+      {browser === 'in-app' && <button type="button" className="ih-copy" onClick={copyLink}>{copied ? 'Endereço copiado ✓' : 'Copiar endereço do site'}</button>}
     </div>
+    {pointer && <span className={`ih-pointer ih-pointer-${pointer}`} aria-hidden="true"><ArrowDown size={30} strokeWidth={2.4} /></span>}
   </div>
 }
 
