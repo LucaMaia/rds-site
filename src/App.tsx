@@ -6,7 +6,7 @@ import {
   Eye, EyeOff, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
   BarChart3, RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
-import { AppStatus, InstallAppButton } from './components/AppInstall'
+import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
 // KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
@@ -2489,5 +2489,5 @@ export default function App() {
   // Guarda a origem da visita (?origem=youtube) para registrar junto com o contato ou o clique no WhatsApp.
   useEffect(() => { captureVisitOrigin(search) }, [search])
   const isPublicPage = !pathname.startsWith('/admin')
-  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus /></>
+  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<AdminPage />} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus /><InstallBanner /></>
 }

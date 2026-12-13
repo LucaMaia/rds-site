@@ -8,8 +8,8 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <!-- Aplicativo instalável (PWA): Android usa o manifest; iPhone usa as tags apple-* -->
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- Aplicativo instalável (PWA): só em celular/tablet. O link do manifest é colocado por src/lib/pwa.ts
+         apenas no Android e no iPhone/iPad, para o computador não oferecer instalação. iPhone usa as tags apple-* -->
     <meta name="application-name" content="RDS Imóveis" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

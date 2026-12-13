@@ -6,7 +6,13 @@
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> }
 
+export type Platform = 'android' | 'ios' | 'desktop'
+/** Navegador usado no celular: define quais instruções de instalação mostrar. */
+export type MobileBrowser = 'safari' | 'chrome' | 'samsung' | 'in-app' | 'other'
+
 export type PwaState = {
+  platform: Platform
+  browser: MobileBrowser
   /** Android/Chrome/Edge: o navegador permite abrir a janela de instalação. */
   canPrompt: boolean
   /** iPhone/iPad: instalação é pelo menu Compartilhar → Adicionar à Tela de Início. */
@@ -22,11 +28,22 @@ let installEvent: InstallPromptEvent | null = null
 let waitingWorker: ServiceWorker | null = null
 const listeners = new Set<() => void>()
 
-const isIOS = typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+const isIOS = /iphone|ipad|ipod/i.test(ua) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const platform: Platform = isIOS ? 'ios' : /android/i.test(ua) ? 'android' : 'desktop'
+// Navegadores internos (Instagram, Facebook, WhatsApp, TikTok, LinkedIn...) não permitem instalar.
+const inApp = /instagram|fban|fbav|fb_iab|fbios|whatsapp|tiktok|musical_ly|bytedance|linkedinapp|snapchat|line\/|micromessenger|; wv\)/i.test(ua)
+const browser: MobileBrowser = inApp ? 'in-app'
+  : isIOS ? (/crios|fxios|edgios|opios|gsa\//i.test(ua) ? 'other' : 'safari')
+  : /samsungbrowser/i.test(ua) ? 'samsung'
+  : /chrome\//i.test(ua) && !/edga|opr\/|firefox|yabrowser|miuibrowser/i.test(ua) ? 'chrome'
+  : 'other'
 const standaloneQuery = typeof window !== 'undefined' ? window.matchMedia('(display-mode: standalone)') : null
 const checkStandalone = () => Boolean(standaloneQuery?.matches || (navigator as Navigator & { standalone?: boolean }).standalone)
 
 let state: PwaState = {
+  platform,
+  browser,
   canPrompt: false,
   isIOS,
   isStandalone: typeof window !== 'undefined' ? checkStandalone() : false,
@@ -82,6 +99,13 @@ function trackWaiting(registration: ServiceWorkerRegistration) {
 
 export function setupPwa() {
   if (typeof window === 'undefined') return
+  // Instalação focada em celular e tablet: no computador o manifest não é publicado e o navegador não oferece instalar.
+  if (platform !== 'desktop' && !document.querySelector('link[rel="manifest"]')) {
+    const link = document.createElement('link')
+    link.rel = 'manifest'
+    link.href = '/manifest.webmanifest'
+    document.head.appendChild(link)
+  }
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault()
     installEvent = event as InstallPromptEvent
