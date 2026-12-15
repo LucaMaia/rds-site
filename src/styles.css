@@ -1671,3 +1671,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @keyframes ih-bounce{0%,100%{translate:0 0}50%{translate:0 8px}}
 @keyframes ih-bounce-up{0%,100%{translate:0 0}50%{translate:0 -8px}}
 @media (prefers-reduced-motion:reduce){.ih-pointer,.ih-sheet,.ih-backdrop{animation:none}}
+
+/* Link do imóvel para copiar/compartilhar (abaixo do título) */
+.property-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0 4px;min-width:0;max-width:100%}
+.detail-main{min-width:0}
+.property-share-link{flex:0 1 auto;display:flex;align-items:center;gap:7px;min-width:0;max-width:100%;padding:8px 12px;border:1px solid #e4dfd3;border-radius:999px;background:#fbfaf6;color:#5d5e57;font-size:13px;cursor:text;-webkit-user-select:all;user-select:all}
+.property-share-link svg{flex:none;color:var(--gold)}
+.property-share-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.property-share-actions{display:flex;gap:8px}
+.property-share-button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border:1px solid #2f302b;border-radius:999px;background:#2f302b;color:#fff;font:500 13px "DM Sans",Arial,sans-serif;cursor:pointer;white-space:nowrap;transition:background .2s,border-color .2s}
+.property-share-button+.property-share-button{background:#fff;color:#2f302b}
+.property-share-button:hover{background:#45463f;color:#fff}
+.property-share-button.is-done{background:#4f7a5a;border-color:#4f7a5a}
+@media (max-width:760px){
+  .property-share-link{flex:1 1 100%}
+  .property-share-actions{flex:1 1 100%}
+  .property-share-button{flex:1;justify-content:center;min-height:44px;font-size:14px}
+}

@@ -8,6 +8,7 @@ import {
   BarChart3, RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
+import { PropertyShare } from './components/PropertyShare'
 import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
 // KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
@@ -662,6 +663,7 @@ function DetailPage() {
       <article className="detail-main">
         <span className="eyebrow gold">{property.type} <span>·</span> {property.neighborhood}, {property.city}</span>
         <h1>{property.title}</h1>
+        <PropertyShare id={property.id} title={property.title} />
         {property.exclusive && <span className="exclusive-badge" title="Imóvel anunciado com exclusividade pela RDS Imóveis"><BadgeCheck size={16} />Exclusividade</span>}
         <p className="detail-location"><MapPin size={16} />{property.city}, {property.state}</p>
         <div className="detail-specs"><span><BedDouble />{property.bedrooms} quartos</span><span><Bath />{property.bathrooms} banheiros</span><span><Square />{property.total_area ?? '—'} m²</span><span><DoorOpen />{property.parking_spaces} vagas</span></div>
