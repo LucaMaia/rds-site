@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Link2, Share2 } from 'lucide-react'
+import { Check, Link2, Share2 } from 'lucide-react'
 
 /** Copia o texto mesmo em navegadores sem a API de área de transferência (ex.: app instalado em iPhone antigo). */
 async function copyText(text: string): Promise<boolean> {
@@ -18,7 +18,7 @@ async function copyText(text: string): Promise<boolean> {
   return ok
 }
 
-/** Link do imóvel abaixo do título, com botões para copiar e compartilhar (WhatsApp, etc.). */
+/** Atalhos discretos abaixo do título: copiar o link do imóvel e compartilhar (WhatsApp, etc.). */
 export function PropertyShare({ id, title }: { id: string; title: string }) {
   const url = `${window.location.origin}/imoveis/${encodeURIComponent(id)}`
   const [copied, setCopied] = useState<'ok' | 'fail' | ''>('')
@@ -35,7 +35,7 @@ export function PropertyShare({ id, title }: { id: string; title: string }) {
 
   async function copy() {
     const ok = await copyText(url)
-    if (!ok) selectLink()
+    if (!ok) window.setTimeout(selectLink, 0)
     setCopied(ok ? 'ok' : 'fail')
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setCopied(''), 2500)
@@ -46,14 +46,10 @@ export function PropertyShare({ id, title }: { id: string; title: string }) {
   }
 
   return <div className="property-share">
-    <div className="property-share-link" title={url} onClick={selectLink}>
-      <Link2 size={15} aria-hidden="true" /><span ref={linkRef}>{url.replace(/^https?:\/\//, '')}</span>
-    </div>
-    <div className="property-share-actions">
-      <button type="button" className={`property-share-button${copied === 'ok' ? ' is-done' : ''}`} onClick={() => void copy()} aria-live="polite">
-        {copied === 'ok' ? <><Check size={15} /> Link copiado</> : copied === 'fail' ? <><Copy size={15} /> Link selecionado: copie</> : <><Copy size={15} /> Copiar link</>}
-      </button>
-      {canShare && <button type="button" className="property-share-button" onClick={() => void share()}><Share2 size={15} /> Compartilhar</button>}
-    </div>
+    <button type="button" className={`property-share-button${copied === 'ok' ? ' is-done' : ''}`} onClick={() => void copy()} aria-live="polite" title={url}>
+      {copied === 'ok' ? <><Check size={13} /> Link copiado</> : <><Link2 size={13} /> Copiar link</>}
+    </button>
+    {canShare && <button type="button" className="property-share-button" onClick={() => void share()}><Share2 size={13} /> Compartilhar</button>}
+    {copied === 'fail' && <span className="property-share-fallback" ref={linkRef} onClick={selectLink}>{url}</span>}
   </div>
 }
