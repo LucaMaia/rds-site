@@ -54,14 +54,17 @@ class FeedError extends Error {
   }
 }
 
+const TEXT_BREAK = '\uE000'
+
 function clean(value: unknown): string {
-  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').trim()
+  return String(value ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uE000￾￿]/g, '').trim()
 }
 
 /** Texto em CDATA, como nos exemplos da documentação. */
 function cdata(name: string, value: unknown): string {
   const text = clean(value)
-  return text ? `<${name}><![CDATA[${text.replaceAll(']]>', ']]]]><![CDATA[>')}]]></${name}>` : ''
+  // As quebras de linha do texto viram um marcador até o fim, para a indentação não alterar o conteúdo.
+  return text ? `<${name}><![CDATA[${text.replaceAll(']]>', ']]]]><![CDATA[>').replace(/\r\n?|\n/g, TEXT_BREAK)}]]></${name}>` : ''
 }
 
 function integer(value: number | null | undefined): number | null {
@@ -113,9 +116,17 @@ function youtubeId(url: string): string | null {
 
 const publicationTypes: Record<string, string> = { basico: 'SIMPLE', destaque: 'DESTACADO', super_destaque: 'HOME' }
 
+// Nomes das características que a documentação mostra nos exemplos (o nome é opcional).
+const characteristicNames: Record<string, string> = { CFT100: 'SUPERFICIE_TOTAL', CON1: 'UNIDAD_DE_MEDIDA' }
+
+/** Indenta cada linha com `level` níveis de 2 espaços, como nos exemplos da documentação. */
+function block(level: number, lines: string[]): string {
+  return lines.filter(Boolean).flatMap((item) => item.split('\n')).map((line) => `${'  '.repeat(level)}${line}`).join('\n')
+}
+
 function characteristic(id: string, value: number | string | null, kind: 'valor' | 'idValor' = 'valor'): string {
   if (value == null || value === '' || value === 0) return ''
-  return `<caracteristica>${cdata('id', id)}${cdata(kind, value)}</caracteristica>`
+  return ['<caracteristica>', block(1, [cdata('id', id), cdata('nome', characteristicNames[id]), cdata(kind, value)]), '</caracteristica>'].join('\n')
 }
 
 function listingXml(property: FeedProperty, agencyCode: string): string {
@@ -135,27 +146,25 @@ function listingXml(property: FeedProperty, agencyCode: string): string {
     characteristic('CON1', 'M2', 'idValor'),
     property.trade ? characteristic('10088', '1', 'idValor') : '',
     ...wimoveisFeatures(idTipo, property).map((id) => characteristic(id, '1', 'idValor')),
-  ].join('')
+  ].filter(Boolean)
 
+  // Operação com a grafia da documentação: Venta / Alquiler.
+  const price = (amount: number | null, operation: string) => ['<preco>', block(1, [cdata('quantidade', integer(amount)), cdata('moeda', 'BRL'), cdata('operacao', operation)]), '</preco>'].join('\n')
   const prices = [
-    property.purpose !== 'ALUGUEL' && Number(property.sale_price) > 0
-      ? `<preco>${cdata('quantidade', integer(property.sale_price))}${cdata('moeda', 'BRL')}${cdata('operacao', 'VENTA')}</preco>` : '',
-    property.purpose !== 'VENDA' && Number(property.rent_price) > 0
-      ? `<preco>${cdata('quantidade', integer(property.rent_price))}${cdata('moeda', 'BRL')}${cdata('operacao', 'ALQUILER')}</preco>` : '',
-  ].join('')
+    property.purpose !== 'ALUGUEL' && Number(property.sale_price) > 0 ? price(property.sale_price, 'Venta') : '',
+    property.purpose !== 'VENDA' && Number(property.rent_price) > 0 ? price(property.rent_price, 'Alquiler') : '',
+  ].filter(Boolean)
 
   const images = (property.property_images ?? [])
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
     .slice(0, 50)
-    .map((image) => `<imagem>${cdata('urlImagem', watermarkedPhotoUrl(image.url, photoBaseUrl))}</imagem>`)
-    .join('')
+    .map((image) => ['<imagem>', block(1, [cdata('urlImagem', watermarkedPhotoUrl(image.url, photoBaseUrl))]), '</imagem>'].join('\n'))
   const videos = (property.property_videos ?? [])
     .sort((left, right) => left.display_order - right.display_order)
     .map((video) => youtubeId(video.url))
     .filter((id): id is string => Boolean(id))
-    .map((id) => `<video>${cdata('codigoVideo', id)}</video>`)
-    .join('')
+    .map((id) => ['<video>', block(1, [cdata('codigoVideo', id)]), '</video>'].join('\n'))
 
   const locality = localityId(property)
   // No anúncio aparece só a região aproximada (o site também não mostra o endereço).
@@ -164,23 +173,24 @@ function listingXml(property: FeedProperty, agencyCode: string): string {
     locality ? cdata('idLocalidade', locality) : cdata('localidade', [property.neighborhood, property.city, property.state, 'Brasil'].join(',')),
     cdata('codigoPostal', property.zip_code?.replace(/\D/g, '')),
     cdata('mostrarMapa', 'APROXIMADO'),
-  ].join('')
+  ]
 
-  return [
-    '<Imovel>',
+  const group = (name: string, children: string[]) => children.filter(Boolean).length ? [`<${name}>`, block(1, children), `</${name}>`].join('\n') : ''
+
+  // Ordem exata do "Esquema geral" da documentação OpenNavent (o XSD valida a sequência).
+  return group('Imovel', [
     cdata('codigoAnuncio', property.code),
+    group('tipoPropriedade', [cdata('idTipo', idTipo), cdata('idSubTipo', idSubTipo)]),
+    group('caracteristicas', characteristics),
     cdata('codigoReferencia', property.code),
     title.length >= 10 ? cdata('titulo', title.slice(0, 100)) : '',
     cdata('descricao', property.description),
-    `<tipoPropriedade>${cdata('idTipo', idTipo)}${cdata('idSubTipo', idSubTipo)}</tipoPropriedade>`,
-    `<caracteristicas>${characteristics}</caracteristicas>`,
-    `<precos>${prices}</precos>`,
-    `<multimidia><imagens>${images}</imagens>${videos ? `<videos>${videos}</videos>` : ''}</multimidia>`,
-    `<localizacao>${location}</localizacao>`,
-    agencyCode ? `<publicador>${cdata('codigoImobiliaria', agencyCode)}</publicador>` : '',
-    `<publicacao>${cdata('tipoPublicacao', publicationTypes[level] ?? 'SIMPLE')}</publicacao>`,
-    '</Imovel>',
-  ].join('')
+    group('precos', prices),
+    group('multimidia', [group('imagens', images), group('videos', videos)]),
+    group('localizacao', location),
+    agencyCode ? group('publicador', [cdata('codigoImobiliaria', agencyCode)]) : '',
+    group('publicacao', [cdata('tipoPublicacao', publicationTypes[level] ?? 'SIMPLE')]),
+  ])
 }
 
 async function restRows<T>(baseUrl: string, serviceKey: string, resource: string, params: URLSearchParams, range?: string): Promise<T[]> {
@@ -252,11 +262,12 @@ Deno.serve(async (request) => {
       if (missing.length) console.warn(`Property ${property.code} is not included in the Wimóveis feed: missing ${missing.join(', ')}.`)
       return missing.length === 0
     })
-    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<OpenNavent>'
-      + `<dataModificacao><![CDATA[${Date.now()}]]></dataModificacao>`
-      + `<Imoveis>${validProperties.map((property) => listingXml(property, agencyCode)).join('')}</Imoveis>`
-      + '</OpenNavent>'
-    return new Response(request.method === 'HEAD' ? null : xml, { headers: xmlHeaders })
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<OpenNavent>\n'
+      + block(1, [`<dataModificacao><![CDATA[${Date.now()}]]></dataModificacao>`, '<Imoveis>']) + '\n'
+      + validProperties.map((property) => block(2, listingXml(property, agencyCode).split('\n'))).join('\n')
+      + (validProperties.length ? '\n' : '') + '  </Imoveis>\n</OpenNavent>\n'
+    const body = xml.replaceAll(TEXT_BREAK, '\n')
+    return new Response(request.method === 'HEAD' ? null : body, { headers: xmlHeaders })
   } catch (reason) {
     const status = reason instanceof FeedError ? reason.status : 500
     const message = reason instanceof Error ? reason.message : 'Erro inesperado ao gerar o feed do Wimóveis.'
