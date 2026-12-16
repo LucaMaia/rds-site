@@ -1,3 +1,5 @@
+import { sendAdminPush, type AdminPushMessage } from '../_shared/admin-push.ts'
+
 const fallbackRecipient = 'lucamaia2007@hotmail.com'
 const propertyFields = [
   'id', 'code', 'title', 'type', 'purpose', 'status', 'broker_id', 'captor_id', 'state', 'city', 'neighborhood',
@@ -74,6 +76,13 @@ function notifyWhatsApp(text: string) {
       if (!response.ok || !/queued|sent/i.test(body)) console.error(`CallMeBot não confirmou o envio (HTTP ${response.status}): ${body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)}`)
     })
     .catch((reason) => console.error('CallMeBot: falha ao enviar o aviso no WhatsApp:', reason instanceof Error ? reason.message : reason))
+  if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(task)
+}
+
+function notifyAdminPush(message: AdminPushMessage) {
+  const task = sendAdminPush(message).catch((reason) => {
+    console.error('Push admin: falha ao processar o aviso:', reason instanceof Error ? reason.message : reason)
+  })
   if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime?.waitUntil) EdgeRuntime.waitUntil(task)
 }
 
@@ -272,6 +281,7 @@ async function recordWhatsAppClick(baseUrl: string, serviceKey: string, property
     visit_origin: visitOrigin,
   }
   await recordInteraction(baseUrl, serviceKey, interaction)
+  return { code: property.code, title: property.title }
 }
 
 Deno.serve(async (request) => {
@@ -320,7 +330,13 @@ Deno.serve(async (request) => {
         ?? request.headers.get('x-real-ip')
       if (!ip) throw new HttpError(400, 'Não foi possível validar a origem da solicitação.')
       await consumeRateLimit(baseUrl, serviceKey, ip, 20, 60, 'whatsapp-click')
-      await recordWhatsAppClick(baseUrl, serviceKey, propertyId, visitOriginOf(body.visitOrigin))
+      const property = await recordWhatsAppClick(baseUrl, serviceKey, propertyId, visitOriginOf(body.visitOrigin))
+      notifyAdminPush({
+        title: 'Novo clique no WhatsApp',
+        body: `${property.code} · ${property.title}`,
+        url: `${origin}/admin?view=whatsapp`,
+        tag: `whatsapp-${propertyId}-${Date.now()}`,
+      })
       return jsonResponse({ ok: true }, 200, origin)
     }
 
@@ -473,6 +489,12 @@ Deno.serve(async (request) => {
       throw new HttpError(502, `O Resend recusou o e-mail (HTTP ${delivery.status}). Confira Resend → Logs para ver o motivo.`)
     }
     await recordInteraction(baseUrl, serviceKey, { ...interaction, interaction_type: 'email_sent' satisfies InteractionType })
+    notifyAdminPush({
+      title: 'Novo contato por e-mail',
+      body: `${property.code} · ${property.title}`,
+      url: `${origin}/admin?view=emails`,
+      tag: `email-${property.id}-${Date.now()}`,
+    })
     return jsonResponse({ ok: true }, 200, origin)
   } catch (reason) {
     if (reason instanceof HttpError) return jsonResponse({ error: reason.message }, reason.status, origin)

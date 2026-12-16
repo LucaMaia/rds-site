@@ -66,6 +66,18 @@ Para ativar:
 
 A função limita envios e cliques por IP em limites separados, valida as solicitações e aceita chamadas somente das origens configuradas. Cada solicitação válida passa a gerar um evento `contact_received`; o evento `email_sent` é registrado apenas após o Resend aceitar o envio. O clique no botão público gera `whatsapp_click` antes de abrir o WhatsApp, sem dados pessoais do visitante. Nenhum desses eventos comprova entrega na caixa postal ou envio de mensagem. Eventos anteriores à migration não podem ser recuperados. Visitas solicitadas ou realizadas são registradas somente por ação explícita e confirmada do administrador; não se presume uma visita a partir de um e-mail ou clique no WhatsApp. Nunca configure a chave do Resend ou a `service_role` em variáveis `VITE_*` ou no navegador. A entrega real depende de uma chave válida do Resend e de um remetente verificado.
 
+## Notificações push para administradores
+
+Administradores podem ativar notificações por aparelho em **Administração → Configurações → Notificações no celular**. O push é enviado quando o Resend aceita um novo contato do formulário de imóvel ou quando alguém clica no WhatsApp público. Somente perfis com papel `admin` recebem; perfis `consultor` não recebem. O aviso abre a área correspondente do painel. Cada aparelho precisa autorizar as notificações; no iPhone/iPad, o app precisa estar instalado na Tela de Início (iOS 16.4 ou posterior).
+
+Para configurar no Supabase:
+
+1. Gere um par VAPID localmente com `npx --yes web-push generate-vapid-keys`. Guarde a chave privada em um gerenciador de segredos; não a adicione ao repositório nem ao frontend.
+2. Aplique `supabase/migrations/20261216120000_admin_push_notifications.sql`.
+3. Configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT` nos secrets do Supabase. `VAPID_SUBJECT` deve ser um endereço de contato válido, por exemplo `mailto:contato@seudominio.com.br`. Configure também `ALLOWED_ORIGINS` com as origens da aplicação.
+4. Publique `supabase functions deploy admin-push` e `supabase functions deploy property-inquiry`.
+5. Entre no painel com uma conta `admin` e ative as notificações em cada aparelho. Contas `consultor` não podem ativá-las.
+
 ## Integrações XML com portais
 
 O feed do DF Imóveis é gerado dinamicamente pela Edge Function `dfimoveis-feed`; o XML não é salvo no banco. A URL pública do site é `/integracoes/dfimoveis.xml`. Para habilitar:
