@@ -387,7 +387,7 @@ Deno.serve(async (request) => {
     }
     await recordInteraction(baseUrl, serviceKey, { ...interaction, interaction_type: 'contact_received' satisfies InteractionType })
 
-    const [images, brokers, captors] = await Promise.all([
+    const [images, brokers, captors, settings] = await Promise.all([
       restRows<{ url: string }>(baseUrl, serviceKey, 'property_images', {
         select: 'url',
         property_id: `eq.${property.id}`,
@@ -408,6 +408,11 @@ Deno.serve(async (request) => {
           limit: '1',
         })
         : Promise.resolve([] as ContactRecord[]),
+      restRows<{ contact_email: string | null }>(baseUrl, serviceKey, 'public_site_settings', {
+        select: 'contact_email',
+        id: 'eq.true',
+        limit: '1',
+      }),
     ])
 
     const broker = brokers[0] ?? null
