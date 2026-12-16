@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Check, LoaderCircle } from 'lucide-react'
+import { Bell, BellOff, Check, LoaderCircle, Mail, MessageCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 type PushState = 'checking' | 'enabled' | 'disabled' | 'blocked' | 'unsupported'
@@ -11,12 +11,22 @@ async function invokePush(body: Record<string, unknown>): Promise<PushResponse> 
   if (error) {
     let message = ''
     if ('context' in error && error.context instanceof Response) {
+      const status = error.context.status
       try {
-        const response = await error.context.clone().json() as { error?: unknown }
+        const response = await error.context.clone().json() as { error?: unknown; message?: unknown }
         if (typeof response.error === 'string') message = response.error
+        else if (typeof response.message === 'string') message = response.message
       } catch {
         message = ''
       }
+      if (!message && status === 404) message = 'A função admin-push não foi publicada no Supabase. Publique-a e tente novamente.'
+      if (!message && status === 401) message = 'Sua sessão expirou. Saia do painel, entre novamente como administrador e tente de novo.'
+      if (!message && status === 403) message = 'Somente uma conta com permissão de administrador pode ativar notificações.'
+      if (!message && status === 503) message = 'O servidor ainda não está configurado. Confira as chaves VAPID e a migration das notificações no Supabase.'
+      if (!message) message = `A função admin-push respondeu com erro HTTP ${status}. Confira o deploy e os logs da função no Supabase.`
+    }
+    if (!message && /non-2xx status code/i.test(error.message)) {
+      message = 'O Supabase recusou a solicitação. Confira se a função admin-push foi publicada e se as chaves VAPID e a migration foram configuradas.'
     }
     throw new Error(message || error.message || 'Não foi possível configurar as notificações.')
   }
@@ -127,22 +137,58 @@ export function AdminPushSettings() {
     }
   }
 
-  return <section className="admin-panel settings-form">
-    <div className="panel-heading"><div><h2>Notificações no celular</h2><p>Receba um aviso quando chegar um novo contato por e-mail ou houver um clique no WhatsApp.</p></div></div>
-    <div className="settings-accordion-body">
-      {state === 'checking'
-        ? <p className="integration-notice">Verificando este aparelho…</p>
-        : state === 'unsupported'
-          ? <p className="integration-notice">Este navegador não oferece notificações push. Use o app instalado em um navegador compatível.</p>
-          : state === 'blocked'
-            ? <p className="integration-notice">A permissão está bloqueada. Ative as notificações nas configurações do navegador para poder recebê-las.</p>
-            : <p className="integration-notice">{state === 'enabled' ? 'Notificações ativadas neste aparelho.' : 'Ative para receber avisos neste aparelho. A permissão é solicitada pelo navegador.'}</p>}
-      {state !== 'unsupported' && state !== 'checking' && state !== 'blocked' && <button type="button" className="button button-dark" disabled={busy} onClick={() => void (state === 'enabled' ? disable() : enable())}>
-        {busy ? <LoaderCircle size={15} /> : state === 'enabled' ? <BellOff size={15} /> : <Bell size={15} />}
-        {busy ? 'Atualizando…' : state === 'enabled' ? 'Desativar neste aparelho' : 'Ativar neste aparelho'}
-      </button>}
-      {state === 'enabled' && !busy && <span className="integration-notice"><Check size={14} /> Somente administradores recebem esses avisos; perfis de consulta ficam excluídos.</span>}
-      {error && <div className="admin-alert error-alert" role="alert">{error}</div>}
+  const stateLabel: Record<PushState, string> = {
+    checking: 'Verificando',
+    enabled: 'Ativadas neste aparelho',
+    disabled: 'Desativadas',
+    blocked: 'Permissão bloqueada',
+    unsupported: 'Indisponível neste navegador',
+  }
+  const stateDescription: Record<PushState, string> = {
+    checking: 'Verificando se este aparelho já está inscrito para receber avisos.',
+    enabled: 'Este aparelho receberá avisos de novos contatos e cliques no WhatsApp.',
+    disabled: 'Ative as notificações para acompanhar novos contatos e cliques no WhatsApp.',
+    blocked: 'A permissão foi bloqueada pelo navegador. Altere-a nas configurações do navegador para ativar.',
+    unsupported: 'Este navegador não oferece notificações push. Abra o app instalado em um navegador compatível.',
+  }
+
+  return <section className={`admin-panel settings-form admin-push-card is-${state}`} aria-labelledby="admin-push-title">
+    <header className="admin-push-header">
+      <span className="admin-push-mark" aria-hidden="true"><Bell size={21} /></span>
+      <div className="admin-push-heading">
+        <div className="admin-push-title-row">
+          <h2 id="admin-push-title">Notificações no celular</h2>
+          <span className="admin-push-status"><span aria-hidden="true" />{stateLabel[state]}</span>
+        </div>
+        <p>Receba atualizações importantes do atendimento diretamente neste aparelho.</p>
+      </div>
+    </header>
+
+    <div className="admin-push-content">
+      <p className="admin-push-description">{stateDescription[state]}</p>
+      <div className="admin-push-events" aria-label="Tipos de notificação">
+        <div className="admin-push-event">
+          <span className="admin-push-event-icon"><Mail size={17} /></span>
+          <span><strong>Novos contatos</strong><small>Solicitações enviadas pelo formulário do imóvel</small></span>
+        </div>
+        <div className="admin-push-event">
+          <span className="admin-push-event-icon"><MessageCircle size={17} /></span>
+          <span><strong>Cliques no WhatsApp</strong><small>Quando alguém toca no botão de contato</small></span>
+        </div>
+      </div>
+      <div className="admin-push-actions">
+        {state === 'checking'
+          ? <span className="admin-push-loading"><LoaderCircle className="admin-push-spinner" size={16} /> Verificando aparelho…</span>
+          : state !== 'unsupported' && state !== 'blocked' && <button type="button" className="button button-dark admin-push-toggle" disabled={busy} onClick={() => void (state === 'enabled' ? disable() : enable())}>
+            {busy ? <LoaderCircle className="admin-push-spinner" size={16} /> : state === 'enabled' ? <BellOff size={16} /> : <Bell size={16} />}
+            {busy ? 'Salvando preferência…' : state === 'enabled' ? 'Desativar neste aparelho' : 'Ativar notificações'}
+          </button>}
+        <p className="admin-push-footnote">
+          {state === 'enabled' && !busy && <Check size={14} aria-hidden="true" />}
+          Somente administradores recebem avisos. A ativação é feita separadamente em cada aparelho.
+        </p>
+      </div>
+      {error && <div className="admin-alert error-alert admin-push-error" role="alert">{error}</div>}
     </div>
   </section>
 }

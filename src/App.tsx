@@ -22,7 +22,7 @@ import { ConfirmDialogHost, confirmAction } from './components/ConfirmDialog'
 import { VoiceFill } from './components/VoiceFill'
 import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
-import { InstagramChannelCard, PublicationHistory } from './components/Instagram'
+import { PublicationHistory } from './components/Instagram'
 import { AdminPushSettings } from './components/AdminPushSettings'
 import { YouTubeMetrics } from './components/YouTubeMetrics'
 import { InstagramMetrics } from './components/InstagramMetrics'
@@ -2258,7 +2258,8 @@ function AdminPage() {
           </details>
           */}
           <YouTubeChannelCard />
-          <InstagramChannelCard />
+          {/* Integração do Instagram mantida para reativação futura, mas oculta em Configurações. */}
+          {/* <InstagramChannelCard /> */}
         </section>}
       </div>
     </main>
