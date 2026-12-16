@@ -39,6 +39,16 @@ function notificationTarget(value) {
   return fallback
 }
 
+function notificationImage(value) {
+  if (typeof value !== 'string') return undefined
+  try {
+    const image = new URL(value, self.location.origin)
+    return image.protocol === 'https:' ? image.href : undefined
+  } catch {
+    return undefined
+  }
+}
+
 self.addEventListener('push', (event) => {
   let payload = {}
   try {
@@ -51,10 +61,12 @@ self.addEventListener('push', (event) => {
   const body = typeof message.body === 'string' ? message.body : 'Há uma nova atividade no painel.'
   const tag = typeof message.tag === 'string' ? message.tag : 'rds-admin-notification'
   const target = notificationTarget(message.url)
+  const image = notificationImage(message.image)
   event.waitUntil(self.registration.showNotification(title, {
     body,
-    icon: '/icons/icon-192.png',
+    icon: image ?? '/icons/icon-192.png',
     badge: '/icons/icon-192.png',
+    ...(image ? { image } : {}),
     tag,
     data: { url: target.href },
   }))

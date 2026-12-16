@@ -6,6 +6,7 @@ export type AdminPushMessage = {
   body: string
   url: string
   tag: string
+  image?: string
 }
 
 export function vapidConfiguration() {

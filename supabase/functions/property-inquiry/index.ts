@@ -227,15 +227,16 @@ function propertyRows(property: PropertyRecord, images: string[], broker: Contac
 }
 
 async function recordWhatsAppClick(baseUrl: string, serviceKey: string, propertyId: string, visitOrigin: string | null) {
-  const [properties, settings] = await Promise.all([
+  const [properties, images] = await Promise.all([
     restRows<PropertyRecord>(baseUrl, serviceKey, 'public_properties', {
       select: propertyFields,
       id: `eq.${propertyId}`,
       limit: '1',
     }),
-    restRows<{ contact_email: string | null }>(baseUrl, serviceKey, 'public_site_settings', {
-      select: 'contact_email',
-      id: 'eq.true',
+    restRows<{ url: string }>(baseUrl, serviceKey, 'property_images', {
+      select: 'url',
+      property_id: `eq.${propertyId}`,
+      order: 'display_order.asc',
       limit: '1',
     }),
   ])
@@ -281,7 +282,7 @@ async function recordWhatsAppClick(baseUrl: string, serviceKey: string, property
     visit_origin: visitOrigin,
   }
   await recordInteraction(baseUrl, serviceKey, interaction)
-  return { code: property.code, title: property.title }
+  return { code: property.code, title: property.title, image: images[0]?.url }
 }
 
 Deno.serve(async (request) => {
@@ -336,6 +337,7 @@ Deno.serve(async (request) => {
         body: `${property.code} · ${property.title}`,
         url: `${origin}/imoveis/${propertyId}`,
         tag: `whatsapp-${propertyId}-${Date.now()}`,
+        image: property.image,
       })
       return jsonResponse({ ok: true }, 200, origin)
     }
@@ -499,6 +501,7 @@ Deno.serve(async (request) => {
       body: `${property.code} · ${property.title}`,
       url: `${origin}/imoveis/${property.id}`,
       tag: `email-${property.id}-${Date.now()}`,
+      image: images[0]?.url,
     })
     return jsonResponse({ ok: true }, 200, origin)
   } catch (reason) {

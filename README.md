@@ -68,7 +68,7 @@ A função limita envios a 20 solicitações por IP a cada 15 minutos e cliques 
 
 ## Notificações push para administradores
 
-Administradores podem ativar notificações por aparelho em **Administração → Configurações → Notificações no celular**. O push é enviado quando o Resend aceita um novo contato do formulário de imóvel ou quando alguém clica no WhatsApp público. Somente perfis com papel `admin` recebem; perfis `consultor` não recebem. Tocar no aviso abre a página pública do imóvel correspondente. Cada aparelho precisa autorizar as notificações; no iPhone/iPad, o app precisa estar instalado na Tela de Início (iOS 16.4 ou posterior).
+Administradores podem ativar notificações por aparelho em **Administração → Configurações → Notificações no celular**. O push é enviado quando o Resend aceita um novo contato do formulário de imóvel ou quando alguém clica no WhatsApp público. Somente perfis com papel `admin` recebem; perfis `consultor` não recebem. O aviso inclui a primeira foto cadastrada do imóvel, usada também como ícone nos navegadores que não exibem a imagem ampliada. Tocar no aviso abre a página pública do imóvel correspondente. Cada aparelho precisa autorizar as notificações; no iPhone/iPad, o app precisa estar instalado na Tela de Início (iOS 16.4 ou posterior).
 
 Para configurar no Supabase:
 
