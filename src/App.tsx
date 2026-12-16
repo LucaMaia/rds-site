@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { PropertyShare } from './components/PropertyShare'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getPublicProperties, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, savePropertyVideos, saveSiteSettings, saveTeamMember, sendPropertyInquiry, trackPropertyWhatsAppClick, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
 // KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
@@ -928,7 +928,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const draftKey = propertyEditorDraftKey(userId, property?.id ?? null)
   const [initialDraft] = useState(() => readPropertyEditorDraft(userId, property?.id ?? null))
   const [values, setValues] = useState<PropertyInput>(() => ({ ...propertyInput(property), ...initialDraft?.values }))
-  // Imóvel novo já nasce com o id reservado: assim o vídeo do YouTube leva o link certo antes de salvar.
+  // Imóvel novo já nasce com o id reservado: o link usado na descrição permanece igual após salvar.
   const [savedPropertyId] = useState(() => property?.id ?? pendingPropertyId(userId))
   const [siteSettings, setSiteSettings] = useState({ company_name: 'RDS Imóveis', whatsapp: '', instagram_url: '' })
   useEffect(() => {
@@ -1037,8 +1037,10 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [publishInstagram, setPublishInstagram] = useState(false)
   const [youtubeMounted, setYoutubeMounted] = useState(false)
   const [instagramMounted, setInstagramMounted] = useState(false)
-  // YouTube e Instagram publicam NA HORA (antes ou depois de salvar); o "Salvar" não publica de novo.
+  // O YouTube só publica depois do primeiro salvamento do imóvel.
   const youtubeSent = useRef<Array<{ channelId: string; url: string }>>([])
+  const [youtubeHasFile, setYoutubeHasFile] = useState(false)
+  const [youtubePropertySaved, setYoutubePropertySaved] = useState(false)
   const suggestedCaption = instagramCaption(values, siteSettings)
   function applyTextImport(patch: Record<string, unknown>) {
     // Se o texto já trouxe endereço/bairro, a busca automática pelo CEP não deve sobrescrever.
@@ -1208,11 +1210,12 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       clearPropertyEditorDraft(userId, property?.id ?? null)
       if (!property) clearPendingPropertyId(userId)
       setSuccess('Imóvel salvo com sucesso.')
-      // Depois de salvo: histórico do YouTube e ligação das publicações feitas antes de salvar. Falhas aqui não desfazem o cadastro.
       const savedId = property?.id ?? savedPropertyId
-      const sentToYouTube = youtubeSent.current.filter((video) => videoUrls.includes(video.url))
-      if (sentToYouTube.length) void recordYouTubePublications(savedId, sentToYouTube).catch((reason: unknown) => console.warn('Histórico do YouTube não registrado:', reason))
       if (!property) void linkPublications(savedId).catch((reason: unknown) => console.warn('Publicações não ligadas ao imóvel:', reason))
+      if (publishYouTube && youtubeHasFile) {
+        setYoutubePropertySaved(true)
+        return
+      }
       onSaved()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível salvar o imóvel.')
@@ -1221,7 +1224,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const field = (label: string, key: keyof PropertyInput, type = 'text', required = false, placeholder = '', className = '') => <label className={className ? `admin-field ${className}` : 'admin-field'}>{label}<input type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? 'any' : undefined} required={required} value={String(values[key] ?? '')} placeholder={placeholder} onChange={(event) => type === 'number' ? numeric(key, event.target.value) : text(key, event.target.value)} /></label>
   const optionGroup = (label: string, key: 'infrastructure' | 'service_areas' | 'leisure_areas' | 'intimate_features' | 'closets' | 'floor_types', options: string[]) => <div className="property-option-group"><span className="form-label">{label}</span><div className="property-option-grid">{options.map((option) => <label className={values[key].includes(option) ? 'property-option selected' : 'property-option'} key={option}><input type="checkbox" checked={values[key].includes(option)} onChange={() => togglePropertyOption(key, option)} />{option}</label>)}</div></div>
   return <form className="admin-editor" onSubmit={submit}>
-    <div className="admin-page-heading editor-heading"><div><button type="button" className="back-button" onClick={onCancel}><ArrowLeft size={15} /> Todos os imóveis</button><h1>{property ? 'Editar imóvel' : 'Cadastrar imóvel'}</h1><p>Preencha os detalhes para manter sua carteira atualizada.</p></div>{!property && <div className="editor-tools" aria-label="Atalhos de cadastro">
+    <div className="admin-page-heading editor-heading"><div><button type="button" className="back-button" disabled={saving || youtubePropertySaved} onClick={onCancel}><ArrowLeft size={15} /> Todos os imóveis</button><h1>{property ? 'Editar imóvel' : 'Cadastrar imóvel'}</h1><p>Preencha os detalhes para manter sua carteira atualizada.</p></div>{!property && <div className="editor-tools" aria-label="Atalhos de cadastro">
       <TextImport context={fillContext} onApply={applyTextImport} />
       {/* Comando de voz só no cadastro de imóvel novo; na edição não aparece, para não sobrescrever dados existentes. */}
       <VoiceFill values={values as unknown as Record<string, unknown>} onApply={(patch) => setValues((current) => ({ ...current, ...patch }))} context={fillContext} />
@@ -1281,11 +1284,26 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     </div></section>
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos e publicação</h2><p>Cole links do YouTube (um por linha) e, se quiser, publique no YouTube ou no Instagram</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
       <div className="publish-options" role="group" aria-label="Publicação em canais externos (opcional)">
-        <label className={publishYouTube ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishYouTube} onChange={(event) => { setPublishYouTube(event.target.checked); if (event.target.checked) setYoutubeMounted(true) }} />Publicar no YouTube</label>
+        <label className={publishYouTube ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishYouTube} disabled={youtubePropertySaved} onChange={(event) => { setPublishYouTube(event.target.checked); if (event.target.checked) setYoutubeMounted(true) }} />Publicar no YouTube</label>
         <label className={publishInstagram ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishInstagram} onChange={(event) => { setPublishInstagram(event.target.checked); if (event.target.checked) setInstagramMounted(true) }} />Publicar no Instagram</label>
       </div>
       {/* Montados na 1ª vez que marca e só escondidos ao desmarcar: um envio em andamento não é interrompido. */}
-      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload defaultTitle={youtube.title} description={youtube.description} onUploaded={(url, channelId) => { youtubeSent.current.push({ url, channelId }); setVideos((current) => current.trim() ? `${current.trim()}\n${url}` : url) }} /></div>}
+      {youtubeMounted && <div hidden={!publishYouTube}><YouTubeUpload
+        defaultTitle={youtube.title}
+        description={youtube.description}
+        propertySaved={youtubePropertySaved}
+        onUploaded={async (url, channelId) => {
+          const allUrls = [...new Set([...videos.split('\n').map((item) => item.trim()).filter(Boolean), ...youtubeSent.current.map((video) => video.url), url])]
+          await savePropertyVideos(savedPropertyId, allUrls)
+          setVideos(allUrls.join('\n'))
+          youtubeSent.current.push({ url, channelId })
+          void recordYouTubePublications(savedPropertyId, [{ url, channelId }]).catch((reason: unknown) => console.warn('Histórico do YouTube não registrado:', reason))
+        }}
+        onComplete={() => {
+          onSaved()
+        }}
+        onFileSelected={setYoutubeHasFile}
+      /></div>}
       {instagramMounted && <div hidden={!publishInstagram}><InstagramPublisher propertyId={savedPropertyId} defaultCaption={suggestedCaption} /></div>}
       {property && <PublicationHistory propertyId={property.id} />}
     </section>
@@ -1305,7 +1323,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       </div>
     </section>
     <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
-    <div className="editor-bottom"><button type="button" className="button button-outline" onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving}>{saving ? 'Salvando...' : 'Salvar imóvel'}</button></div>
+    <div className="editor-bottom"><button type="button" className="button button-outline" disabled={youtubePropertySaved || saving} onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving || youtubePropertySaved}>{saving ? 'Salvando...' : youtubePropertySaved ? 'Imóvel salvo' : 'Salvar imóvel'}</button></div>
     {saving && createPortal(<div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>, document.body)}
   </form>
 }

@@ -445,6 +445,16 @@ export async function saveTeamMember(kind: 'captor' | 'broker', member: Partial<
   }
 }
 
+export async function savePropertyVideos(propertyId: string, videoUrls: string[]): Promise<void> {
+  const client = requireSupabase()
+  const cleared = await client.from('property_videos').delete().eq('property_id', propertyId)
+  if (cleared.error) throw cleared.error
+  if (!videoUrls.length) return
+  const rows: Omit<PropertyVideo, 'id'>[] = videoUrls.map((url, display_order) => ({ property_id: propertyId, url, display_order }))
+  const result = await client.from('property_videos').insert(rows)
+  if (result.error) throw result.error
+}
+
 export async function saveProperty(input: PropertyInput, id: string | null, photoFiles: File[], videoUrls: string[], links: PropertyLink[], keptImages: PropertyImage[] = [], duplicateImageUrls: string[] = [], activePortals: IntegrationPortal[] = [], newId?: string): Promise<void> {
   const client = requireSupabase()
   // O rascunho do editor pode trazer campos que não são colunas (ex.: kenlo, de versões anteriores).
@@ -453,7 +463,7 @@ export async function saveProperty(input: PropertyInput, id: string | null, phot
   const payload = code.trim() ? { ...fields, code: code.trim() } : fields
   const saved = id
     ? await client.from('properties').update(payload).eq('id', id).select('id').single()
-    // newId: o cadastro já reservou o id (o link do imóvel vai na descrição do vídeo do YouTube antes de salvar).
+    // newId: o cadastro já reservou o id, mantendo estável a URL pública do imóvel.
     // upsert para que, se o salvamento falhar no meio e for repetido, não crie um imóvel duplicado.
     : newId
       ? await client.from('properties').upsert({ ...payload, id: newId }).select('id').single()
@@ -461,16 +471,7 @@ export async function saveProperty(input: PropertyInput, id: string | null, phot
   if (saved.error) throw saved.error
   const propertyId = saved.data.id
 
-  if (videoUrls.length) {
-    const cleared = await client.from('property_videos').delete().eq('property_id', propertyId)
-    if (cleared.error) throw cleared.error
-    const rows: Omit<PropertyVideo, 'id'>[] = videoUrls.map((url, display_order) => ({ property_id: propertyId, url, display_order }))
-    const result = await client.from('property_videos').insert(rows)
-    if (result.error) throw result.error
-  } else if (id) {
-    const cleared = await client.from('property_videos').delete().eq('property_id', propertyId)
-    if (cleared.error) throw cleared.error
-  }
+  if (videoUrls.length || id) await savePropertyVideos(propertyId, videoUrls)
 
   const currentLinks = await client.from('property_links').select('id').eq('property_id', propertyId)
   if (currentLinks.error) throw currentLinks.error
