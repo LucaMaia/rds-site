@@ -25,6 +25,20 @@ self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting()
 })
 
+function notificationTarget(value) {
+  const fallback = new URL('/admin', self.location.origin)
+  if (typeof value !== 'string') return fallback
+  try {
+    const requested = new URL(value, self.location.origin)
+    const adminPath = requested.pathname === '/admin' || requested.pathname.startsWith('/admin/')
+    const propertyPath = /^\/imoveis\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requested.pathname)
+    if (requested.origin === self.location.origin && (adminPath || propertyPath)) return requested
+  } catch {
+    return fallback
+  }
+  return fallback
+}
+
 self.addEventListener('push', (event) => {
   let payload = {}
   try {
@@ -36,15 +50,7 @@ self.addEventListener('push', (event) => {
   const title = typeof message.title === 'string' ? message.title : 'RDS Imóveis'
   const body = typeof message.body === 'string' ? message.body : 'Há uma nova atividade no painel.'
   const tag = typeof message.tag === 'string' ? message.tag : 'rds-admin-notification'
-  let target = new URL('/admin', self.location.origin)
-  if (typeof message.url === 'string') {
-    try {
-      const requested = new URL(message.url, self.location.origin)
-      if (requested.origin === self.location.origin && requested.pathname.startsWith('/admin')) target = requested
-    } catch {
-      target = new URL('/admin', self.location.origin)
-    }
-  }
+  const target = notificationTarget(message.url)
   event.waitUntil(self.registration.showNotification(title, {
     body,
     icon: '/icons/icon-192.png',
@@ -56,16 +62,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const requested = event.notification.data?.url
-  let target = new URL('/admin', self.location.origin)
-  if (typeof requested === 'string') {
-    try {
-      const parsed = new URL(requested, self.location.origin)
-      if (parsed.origin === self.location.origin && parsed.pathname.startsWith('/admin')) target = parsed
-    } catch {
-      target = new URL('/admin', self.location.origin)
-    }
-  }
+  const target = notificationTarget(event.notification.data?.url)
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     for (const windowClient of windows) {
       if (new URL(windowClient.url).origin !== self.location.origin) continue

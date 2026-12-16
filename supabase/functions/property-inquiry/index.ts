@@ -164,9 +164,9 @@ async function consumeRateLimit(
   baseUrl: string,
   serviceKey: string,
   ip: string,
-  limit = 3,
-  windowSeconds = 900,
-  namespace = '',
+  limit: number,
+  windowSeconds: number,
+  namespace: string,
 ) {
   const key = await crypto.subtle.importKey(
     'raw',
@@ -334,7 +334,7 @@ Deno.serve(async (request) => {
       notifyAdminPush({
         title: 'Novo clique no WhatsApp',
         body: `${property.code} · ${property.title}`,
-        url: `${origin}/admin?view=whatsapp`,
+        url: `${origin}/imoveis/${propertyId}`,
         tag: `whatsapp-${propertyId}-${Date.now()}`,
       })
       return jsonResponse({ ok: true }, 200, origin)
@@ -358,7 +358,7 @@ Deno.serve(async (request) => {
       ?? request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
       ?? request.headers.get('x-real-ip')
     if (!ip) throw new HttpError(400, 'Não foi possível validar a origem da solicitação.')
-    await consumeRateLimit(baseUrl, serviceKey, ip)
+    await consumeRateLimit(baseUrl, serviceKey, ip, 20, 900, 'email-inquiry')
 
     const properties = await restRows<PropertyRecord>(baseUrl, serviceKey, 'public_properties', {
       select: propertyFields,
@@ -492,7 +492,7 @@ Deno.serve(async (request) => {
     notifyAdminPush({
       title: 'Novo contato por e-mail',
       body: `${property.code} · ${property.title}`,
-      url: `${origin}/admin?view=emails`,
+      url: `${origin}/imoveis/${property.id}`,
       tag: `email-${property.id}-${Date.now()}`,
     })
     return jsonResponse({ ok: true }, 200, origin)
