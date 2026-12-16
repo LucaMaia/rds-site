@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Check, LoaderCircle, Mail, MessageCircle } from 'lucide-react'
+import { Bell, BellOff, Check, ChevronDown, LoaderCircle, Mail, MessageCircle } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 type PushState = 'checking' | 'enabled' | 'disabled' | 'blocked' | 'unsupported'
@@ -152,8 +152,8 @@ export function AdminPushSettings() {
     unsupported: 'Este navegador não oferece notificações push. Abra o app instalado em um navegador compatível.',
   }
 
-  return <section className={`admin-panel settings-form admin-push-card is-${state}`} aria-labelledby="admin-push-title">
-    <header className="admin-push-header">
+  return <details className={`admin-panel settings-form settings-accordion admin-push-card is-${state}`} aria-labelledby="admin-push-title">
+    <summary className="admin-push-header">
       <span className="admin-push-mark" aria-hidden="true"><Bell size={21} /></span>
       <div className="admin-push-heading">
         <div className="admin-push-title-row">
@@ -162,7 +162,8 @@ export function AdminPushSettings() {
         </div>
         <p>Receba atualizações importantes do atendimento diretamente neste aparelho.</p>
       </div>
-    </header>
+      <ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" />
+    </summary>
 
     <div className="admin-push-content">
       <p className="admin-push-description">{stateDescription[state]}</p>
@@ -190,5 +191,5 @@ export function AdminPushSettings() {
       </div>
       {error && <div className="admin-alert error-alert admin-push-error" role="alert">{error}</div>}
     </div>
-  </section>
+  </details>
 }
