@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { applyWatermark } from './_watermark.js'
+import { applyWatermark, MAX_SIDE, PORTAL_OPACITY } from './_watermark.js'
 
 /**
  * Foto de imóvel com a logo da RDS aplicada, para os XML dos portais.
@@ -30,6 +30,8 @@ function text(status: number, message: string) {
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const photoPath = (url.searchParams.get('path') ?? '').replace(/^\/+/, '')
+    // /v2/... é só uma versão no endereço, para o portal baixar a foto de novo (ver portalPhotos.ts).
+    .replace(/^v\d+\//, '')
   if (!SAFE_PATH.test(photoPath)) return text(400, 'Caminho de foto inválido.')
 
   const source = await fetch(STORAGE_BASE + photoPath.split('/').map(encodeURIComponent).join('/'))
@@ -38,9 +40,9 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const [photo, logo] = await Promise.all([source.arrayBuffer().then((data) => Buffer.from(data)), loadLogo(url.origin)])
-    // ?w=og: versão menor para a prévia de links (WhatsApp recusa imagens muito pesadas). Sem o parâmetro, igual aos portais.
+    // ?w=og: versão menor para a prévia de links (WhatsApp recusa imagens muito pesadas). Sem o parâmetro, é a foto dos portais.
     const preview = url.searchParams.get('w') === 'og'
-    const output = preview ? await applyWatermark(photo, logo, 1200, 78) : await applyWatermark(photo, logo)
+    const output = preview ? await applyWatermark(photo, logo, 1200, 78) : await applyWatermark(photo, logo, MAX_SIDE, 85, PORTAL_OPACITY)
     return new Response(new Uint8Array(output), {
       status: 200,
       headers: {

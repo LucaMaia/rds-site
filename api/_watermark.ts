@@ -6,15 +6,17 @@ export const MAX_SIDE = 1920
 /**
  * Mesmo padrão visual do site (src/components/Watermark.tsx + .wm-overlay no CSS):
  * canto inferior direito, largura = 30% do menor lado da foto, margem = 4% do menor lado,
- * 30% de opacidade e uma sombra suave (drop-shadow 0 1px 3px rgba(0,0,0,.35)).
+ * 30% de opacidade (50% nas fotos dos portais, ver PORTAL_OPACITY) e uma sombra suave (drop-shadow 0 1px 3px rgba(0,0,0,.35)).
  */
 const LOGO_RATIO = 240 / 523
 const LOGO_WIDTH = 0.3
 const MARGIN = 0.04
 const OPACITY = 0.3
+/** Nos portais a foto aparece menor: a logo vai mais forte que no site. */
+export const PORTAL_OPACITY = 0.5
 const SHADOW_ALPHA = 0.35
 
-async function watermarkLayer(logo: Buffer, logoWidth: number) {
+async function watermarkLayer(logo: Buffer, logoWidth: number, opacity: number) {
   const logoHeight = Math.max(1, Math.round(logoWidth * LOGO_RATIO))
   // No site a logo tem ~90–200px e a sombra 3px de desfoque e 1px de deslocamento: mantém a proporção.
   const blur = Math.max(1, logoWidth * 3 / 150)
@@ -41,13 +43,13 @@ async function watermarkLayer(logo: Buffer, logoWidth: number) {
     .toBuffer()
 
   // opacity no CSS vale para logo + sombra juntas
-  for (let index = 3; index < combined.length; index += 4) combined[index] = Math.round(combined[index] * OPACITY)
+  for (let index = 3; index < combined.length; index += 4) combined[index] = Math.round(combined[index] * opacity)
 
   return { buffer: combined, width, height, pad, logoHeight }
 }
 
 /** Devolve a foto em JPEG com a logo da RDS aplicada como no site. */
-export async function applyWatermark(photo: Buffer, logo: Buffer, maxSide = MAX_SIDE, quality = 85): Promise<Buffer> {
+export async function applyWatermark(photo: Buffer, logo: Buffer, maxSide = MAX_SIDE, quality = 85, opacity = OPACITY): Promise<Buffer> {
   const resized = await sharp(photo, { failOn: 'none' })
     .rotate()
     .resize({ width: maxSide, height: maxSide, fit: 'inside', withoutEnlargement: true })
@@ -57,7 +59,7 @@ export async function applyWatermark(photo: Buffer, logo: Buffer, maxSide = MAX_
   const minSide = Math.min(width, height)
   const logoWidth = Math.max(30, Math.round(minSide * LOGO_WIDTH))
   const margin = Math.round(minSide * MARGIN)
-  const layer = await watermarkLayer(logo, logoWidth)
+  const layer = await watermarkLayer(logo, logoWidth, opacity)
 
   let left = width - margin - logoWidth - layer.pad
   let top = height - margin - layer.logoHeight - layer.pad
