@@ -11,22 +11,22 @@ import { ListPagination } from './MetricsShared'
 import '../market-intelligence.css'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-const money = (value: number) => brl.format(value)
-const perMeter = (value: number) => `${brl.format(value)}/m²`
-const count = (value: number, one = 'imóvel', many = 'imóveis') => `${value.toLocaleString('pt-BR')} ${value === 1 ? one : many}`
+export const money = (value: number) => brl.format(value)
+export const perMeter = (value: number) => `${brl.format(value)}/m²`
+export const count = (value: number, one = 'imóvel', many = 'imóveis') => `${value.toLocaleString('pt-BR')} ${value === 1 ? one : many}`
 const nameOf = (group: MarketGroup) => group.bairro ?? group.regiao
 const enoughPrice = (group: MarketGroup) => group.preco_medio != null && group.n_preco >= MIN_SAMPLE
 const enoughArea = (group: MarketGroup) => group.m2_medio != null && group.n_m2 >= MIN_SAMPLE
 const basisNames: Record<AreaBasis, string> = { CONSTRUIDA: 'área privativa', TERRENO: 'área do terreno' }
 const typeNames: Record<string, string> = { Apartamento: 'Apartamentos', Casa: 'Casas', 'Casa em condomínio': 'Casas em condomínio', Cobertura: 'Coberturas', Kitnet: 'Kitnets', Terreno: 'Terrenos', Comercial: 'Comerciais', Chácara: 'Chácaras', Área: 'Áreas' }
 
-function Segmented<T extends string>({ label, value, options, locked, onChange }: { label: string; value: T; options: Array<[T, string]>; locked?: string; onChange: (value: T) => void }) {
+export function Segmented<T extends string>({ label, value, options, locked, onChange }: { label: string; value: T; options: Array<[T, string]>; locked?: string; onChange: (value: T) => void }) {
   return <div className="mi-segmented" role="group" aria-label={label}><span>{label}</span><div>
     {options.map(([key, text]) => <button type="button" key={key} aria-pressed={key === value} disabled={Boolean(locked) && key !== value} title={locked && key !== value ? locked : undefined} onClick={() => onChange(key)}>{text}</button>)}
   </div></div>
 }
 
-function Indicator({ label, icon, value, text, hint }: { label: string; icon: React.ReactNode; value: string | null; text?: boolean; hint: string }) {
+export function Indicator({ label, icon, value, text, hint }: { label: string; icon: React.ReactNode; value: string | null; text?: boolean; hint: string }) {
   return <div className="metric-card mi-card"><div className="metric-head"><span>{label}</span><span className="metric-icon">{icon}</span></div>
     {value == null ? <strong className="is-empty">Dados insuficientes</strong> : <strong className={text ? 'is-text' : ''}>{value}</strong>}
     <small>{hint}</small></div>
@@ -35,7 +35,7 @@ function Indicator({ label, icon, value, text, hint }: { label: string; icon: Re
 interface Bar { key: string; label: string; value: number; display: string; detail: string; active?: boolean; onSelect?: () => void }
 
 /** Barras horizontais (uma medida, uma cor). O valor fica sempre visível; o detalhe aparece ao passar o mouse ou focar. */
-function BarChart({ title, subtitle, bars, empty, note }: { title: string; subtitle: string; bars: Bar[]; empty: string; note?: string }) {
+export function BarChart({ title, subtitle, bars, empty, note }: { title: string; subtitle: string; bars: Bar[]; empty: string; note?: string }) {
   const [expanded, setExpanded] = useState(false)
   const max = Math.max(1, ...bars.map((bar) => bar.value))
   const visible = expanded ? bars : bars.slice(0, 8)

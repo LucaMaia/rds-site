@@ -1310,7 +1310,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
 // a interface esconde o resto e o banco (RLS) e as Edge Functions recusam qualquer alteração dele.
 type AdminRole = 'admin' | 'consultor'
 // Carregada só quando a tela é aberta.
-const MarketIntelligence = lazy(() => import('./components/MarketIntelligence'))
+const IntelligenceHub = lazy(() => import('./components/IntelligenceHub'))
 const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'intelligence', 'youtube', 'instagram']
 const LIST_STATE_KEY = 'rds:consulta-lista'
 
@@ -2161,7 +2161,7 @@ function AdminPage() {
             </section>
           </div>
         </section>}
-        {view === 'intelligence' && <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo a análise...</div>}><MarketIntelligence statusNames={statusNames} /></Suspense>}
+        {view === 'intelligence' && <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo a análise...</div>}><IntelligenceHub statusNames={statusNames} readOnly={readOnly} /></Suspense>}
         {view === 'portals' && <PortalTransmissions readOnly={readOnly} />}
         {(view === 'youtube' || view === 'instagram') && <section className="metrics-hub">
           {/* Métricas separadas por plataforma; cada aba tem o seu seletor de perfil (independentes). */}

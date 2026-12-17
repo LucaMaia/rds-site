@@ -371,6 +371,7 @@ export interface Database {
       social_channel_sync: DbTable<SocialChannelSync>
       social_media_metric_history: DbTable<{ item_id: string; captured_on: string; metrics: Record<string, number> }>
       youtube_video_metrics: DbTable<{ video_id: string; comments: unknown; synced_at: string } & Record<string, string | number | boolean | null | unknown>>
+      avaliacoes_mercadologicas: DbTable<{ id: string; numero: number; origem: string; descricao: string; resultado: unknown; valor_mercado: number; quantidade_comparaveis: number; qualidade: string; criado_por_nome: string; criado_em: string }>
     }
     Views: {
       public_properties: DbTable<Property>
@@ -379,6 +380,10 @@ export interface Database {
       public_site_settings: DbTable<SiteSettings>
     }
     Functions: {
+      opcoes_avaliacao: { Args: Record<string, never>; Returns: Record<string, unknown> }
+      buscar_imoveis_avaliacao: { Args: { p_termo: string }; Returns: unknown[] }
+      avaliar_imovel: { Args: { p_dados: object }; Returns: Record<string, unknown> }
+      salvar_avaliacao: { Args: { p_dados: object }; Returns: Record<string, unknown> }
       inteligencia_imobiliaria: {
         Args: {
           p_regiao?: string | null
