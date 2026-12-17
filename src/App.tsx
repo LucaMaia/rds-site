@@ -33,6 +33,8 @@ import { MetricsTabs } from './components/MetricsShared'
 import { PropertySearchFields, emptyPropertySearch, hasPropertySearch, matchesPropertySearch, regionOptions } from './components/PropertySearchFields'
 import { linkPublications, recordYouTubePublications } from './lib/publishing'
 import { captureVisitOrigin } from './lib/visitOrigin'
+import { recordPropertyView, recordSearch } from './lib/siteEvents'
+import type { SiteSearch } from './lib/siteEvents'
 import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useIsMobile, useRevealOnScroll } from './components/Premium'
 import { defaultLogoUrl, setSiteLogo, useSiteLogo } from './lib/siteLogo'
 import { defaultWatermarkPosition, defaultWatermarkTransparency, WatermarkOverlay, watermarkOf } from './components/Watermark'
@@ -140,7 +142,7 @@ function PrivacyPage() {
   return <><Header /><main className="legal-page">
     <span className="eyebrow gold">TRANSPARÊNCIA</span>
     <h1>Política de privacidade</h1>
-    <p className="legal-updated">Última atualização: 10 de dezembro de 2026</p>
+    <p className="legal-updated">Última atualização: 18 de dezembro de 2026</p>
 
     <h2>1. Quem somos</h2>
     <p>Este site pertence à {settings.company_name || 'RDS Imóveis'}, imobiliária em Brasília – DF. Esta política explica quais dados tratamos, para quê e como você pode falar com a gente.</p>
@@ -149,6 +151,7 @@ function PrivacyPage() {
     <ul>
       <li><strong>Formulário de interesse em imóvel:</strong> nome, WhatsApp e e-mail que você informar, usados apenas para responder ao seu contato sobre o imóvel escolhido.</li>
       <li><strong>Cliques no WhatsApp:</strong> registramos qual imóvel gerou o clique e quando, para estatísticas internas. Não registramos seu número.</li>
+      <li><strong>Pesquisas e imóveis vistos:</strong> contamos, de forma anônima, os filtros usados (bairro, tipo, finalidade) e os imóveis abertos, com data, tipo de aparelho e site de origem. Não guardamos o texto digitado, nome, contato nem endereço IP. Um código aleatório guardado no seu navegador evita contar a mesma visita duas vezes: ele deixa de valer após 30 minutos sem uso e é apagado do nosso banco em até 91 dias. Se o seu navegador envia o sinal “não rastrear”, nada disso é contado.</li>
       <li>Não vendemos nem compartilhamos dados pessoais com terceiros para publicidade.</li>
     </ul>
 
@@ -496,6 +499,15 @@ function ResultsPage() {
     getPublicProperties().then((data) => { if (active) setProperties(data) }).catch((reason: Error) => { if (active) setError(reason.message) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
+  // Estatística anônima da pesquisa: espera a pessoa parar de mexer nos filtros; ao sair da página, envia a que estava pendente.
+  const pendingSearch = useRef<SiteSearch | null>(null)
+  useEffect(() => {
+    const search: SiteSearch = { texto: query, bairro: filters.neighborhood, tipo: filters.type, finalidade: purpose }
+    pendingSearch.current = Object.values(search).some((value) => value?.trim()) ? search : null
+    const timer = window.setTimeout(() => { if (pendingSearch.current) recordSearch(pendingSearch.current); pendingSearch.current = null }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [query, purpose, filters.neighborhood, filters.type])
+  useEffect(() => () => { if (pendingSearch.current) recordSearch(pendingSearch.current) }, [])
   const results = useMemo(() => {
     return properties.filter((property) => {
       return matchesLocationTerm(property, query) &&
@@ -596,6 +608,9 @@ function DetailPage() {
     const timer = window.setTimeout(() => setInquiryModalOpen(true), 10_000)
     return () => window.clearTimeout(timer)
   }, [id, property, inquiryModalDismissed, inquirySent, fromAdmin])
+  // Visualização: conta depois de 3 segundos com a página visível, uma vez por visita (regra também garantida no banco).
+  const viewedId = !fromAdmin && property && (property.id === id || property.code === id) ? property.id : ''
+  useEffect(() => viewedId ? recordPropertyView(viewedId) : undefined, [viewedId])
   useEffect(() => {
     if (!inquiryModalOpen) return
     const previousOverflow = document.body.style.overflow

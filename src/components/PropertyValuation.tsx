@@ -7,6 +7,7 @@ import type { Comparable, PropertyOption, SavedValuation, ValuationInput, Valuat
 import type { PropertyStatus } from '../types'
 import { AdminModal } from './AdminModal'
 import { BarChart, Indicator, Segmented, count, money, perMeter } from './MarketIntelligence'
+import { ComparableHistory } from './PriceHistory'
 import { ListPagination } from './MetricsShared'
 import '../property-valuation.css'
 
@@ -64,7 +65,7 @@ function toInput(form: Form, linked: Linked | null): { input: ValuationInput; er
   return { input, error }
 }
 
-function PropertyPicker({ statusNames, onPick }: { statusNames: Record<PropertyStatus, string>; onPick: (property: PropertyOption) => void }) {
+export function PropertyPicker({ statusNames, onPick }: { statusNames: Record<PropertyStatus, string>; onPick: (property: PropertyOption) => void }) {
   const [term, setTerm] = useState('')
   const [found, setFound] = useState<{ term: string; rows: PropertyOption[] } | null>(null)
   const [error, setError] = useState('')
@@ -229,6 +230,8 @@ function ValuationReport({ input, result, saved, readOnly, actions }: { input: V
           <td data-label="Valor">{money(item.preco)}{monthly}</td><td data-label="Valor por m²">{perMeter(item.preco_m2)}</td><td data-label="Semelhança">{item.semelhanca}%</td></tr>)}</tbody></table></div>
       {result.quantidade > PAGE && <ListPagination total={result.quantidade} page={page} pageSize={PAGE} unit="comparáveis" onPage={setPage} />}
     </section>}
+
+    {result.quantidade > 0 && <ComparableHistory result={result} />}
 
     {enough && <div className="mi-charts">
       <section className="admin-panel"><div className="panel-heading"><div><h2>Posição no mercado</h2><p>Preço por m² de cada comparável aplicado à área deste imóvel</p></div></div><div className="pv-position">

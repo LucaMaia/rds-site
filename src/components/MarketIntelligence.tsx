@@ -52,7 +52,7 @@ export function BarChart({ title, subtitle, bars, empty, note }: { title: string
   </section>
 }
 
-function DistrictMap({ groups, priceKind, basis, onFilter }: { groups: MarketGroup[]; priceKind: PriceKind; basis: AreaBasis; onFilter: (region: string) => void }) {
+function DistrictMap({ groups, priceKind, basis, onFilter, onHistory }: { groups: MarketGroup[]; priceKind: PriceKind; basis: AreaBasis; onFilter: (region: string) => void; onHistory: (region: string) => void }) {
   const [selected, setSelected] = useState('')
   const byName = useMemo(() => new Map(groups.map((group) => [group.regiao, group])), [groups])
   const max = Math.max(1, ...groups.filter((group) => group.no_df && group.regiao !== UNKNOWN_REGION).map((group) => group.total))
@@ -82,6 +82,7 @@ function DistrictMap({ groups, priceKind, basis, onFilter }: { groups: MarketGro
         <h4>Por tipo de imóvel</h4>
         <ul>{current.tipos.map((type) => <li key={type.tipo}><span>{typeNames[type.tipo] ?? type.tipo}</span><strong>{type.total}</strong></li>)}</ul>
         <button type="button" className="button button-outline" onClick={() => onFilter(current.regiao)}>Filtrar por esta região</button>
+        {current.regiao !== UNKNOWN_REGION && <button type="button" className="button button-outline" onClick={() => onHistory(current.regiao)}>Ver histórico e tendências</button>}
       </> : <p className="mi-empty"><MapPin size={16} />Selecione uma região destacada no mapa.</p>}
       {outside.length > 0 && <div className="mi-outside"><h4>Fora do mapa</h4><p>{outside.map((group) => `${group.regiao}: ${group.total}`).join(' · ')}</p></div>}</div>
     </div>
@@ -131,7 +132,7 @@ function RegionTable({ groups, byNeighborhood, basis }: { groups: MarketGroup[];
   </section>
 }
 
-export default function MarketIntelligence({ statusNames }: { statusNames: Record<PropertyStatus, string> }) {
+export default function MarketIntelligence({ statusNames, onHistory }: { statusNames: Record<PropertyStatus, string>; onHistory: (region: string) => void }) {
   const [filters, setFilters] = useState<MarketFilters>(emptyMarketFilters)
   const [chosenPrice, setChosenPrice] = useState<PriceKind>('VENDA')
   const [chosenBasis, setChosenBasis] = useState<AreaBasis>('CONSTRUIDA')
@@ -234,7 +235,7 @@ export default function MarketIntelligence({ statusNames }: { statusNames: Recor
           <BarChart title="Tipos de imóvel" subtitle="Quantidade de imóveis cadastrados" empty="Nenhum imóvel no recorte." bars={report.tipos.map((type) => ({ key: type.tipo, label: typeNames[type.tipo] ?? type.tipo, value: type.total, display: String(type.total), detail: `${Math.round(type.total / typeTotal * 100)}% do recorte`, active: filters.type === type.tipo, onSelect: () => set({ type: filters.type === type.tipo ? '' : type.tipo }) }))} />
         </div>
 
-        <DistrictMap groups={report.regioes} priceKind={priceKind} basis={basis} onFilter={(region) => set({ region, neighborhood: '' })} />
+        <DistrictMap groups={report.regioes} priceKind={priceKind} basis={basis} onFilter={(region) => set({ region, neighborhood: '' })} onHistory={onHistory} />
         <RegionTable key={grouping} groups={groups} byNeighborhood={grouping === 'bairro'} basis={basis} />
       </>}
 

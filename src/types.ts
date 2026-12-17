@@ -380,6 +380,10 @@ export interface Database {
       public_site_settings: DbTable<SiteSettings>
     }
     Functions: {
+      registrar_pesquisa: { Args: { p_dados: object }; Returns: undefined }
+      registrar_visualizacao: { Args: { p_imovel: string; p_sessao: string; p_origem: string | null; p_dispositivo: string | null }; Returns: undefined }
+      historico_precos_imoveis: { Args: { p_ids: string[]; p_finalidade: string }; Returns: unknown[] }
+      historico_tendencias: { Args: Record<string, unknown>; Returns: Record<string, unknown> }
       opcoes_avaliacao: { Args: Record<string, never>; Returns: Record<string, unknown> }
       buscar_imoveis_avaliacao: { Args: { p_termo: string }; Returns: unknown[] }
       avaliar_imovel: { Args: { p_dados: object }; Returns: Record<string, unknown> }
