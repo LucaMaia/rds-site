@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, Eye, MessageCircle, MessageSquare, PlaySquare, ThumbsDown, ThumbsUp, Trophy, Users, Youtube } from 'lucide-react'
 import type { Property, SocialMediaItem } from '../types'
+import { FilterBox } from './FilterBox'
 import { PropertySearchFields, emptyPropertySearch, hasPropertySearch, matchesPropertySearch, regionOptions, type PropertySearch } from './PropertySearchFields'
 import { Kpi, ListPagination, ProfileSelect, SyncBar, formatNumber, periodOptions, periodStart } from './MetricsShared'
 import { getLeadEvents, getYouTubeMetrics, syncYouTubeMetrics, youtubeVideoId, type LeadEvent, type YouTubeVideoMetrics } from '../lib/youtubeMetrics'
@@ -218,14 +219,14 @@ export function YouTubeMetrics({ properties, readOnly = false }: { properties: P
       </div>}
 
       <div className="admin-panel listing-panel">
-        <div className="admin-filters ytm-filters">
+        <FilterBox activeCount={[videoTitle.trim(), search.name.trim(), search.code.trim(), search.region, period !== 'all', minViews].filter(Boolean).length} resultLabel={`Ver ${filtered.length} ${filtered.length === 1 ? 'vídeo' : 'vídeos'}`}><div className="admin-filters ytm-filters">
           <label className="admin-search property-search-name"><PlaySquare size={16} /><input value={videoTitle} onChange={(event) => setVideoTitle(event.target.value)} placeholder="Título do vídeo" aria-label="Título do vídeo" /></label>
           <PropertySearchFields value={search} onChange={setSearch} regions={regions} />
           <select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Período de publicação">{periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
           <select value={minViews} onChange={(event) => setMinViews(Number(event.target.value))} aria-label="Visualizações mínimas"><option value={0}>Qualquer nº de visualizações</option><option value={50}>50 ou mais</option><option value={100}>100 ou mais</option><option value={500}>500 ou mais</option><option value={1000}>1.000 ou mais</option></select>
           <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} aria-label="Ordenar por"><option value="views">Mais visualizações</option><option value="likes">Mais curtidas</option><option value="comments">Mais comentários</option><option value="engagement">Maior engajamento</option><option value="date">Mais recentes</option></select>
           <button type="button" className="clear-button" disabled={!hasFilters} onClick={clearFilters}>Limpar filtros</button>
-        </div>
+        </div></FilterBox>
         <div className="listing-count">{isOthers ? `${groups.length} ${groups.length === 1 ? 'imóvel encontrado' : 'imóveis encontrados'} · ` : ''}{filtered.length} {filtered.length === 1 ? 'vídeo' : 'vídeos'}</div>
         <div className="ytm-list">
           {pageRows.map((row) => {

@@ -34,7 +34,19 @@ async function attachPublicDetails(properties: Property[]): Promise<Property[]> 
   }))
 }
 
-export async function getPublicProperties(): Promise<Property[]> {
+// Início → resultados → imóvel → voltar usam a mesma lista: guarda por 1 minuto em vez de buscar tudo a cada página.
+const PUBLIC_CACHE_MS = 60_000
+let publicCache: { at: number; list: Promise<Property[]> } | null = null
+
+export function getPublicProperties(): Promise<Property[]> {
+  if (publicCache && Date.now() - publicCache.at < PUBLIC_CACHE_MS) return publicCache.list
+  const entry = { at: Date.now(), list: loadPublicProperties() }
+  publicCache = entry
+  entry.list.catch(() => { if (publicCache === entry) publicCache = null })
+  return entry.list
+}
+
+async function loadPublicProperties(): Promise<Property[]> {
   if (!supabase) return demoProperties
   const { data, error } = await supabase.from('public_properties').select('*').order('created_at', { ascending: false })
   if (error) throw error
@@ -42,6 +54,7 @@ export async function getPublicProperties(): Promise<Property[]> {
 }
 
 export async function getAdminProperties(): Promise<Property[]> {
+  publicCache = null // a equipe pode ter acabado de alterar um imóvel
   const client = requireSupabase()
   const { data, error } = await client.from('properties').select('*').order('created_at', { ascending: false })
   if (error) throw error

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, ArrowUpRight, Bookmark, Eye, Heart, Instagram, MessageSquare, PlaySquare, Radar, Search, Share2, Users } from 'lucide-react'
 import type { SocialMediaItem } from '../types'
+import { FilterBox } from './FilterBox'
 import { Kpi, ListPagination, ProfileSelect, SyncBar, formatNumber, periodOptions, periodStart } from './MetricsShared'
 import { getSocialItems, getSocialProfiles, syncSocialProfile, type SocialProfile } from '../lib/socialMetrics'
 
@@ -112,12 +113,12 @@ export function InstagramMetrics({ readOnly = false }: { readOnly?: boolean }) {
             </div>
 
             <div className="admin-panel listing-panel">
-              <div className="admin-filters ytm-filters igm-filters">
+              <FilterBox activeCount={[caption.trim(), period !== 'all'].filter(Boolean).length} resultLabel={`Ver ${filtered.length} ${filtered.length === 1 ? 'vídeo' : 'vídeos'}`}><div className="admin-filters ytm-filters igm-filters">
                 <label className="admin-search property-search-name"><Search size={16} /><input value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Legenda" aria-label="Legenda" /></label>
                 <select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Período de publicação">{periodOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                 <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)} aria-label="Ordenar por"><option value="date">Mais recentes</option><option value="views">Mais visualizações</option><option value="likes">Mais curtidas</option></select>
                 <button type="button" className="clear-button" disabled={!hasFilters} onClick={() => { setCaption(''); setPeriod('all') }}>Limpar filtros</button>
-              </div>
+              </div></FilterBox>
               <div className="listing-count">{filtered.length} {filtered.length === 1 ? 'vídeo' : 'vídeos'}</div>
               <div className="ytm-list">
                 {pageItems.map((item) => <a key={item.id} className="ytm-row igm-row" href={item.permalink ?? undefined} target="_blank" rel="noreferrer">

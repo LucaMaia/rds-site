@@ -6,6 +6,8 @@ import MarketHistory from './MarketHistory'
 import MarketIntelligence from './MarketIntelligence'
 import PropertyValuation from './PropertyValuation'
 
+/** No celular as três abas cabem na tela com o nome curto. */
+const shortNames: Record<Tab, string> = { mercado: 'Mercado', avaliacao: 'Avaliação', historico: 'Histórico' }
 type Tab = 'mercado' | 'avaliacao' | 'historico'
 const tabs: Array<[Tab, string, React.ReactNode]> = [['mercado', 'Visão do mercado', <ChartNoAxesCombined size={14} />], ['avaliacao', 'Avaliação Mercadológica', <Scale size={14} />], ['historico', 'Histórico e Tendências', <History size={14} />]]
 const STORAGE_KEY = 'rds-intelligence-tab'
@@ -21,7 +23,7 @@ export default function IntelligenceHub({ statusNames, readOnly }: { statusNames
   useEffect(() => { const list = tabList.current, active = list?.querySelector<HTMLElement>('.is-active'); if (list && active) list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2 }, [tab])
   return <>
     <div ref={tabList} className="metrics-tabs mh-tabs" role="tablist" aria-label="Inteligência Imobiliária">
-      {tabs.map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-active' : ''} onClick={() => open(key)}>{icon} {label}</button>)}
+      {tabs.map(([key, label, icon]) => <button key={key} type="button" role="tab" aria-selected={tab === key} aria-label={label} className={tab === key ? 'is-active' : ''} onClick={() => open(key)}>{icon} <span className="tab-full">{label}</span><span className="tab-short" aria-hidden="true">{shortNames[key]}</span></button>)}
     </div>
     {visited.includes('mercado') && <div hidden={tab !== 'mercado'}><MarketIntelligence statusNames={statusNames} onHistory={(name) => { setRegion((current) => ({ name, request: current.request + 1 })); open('historico'); window.scrollTo({ top: 0 }) }} /></div>}
     {visited.includes('avaliacao') && <div hidden={tab !== 'avaliacao'}><PropertyValuation statusNames={statusNames} readOnly={readOnly} /></div>}

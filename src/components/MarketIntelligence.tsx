@@ -8,6 +8,7 @@ import type { AreaBasis, MarketFilters, MarketGroup, MarketReport, PriceKind } f
 import type { PropertyStatus } from '../types'
 import { FilterBox } from './FilterBox'
 import { ListPagination } from './MetricsShared'
+import { useIsMobile } from './Premium'
 import '../market-intelligence.css'
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
@@ -37,8 +38,9 @@ interface Bar { key: string; label: string; value: number; display: string; deta
 /** Barras horizontais (uma medida, uma cor). O valor fica sempre visível; o detalhe aparece ao passar o mouse ou focar. */
 export function BarChart({ title, subtitle, bars, empty, note }: { title: string; subtitle: string; bars: Bar[]; empty: string; note?: string }) {
   const [expanded, setExpanded] = useState(false)
+  const limit = useIsMobile() ? 5 : 8
   const max = Math.max(1, ...bars.map((bar) => bar.value))
-  const visible = expanded ? bars : bars.slice(0, 8)
+  const visible = expanded ? bars : bars.slice(0, limit)
   return <section className="admin-panel mi-chart"><div className="panel-heading"><div><h2>{title}</h2><p>{subtitle}</p></div></div>
     {bars.length ? <ul className="mi-bars" style={{ '--mi-value': `${Math.max(4, ...bars.map((bar) => bar.display.length))}ch` } as React.CSSProperties}>{visible.map((bar) => <li key={bar.key}>
       <button type="button" className={bar.active ? 'is-active' : ''} aria-pressed={bar.active} onClick={bar.onSelect} aria-label={`${bar.label}: ${bar.display}. ${bar.detail}`}>
@@ -47,7 +49,7 @@ export function BarChart({ title, subtitle, bars, empty, note }: { title: string
         <strong>{bar.display}</strong>
         <span className="mi-tip" aria-hidden="true"><b>{bar.display}</b>{bar.label}<small>{bar.detail}</small></span>
       </button></li>)}</ul> : <p className="mi-empty"><Info size={16} />{empty}</p>}
-    {bars.length > 8 && <button type="button" className="clear-button mi-more" onClick={() => setExpanded(!expanded)}>{expanded ? 'Mostrar menos' : `Ver todas (${bars.length})`}</button>}
+    {bars.length > limit && <button type="button" className="clear-button mi-more" onClick={() => setExpanded(!expanded)}>{expanded ? 'Mostrar menos' : `Ver todas (${bars.length})`}</button>}
     {note && <p className="mi-note">{note}</p>}
   </section>
 }

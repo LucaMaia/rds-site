@@ -9,6 +9,7 @@ import { AdminModal } from './AdminModal'
 import { BarChart, Indicator, Segmented, count, money, perMeter } from './MarketIntelligence'
 import { ComparableHistory } from './PriceHistory'
 import { ListPagination } from './MetricsShared'
+import { SizedPhoto } from './SizedPhoto'
 import '../property-valuation.css'
 
 const numberFields = ['area_privativa', 'area_construida', 'area_terreno', 'quartos', 'suites', 'banheiros', 'vagas', 'idade', 'valor_referencia'] as const
@@ -83,7 +84,7 @@ export function PropertyPicker({ statusNames, onPick }: { statusNames: Record<Pr
     <label className="admin-field">Buscar imóvel<span className="pv-search"><Search size={15} aria-hidden="true" /><input type="search" value={term} maxLength={80} autoComplete="off" placeholder="Código, endereço, bairro ou região" onChange={(event) => setTerm(event.target.value)} /></span></label>
     {error && <p className="pv-error" role="alert">{error}</p>}
     <div aria-live="polite">{found && (found.rows.length ? <ul className="pv-found">{found.rows.map((item) => <li key={item.id}><button type="button" onClick={() => onPick(item)}>
-      {item.foto ? <img src={item.foto} alt="" loading="lazy" /> : <span className="pv-nophoto"><Building2 size={18} /></span>}
+      {item.foto ? <SizedPhoto url={item.foto} sizes="72px" /> : <span className="pv-nophoto"><Building2 size={18} /></span>}
       <span><strong>{item.codigo} · {item.categoria}</strong><small>{[item.bairro, item.regiao !== item.bairro && item.regiao !== UNKNOWN && item.regiao, item.endereco].filter(Boolean).join(' · ')}</small>
         <small>{[item.area_privativa && `${area(item.area_privativa)} privativos`, item.area_terreno && `${area(item.area_terreno)} de terreno`, item.quartos && count(item.quartos, 'quarto', 'quartos'), item.preco_venda && money(item.preco_venda), item.preco_aluguel && `${money(item.preco_aluguel)}/mês`, statusNames[item.status] ?? item.status].filter(Boolean).join(' · ')}</small></span>
     </button></li>)}</ul> : <p className="mi-empty"><Info size={16} />Nenhum imóvel encontrado para “{found.term}”.</p>)}
@@ -223,9 +224,9 @@ function ValuationReport({ input, result, saved, readOnly, actions }: { input: V
     </div>}
 
     {result.quantidade > 0 && <section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis comparáveis</h2><p>Anúncios publicados da RDS Imóveis, do mais próximo e parecido ao menos. Toque em um imóvel para ver os detalhes.</p></div></div>
-      <div className="table-scroll"><table className="property-table stack-on-mobile mi-table"><thead><tr><th>Imóvel</th><th>Bairro</th><th>{areaLabel}</th><th>Quartos</th><th>Vagas</th><th>Valor</th><th>Valor por m²</th><th>Semelhança</th></tr></thead>
+      <div className="table-scroll"><table className="property-table stack-on-mobile mi-table pv-comparables"><thead><tr><th>Imóvel</th><th>Bairro</th><th>{areaLabel}</th><th>Quartos</th><th>Vagas</th><th>Valor</th><th>Valor por m²</th><th>Semelhança</th></tr></thead>
         <tbody>{result.comparaveis.slice((page - 1) * PAGE, page * PAGE).map((item) => <tr key={item.id} className="pv-row" onClick={() => open(item)}>
-          <td><div className="table-property is-clickable">{item.foto ? <img src={item.foto} alt="" loading="lazy" /> : <span className="pv-nophoto"><Building2 size={16} /></span>}<div><button type="button" className="pv-code" onClick={(event) => { event.stopPropagation(); open(item) }}>{item.codigo}</button><span>{item.categoria}</span></div></div></td>
+          <td><div className="table-property is-clickable">{item.foto ? <SizedPhoto url={item.foto} sizes="72px" /> : <span className="pv-nophoto"><Building2 size={16} /></span>}<div><button type="button" className="pv-code" onClick={(event) => { event.stopPropagation(); open(item) }}>{item.codigo}</button><span>{item.categoria}</span></div></div></td>
           <td data-label="Bairro">{item.bairro}<small>{levelNames[item.nivel]}</small></td><td data-label={areaLabel}>{area(item.area)}</td><td data-label="Quartos">{item.quartos || '—'}</td><td data-label="Vagas">{item.vagas || '—'}</td>
           <td data-label="Valor">{money(item.preco)}{monthly}</td><td data-label="Valor por m²">{perMeter(item.preco_m2)}</td><td data-label="Semelhança">{item.semelhanca}%</td></tr>)}</tbody></table></div>
       {result.quantidade > PAGE && <ListPagination total={result.quantidade} page={page} pageSize={PAGE} unit="comparáveis" onPage={setPage} />}
@@ -243,9 +244,9 @@ function ValuationReport({ input, result, saved, readOnly, actions }: { input: V
     </div>}
 
     {enough && result.por_bairro.length > 1 && <section className="admin-panel"><div className="panel-heading"><div><h2>Diferenças entre bairros</h2><p>{regions.map(([name, total]) => `${name}: ${total}`).join(' · ')}</p></div></div>
-      <div className="table-scroll"><table className="property-table stack-on-mobile mi-table"><thead><tr><th>Bairro</th><th>Região</th><th>Comparáveis</th><th>Mediana do m²</th><th>Diferença para a amostra</th></tr></thead><tbody>{result.por_bairro.map((item) => {
+      <div className="table-scroll"><table className="property-table stack-on-mobile mi-table pv-areas"><thead><tr><th>Bairro</th><th>Região</th><th>Comparáveis</th><th>Mediana do m²</th><th>Diferença para a amostra</th></tr></thead><tbody>{result.por_bairro.map((item) => {
         const known = item.quantidade >= MIN_COMPARABLES, gapMeter = (item.m2_mediano / result.m2_mediano! - 1) * 100
-        return <tr key={`${item.regiao}|${item.bairro}`}><td><strong>{item.bairro}</strong></td><td data-label="Região">{item.regiao}</td><td data-label="Comparáveis">{item.quantidade}</td><td data-label="Mediana do m²">{known ? perMeter(item.m2_mediano) : <span className="mi-few">Dados insuficientes</span>}</td><td data-label="Diferença para a amostra">{known ? `${gapMeter > 0 ? '+' : ''}${gapMeter.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : <span className="mi-few">—</span>}</td></tr>
+        return <tr key={`${item.regiao}|${item.bairro}`}><td><strong>{item.bairro}</strong></td><td data-label="Região">{item.regiao}</td><td data-label="Comparáveis">{item.quantidade}</td><td data-label="Mediana do m²">{known ? perMeter(item.m2_mediano) : <span className="mi-few">Dados insuficientes</span>}</td><td data-label="Diferença para a amostra" data-short="Diferença">{known ? `${gapMeter > 0 ? '+' : ''}${gapMeter.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : <span className="mi-few">—</span>}</td></tr>
       })}</tbody></table></div><p className="mi-note">A mediana de um bairro só aparece com pelo menos {MIN_COMPARABLES} comparáveis.</p></section>}
 
     <Reliability result={result} />
@@ -374,7 +375,7 @@ export default function PropertyValuation({ statusNames, readOnly }: { statusNam
       : !options ? <div className="admin-panel mi-state" role="status"><span className="spinner" /><p>Carregando...</p></div> : <>
         <section className="admin-panel pv-subject"><div className="panel-heading"><div><h2>{origin === 'CADASTRADO' ? 'Imóvel cadastrado' : 'Imóvel externo'}</h2><p>{origin === 'CADASTRADO' ? (linked ? 'Confira os dados. Mudanças aqui não alteram o cadastro.' : 'Encontre o imóvel para preencher os dados.') : 'Preencha o que souber. O essencial é tipo, região e área.'}</p></div></div>
           {origin === 'CADASTRADO' && !linked && <PropertyPicker statusNames={statusNames} onPick={pick} />}
-          {linked && <div className="pv-linked">{linked.foto ? <img src={linked.foto} alt="" /> : <span className="pv-nophoto"><Building2 size={20} /></span>}<div><strong>{linked.codigo}</strong><small>{[linked.titulo, linked.status && (statusNames[linked.status] ?? linked.status)].filter(Boolean).join(' · ')}</small></div><button type="button" className="button button-outline" onClick={() => reset(emptyForm, null)}>Trocar</button></div>}
+          {linked && <div className="pv-linked">{linked.foto ? <SizedPhoto url={linked.foto} sizes="72px" /> : <span className="pv-nophoto"><Building2 size={20} /></span>}<div><strong>{linked.codigo}</strong><small>{[linked.titulo, linked.status && (statusNames[linked.status] ?? linked.status)].filter(Boolean).join(' · ')}</small></div><button type="button" className="button button-outline" onClick={() => reset(emptyForm, null)}>Trocar</button></div>}
           {(origin === 'EXTERNO' || linked) && <ValuationForm form={form} linked={linked} options={options} busy={busy === 'calc'} error={error} set={(patch) => setForm((previous) => ({ ...previous, ...patch }))} onSubmit={() => void calculate()} />}
         </section>
         <div ref={reportRef} className="pv-anchor">{current && <>
