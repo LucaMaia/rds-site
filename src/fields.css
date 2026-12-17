@@ -1,0 +1,44 @@
+/*
+ * Padrão único dos campos (digitar, selecionar e data): mesma altura, borda, cantos e letra em todo o projeto.
+ * O seletor nativo do Safari/iPhone ignora altura e espaçamento; por isso a aparência nativa é retirada
+ * e a seta é desenhada aqui. Deve ser o último CSS importado em src/main.tsx.
+ */
+:root{--field-height:40px;--field-border:#e4e2db;--field-radius:10px;--field-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a7a58' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E")}
+@media (max-width:760px){:root{--field-height:44px}}
+
+.admin-field input:not([type=checkbox],[type=radio],[type=file]),
+.admin-field select:not([multiple]),
+.filter-panel .field-label input,
+.filter-panel .field-label select,
+.admin-filters.admin-filters>select,
+.admin-filters.admin-filters>input,
+.admin-filters.admin-filters>.admin-search,
+.report-date.report-date input,
+.interaction-region-picker.interaction-region-picker summary,
+.link-editor-row.link-editor-row>input,
+.metrics-profile.metrics-profile select,
+select.portal-level-select.portal-level-select{box-sizing:border-box;height:var(--field-height);min-height:var(--field-height);margin:0;border:1px solid var(--field-border);border-radius:var(--field-radius);line-height:normal}
+
+/* Seletores e datas sem a aparência nativa do aparelho */
+.admin-field select:not([multiple]),
+.filter-panel .field-label select,
+.admin-filters.admin-filters>select,
+.metrics-profile.metrics-profile select,
+select.portal-level-select.portal-level-select,
+select.status-select.status-select{-webkit-appearance:none;appearance:none;background-image:var(--field-arrow);background-repeat:no-repeat;background-position:right 11px center;padding-top:0;padding-bottom:0;padding-right:28px;text-overflow:ellipsis}
+.admin-field input[type=date],.report-date.report-date input{-webkit-appearance:none;appearance:none;text-align:left}
+.report-date input::-webkit-date-and-time-value{text-align:left;margin:0}
+.admin-field>input:not([type=checkbox],[type=radio],[type=file]),.filter-panel .field-label input{padding-top:0;padding-bottom:0}
+
+/* Botões que ficam na mesma linha dos campos */
+.admin-filters.admin-filters>.button,.interaction-apply-button.interaction-apply-button{height:var(--field-height);min-height:var(--field-height)}
+
+@media (max-width:760px){
+  .search-input,.select-wrap,.search-fields .search-submit{height:var(--field-height)}
+  .property-table.stack-on-mobile select.status-select,.property-table.stack-on-mobile select.portal-level-select{height:var(--field-height);min-height:var(--field-height);max-width:none}
+  /* 16px nos formulários: abaixo disso o iPhone dá zoom ao tocar no campo */
+  .admin-field{font-size:12px}
+  .admin-field input:not([type=checkbox],[type=radio],[type=file]),.admin-field select:not([multiple]),.admin-field textarea,.link-editor-row.link-editor-row>input,.metrics-profile.metrics-profile select{font-size:16px}
+  .admin-field ::placeholder,.link-editor-row ::placeholder,.filter-box ::placeholder{font-size:14px}
+  .filter-box .admin-field select:not([multiple]){font-size:14px}
+}

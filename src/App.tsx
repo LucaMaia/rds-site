@@ -2123,7 +2123,7 @@ function AdminPage() {
                     </button>
                     <div className="team-actions">
                       <button className="member-status" onClick={() => void toggleMember(member)}>{member.active ? 'Desativar' : 'Ativar'}</button>
-                      <button className="icon-button" onClick={() => editMember(member)} aria-label={`Editar ${baseName}`} title="Editar integrante"><Pencil size={15} /></button>
+                      <button className="icon-button" onClick={() => memberEditingId === member.id ? cancelMemberEdit() : editMember(member)} aria-pressed={memberEditingId === member.id} aria-label={memberEditingId === member.id ? `Cancelar edição de ${baseName}` : `Editar ${baseName}`} title={memberEditingId === member.id ? 'Cancelar edição' : 'Editar integrante'}><Pencil size={15} /></button>
                       <button className="icon-button danger" onClick={() => void removeMember(member)} aria-label={`Excluir ${baseName}`} title="Excluir integrante"><Trash2 size={15} /></button>
                     </div>
                   </div>
@@ -2131,6 +2131,7 @@ function AdminPage() {
                 {!team.length && <p className="muted-empty">Nenhum integrante cadastrado.</p>}
               </div>
               {selectedMember && <MemberProfileModal
+                key={selectedMember.id}
                 member={selectedMember}
                 properties={properties.filter((property) => (selectedMember.name.includes('· corretor') ? property.broker_id : property.captor_id) === selectedMember.id)}
                 statuses={statuses}

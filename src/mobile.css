@@ -116,18 +116,17 @@
   .filter-box .filter-box-body .admin-filters,.filter-box .filter-box-body .interaction-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;align-items:end;gap:10px;padding:0;border:0}
   .filter-box .filter-box-body .admin-filters>*{width:100%;min-width:0;max-width:none;margin:0}
   .filter-box .property-search-name,.filter-box .property-search-region,.filter-box .clear-button,.filter-box .portal-clear-button,.filter-box .interaction-region-picker,.filter-box .interaction-filter-fields>.admin-field,.filter-box .interaction-filter-actions{grid-column:1/-1}
-  .filter-box .admin-search,.filter-box .admin-filters>select,.filter-box .admin-filters>input,.filter-box .report-date input,.filter-box .admin-field select,.filter-box .interaction-region-picker summary{height:42px;min-height:42px;width:100%;min-width:0;max-width:none;border-radius:12px;font-size:14px}
-  .filter-box .admin-filters>select{padding:0 6px 0 10px}
+  .filter-box .admin-search,.filter-box .admin-filters>select,.filter-box .admin-filters>input,.filter-box .report-date input,.filter-box .admin-field select,.filter-box .interaction-region-picker summary{width:100%;min-width:0;max-width:none;font-size:14px}
   .filter-box .filter-box-body .admin-filters>input{grid-column:1/-1;font-size:16px}
   .filter-box .admin-search input{font-size:16px;min-width:0}
   .filter-box .report-date{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;min-width:0}
-  .filter-box .report-date input{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;padding:0 8px;font-size:14px}
+  .filter-box .report-date input{flex:none;padding:0 8px;font-size:14px}
   .filter-box .report-date,.filter-box .interaction-region-picker,.filter-box .admin-field{font-size:12px}
   .filter-box .interaction-region-options{position:static;width:100%;max-height:210px;margin-top:6px;box-shadow:none}
   .filter-box .interaction-region-options label{align-items:center;min-height:40px;font-size:13px}
   .filter-box .interaction-filter-actions{display:grid;grid-template-columns:1fr auto;gap:10px}
   .filter-box .interaction-filter-actions .clear-button{grid-column:auto;width:auto;padding:0 8px;font-size:13px}
-  .filter-box .interaction-apply-button{justify-content:center;height:44px}
+  .filter-box .interaction-apply-button{justify-content:center}
   .filter-box .interaction-filter-error,.filter-box .interaction-filter-note{padding:10px 0 0;font-size:11px}
   .filter-box .filter-box-done{display:flex;justify-content:center;width:100%;min-height:44px;margin-top:10px}
 

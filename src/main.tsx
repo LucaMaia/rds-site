@@ -10,6 +10,8 @@ import './premium.css'
 import './admin-premium.css'
 // Ajustes de leitura e toque no celular — apague esta linha para voltar ao anterior.
 import './mobile.css'
+// Tamanho único de todos os campos — precisa ser o último.
+import './fields.css'
 
 // Aplicativo instalável (PWA): service worker, instalação e aviso de nova versão.
 setupPwa()

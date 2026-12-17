@@ -1691,6 +1691,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .member-modal-properties li>button:hover{background:#fcfbf8}
 .member-modal-properties img{flex:none;width:84px;height:64px;object-fit:cover;border-radius:10px;background:#efede6}
 .member-modal-properties button>svg{flex:none}
+.member-modal-pages{display:flex;justify-content:center;align-items:center;gap:5px;padding:12px;border-top:1px solid #efede8;background:#fbfaf7}
+.member-modal-pages button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #e6e3dc;border-radius:50%;background:#fff;color:#5d5e57;font-size:13px;cursor:pointer}
+.member-modal-pages button:hover:not(:disabled){border-color:#b49a6c}
+.member-modal-pages button:disabled{opacity:.4;cursor:default}
+.member-modal-pages button.is-current{border-color:#33342e;background:#33342e;color:#fff;font-weight:600}
+.member-modal-pages span{color:#92938c}
+.team-actions .icon-button[aria-pressed=true]{border-color:#33342e;background:#33342e;color:#fff}
 .member-modal-property{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .member-modal-property>strong{font-size:13px;font-weight:600;line-height:1.35;color:#30312c;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .member-modal-property>small{font-size:11px;color:#8b8c85}
