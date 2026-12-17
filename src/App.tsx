@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check,
   ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, DoorOpen, Download, Filter, Globe, Home, Instagram,
   Eye, EyeOff, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, Menu, MessageCircle, Pencil, Plus, Play, Search, SlidersHorizontal,
-  BarChart3, RotateCcw, Square, Trash2, Upload, Users, X,
+  BarChart3, ChartNoAxesCombined, RotateCcw, Square, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { PropertyShare } from './components/PropertyShare'
@@ -1309,7 +1309,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
 // Dois níveis de administrador. 'admin' = geral (tudo). 'consultor' = só consulta, nestas telas:
 // a interface esconde o resto e o banco (RLS) e as Edge Functions recusam qualquer alteração dele.
 type AdminRole = 'admin' | 'consultor'
-const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'youtube', 'instagram']
+// Carregada só quando a tela é aberta.
+const MarketIntelligence = lazy(() => import('./components/MarketIntelligence'))
+const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'intelligence', 'youtube', 'instagram']
 const LIST_STATE_KEY = 'rds:consulta-lista'
 
 /** Filtros e página da listagem guardados ao abrir o detalhe (modo consulta); lidos uma vez, na volta. */
@@ -1925,11 +1927,12 @@ function AdminPage() {
       <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>
       {!readOnly && <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>}
       <button className={view === 'reports' ? 'side-link active' : 'side-link'} onClick={() => changeView('reports')}><Filter size={17} /> Relatórios</button>
+      <button className={view === 'intelligence' ? 'side-link active' : 'side-link'} onClick={() => changeView('intelligence')}><ChartNoAxesCombined size={17} /> Inteligência Imobiliária</button>
       <button className={view === 'youtube' || view === 'instagram' ? 'side-link active' : 'side-link'} onClick={() => changeView(sessionStorage.getItem('rds:metricas') === 'instagram' ? 'instagram' : 'youtube')}><BarChart3 size={17} /> Métricas</button>
       {!readOnly && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
     </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{readOnly ? 'Consulta (somente leitura)' : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
-      <header className="admin-topbar"><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'reports' ? 'Relatórios' : view === 'youtube' ? 'Métricas / YouTube' : view === 'instagram' ? 'Métricas / Instagram' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
+      <header className="admin-topbar"><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'instagram' ? 'Métricas / Instagram' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
       <div className="admin-content">
         {dataError && <div className="admin-alert error-alert">{dataError}<button onClick={() => setDataError('')} aria-label="Fechar"><X size={15} /></button></div>}
         {loadingData && <div className="admin-loading-inline"><span className="spinner" />Atualizando dados...</div>}
@@ -2158,6 +2161,7 @@ function AdminPage() {
             </section>
           </div>
         </section>}
+        {view === 'intelligence' && <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo a análise...</div>}><MarketIntelligence statusNames={statusNames} /></Suspense>}
         {view === 'portals' && <PortalTransmissions readOnly={readOnly} />}
         {(view === 'youtube' || view === 'instagram') && <section className="metrics-hub">
           {/* Métricas separadas por plataforma; cada aba tem o seu seletor de perfil (independentes). */}

@@ -379,6 +379,20 @@ export interface Database {
       public_site_settings: DbTable<SiteSettings>
     }
     Functions: {
+      inteligencia_imobiliaria: {
+        Args: {
+          p_regiao?: string | null
+          p_bairro?: string | null
+          p_tipo?: string | null
+          p_finalidade?: string | null
+          p_status?: string | null
+          p_de?: string | null
+          p_ate?: string | null
+          p_valores?: string
+          p_base_area?: string
+        }
+        Returns: Record<string, unknown>
+      }
       youtube_connection_status: {
         Args: Record<string, never>
         Returns: Array<{ channel_title: string; connected_at: string }>
