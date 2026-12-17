@@ -98,3 +98,49 @@
   .member-status{min-height:34px}
   .admin-shell input[type=date]{min-height:40px}
 }
+
+/* ===== Filtros e listagens do painel no celular ===== */
+@media (max-width:760px){
+  .filter-box-toggle{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:0;background:none;color:#45463f;text-align:left}
+  .filter-box-toggle strong{font-size:14px;font-weight:600}
+  .filter-box-toggle>svg{flex:none;color:#9b8358;transition:transform .2s}
+  .filter-box-state{flex:1;font-size:12px;color:#92938c;text-align:right}
+  .filter-box-state.is-active{flex:none;margin-left:auto;padding:3px 10px;border-radius:999px;background:#f3efe5;color:#7d6943;font-weight:600}
+  .filter-box.is-open .filter-box-toggle>svg:last-child{transform:rotate(180deg)}
+  .filter-box .filter-box-body{display:none;padding:2px 14px 14px}
+  .filter-box.is-open .filter-box-body{display:block}
+  .listing-panel .filter-box{border-bottom:1px solid #efede8}
+  .admin-panel.interaction-filter-panel{padding-top:0}
+
+  /* Campos em duas colunas; os de digitar têm letra de 16px (abaixo disso o iPhone dá zoom ao tocar) */
+  .filter-box .filter-box-body .admin-filters,.filter-box .filter-box-body .interaction-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;align-items:end;gap:10px;padding:0;border:0}
+  .filter-box .filter-box-body .admin-filters>*{width:100%;min-width:0;max-width:none;margin:0}
+  .filter-box .property-search-name,.filter-box .property-search-region,.filter-box .clear-button,.filter-box .portal-clear-button,.filter-box .interaction-region-picker,.filter-box .interaction-filter-fields>.admin-field,.filter-box .interaction-filter-actions{grid-column:1/-1}
+  .filter-box .admin-search,.filter-box .admin-filters>select,.filter-box .admin-filters>input,.filter-box .report-date input,.filter-box .admin-field select,.filter-box .interaction-region-picker summary{height:42px;min-height:42px;width:100%;min-width:0;max-width:none;border-radius:12px;font-size:14px}
+  .filter-box .admin-filters>select{padding:0 6px 0 10px}
+  .filter-box .filter-box-body .admin-filters>input{grid-column:1/-1;font-size:16px}
+  .filter-box .admin-search input{font-size:16px;min-width:0}
+  .filter-box .report-date{display:flex;flex-direction:column;align-items:stretch;gap:5px;width:100%;min-width:0}
+  .filter-box .report-date input{-webkit-appearance:none;appearance:none;flex:none;box-sizing:border-box;padding:0 8px;font-size:14px}
+  .filter-box .report-date,.filter-box .interaction-region-picker,.filter-box .admin-field{font-size:12px}
+  .filter-box .interaction-region-options{position:static;width:100%;max-height:210px;margin-top:6px;box-shadow:none}
+  .filter-box .interaction-region-options label{align-items:center;min-height:40px;font-size:13px}
+  .filter-box .interaction-filter-actions{display:grid;grid-template-columns:1fr auto;gap:10px}
+  .filter-box .interaction-filter-actions .clear-button{grid-column:auto;width:auto;padding:0 8px;font-size:13px}
+  .filter-box .interaction-apply-button{justify-content:center;height:44px}
+  .filter-box .interaction-filter-error,.filter-box .interaction-filter-note{padding:10px 0 0;font-size:11px}
+  .filter-box .filter-box-done{display:flex;justify-content:center;width:100%;min-height:44px;margin-top:10px}
+
+  /* Cartões da listagem mais baixos: cabe mais de um imóvel por tela */
+  .property-table.stack-on-mobile tr{gap:9px 12px;padding:13px 14px}
+  .property-table.stack-on-mobile td[data-label]:before{margin-bottom:2px}
+  .property-table.stack-on-mobile td small{display:inline;margin-left:4px}
+  .interaction-list .interaction-title{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .interaction-list .interaction-name,.interaction-list .interaction-captor strong{font-size:13px}
+  .interaction-list .interaction-region,.interaction-list .interaction-when strong,.interaction-list .interaction-when span{font-size:11px}
+  .interaction-list .interaction-contacts a,.interaction-list .interaction-contact-text{min-height:36px;font-size:12px}
+  /* "Exportar CSV" ao lado do título, e não em uma linha só dele */
+  .interaction-results-head .interaction-head-actions{width:auto;margin-left:auto}
+  .interaction-results-head .interaction-head-actions .button{flex:none}
+  .click-ranking-accordion>.interaction-results-head{flex-wrap:nowrap}
+}
