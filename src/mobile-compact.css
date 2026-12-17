@@ -470,6 +470,7 @@
   .region-tile span,.region-tile strong{text-shadow:0 1px 5px rgba(0,0,0,.75)}
   .editorial{padding:32px 0;gap:22px}
   .editorial-image{height:180px;margin-right:0}
+  .editorial-image:after{top:8px;left:8px}
   .editorial-copy h2{margin:8px 0;font-size:25px}
   .editorial-copy p{margin-bottom:14px;font-size:13px;line-height:1.6}
   .contact-banner{padding:34px 18px}
