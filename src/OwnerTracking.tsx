@@ -1,7 +1,7 @@
 // Página do proprietário: aberta pelo link individual, sem conta. O banco só devolve números e datas deste imóvel.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Handshake, CalendarCheck, Globe, LinkIcon, MapPin, RefreshCw } from 'lucide-react'
+import { CalendarDays, Play, Youtube, ChevronLeft, ChevronRight, Clock, Handshake, CalendarCheck, Globe, LinkIcon, MapPin, RefreshCw } from 'lucide-react'
 import { SiteLogo, imageFallback, statusNames } from './shared'
 import { currency } from './lib/format'
 import { daysSince, dateText, getOwnerTracking, proposalMoney, type OwnerTracking } from './lib/propertyTracking'
@@ -45,6 +45,8 @@ export default function OwnerTrackingPage() {
   const move = (step: number) => setPhoto((current + step + photos.length) % photos.length)
   const days = daysSince(property.anunciado_desde)
   const price = property.sale_price ?? property.rent_price
+  // Vídeos do imóvel no YouTube (links do cadastro e vídeos enviados pelo painel), tocados pelo modo sem cookies.
+  const videos = data.numeros.youtube.filter((video) => /^[A-Za-z0-9_-]{11}$/.test(video.video_id))
 
   return <main className="pt-root ot-page">
     {header}
@@ -52,6 +54,7 @@ export default function OwnerTrackingPage() {
       <div className="ot-gallery" onTouchStart={(event) => { touch.current = event.touches[0].clientX }} onTouchEnd={(event) => { if (touch.current == null) return; const delta = event.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(delta) > 40) move(delta < 0 ? 1 : -1) }}>
         <img src={photos[current]} alt={`Foto ${current + 1} de ${photos.length}`} onError={(event) => { event.currentTarget.src = imageFallback }} />
         {photos.length > 1 && <><button type="button" className="ot-arrow is-prev" onClick={() => move(-1)} aria-label="Foto anterior"><ChevronLeft size={20} /></button><button type="button" className="ot-arrow is-next" onClick={() => move(1)} aria-label="Próxima foto"><ChevronRight size={20} /></button><span className="ot-count">{current + 1} / {photos.length}</span></>}
+        {videos.length > 0 && <button type="button" className="ot-video-button" onClick={() => document.getElementById('video-do-imovel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Play size={13} fill="currentColor" /> Ver vídeo</button>}
       </div>
       {photos.length > 1 && <div className="ot-thumbs">{photos.slice(0, 12).map((url, index) => <button key={url + index} type="button" className={index === current ? 'is-active' : ''} onClick={() => setPhoto(index)} aria-label={`Ver foto ${index + 1}`}><img src={url} alt="" loading="lazy" /></button>)}</div>}
       <div className="ot-identity">
@@ -77,6 +80,9 @@ export default function OwnerTrackingPage() {
     </section>
 
     <section className="ot-section"><div className="ot-card"><h3><Globe size={18} /> Portais de publicação</h3><TrackingPortals property={property} /></div></section>
+
+    {videos.length > 0 && <section className="ot-section" id="video-do-imovel"><div className="ot-card"><h3><Youtube size={18} /> {videos.length > 1 ? 'Vídeos do imóvel' : 'Vídeo do imóvel'}</h3>
+      <div className="ot-videos">{videos.map((video) => <iframe key={video.video_id} src={`https://www.youtube-nocookie.com/embed/${video.video_id}`} title={video.titulo || `Vídeo de ${property.title}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />)}</div></div></section>}
 
     <footer className="ot-footer"><SiteLogo /><p>Informações atualizadas em {new Date(data.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}. Visualizações contadas pelo site da RDS Imóveis; números do YouTube conforme a última atualização. Dúvidas? Fale com a equipe RDS Imóveis.</p></footer>
   </main>
