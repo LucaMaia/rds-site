@@ -1371,7 +1371,7 @@ export default function AdminPage() {
             <InsightStat label="Último contato" value={reportInteractions[0] ? formatInteractionDate(reportInteractions[0].occurred_at).date : '—'} icon={<Clock size={16} />} />
           </div>
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportInteractions.filter(isDeletedProperty), 'email', 'all')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportInteractions.length} {reportInteractions.length === 1 ? 'e-mail encontrado' : 'e-mails encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportInteractions.filter(isDeletedProperty), 'email', 'all')}><Trash2 size={14} /> Apagar imóveis excluídos ({reportInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Nome', 'E-mail', 'Telefone', 'Imóvel', 'Região', 'Data e horário'],
                 ...reportInteractions.map((interaction) => [
@@ -1384,7 +1384,7 @@ export default function AdminPage() {
                 ]),
               ]
               downloadCsv('relatorio-emails-enviados.csv', rows)
-            }}><ArrowDown size={15} /> Exportar CSV</button></div></div>
+            }}><ArrowDown size={15} /> CSV</button></div></div>
             {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
             <ul className="interaction-list">
               {paginatedReportInteractions.map((interaction) => {
@@ -1464,7 +1464,7 @@ export default function AdminPage() {
             </ol>
           </details>}
           <div className="admin-panel interaction-results-card">
-            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp', 'all')}><Trash2 size={14} /> Apagar de imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
+            <div className="interaction-results-head"><div><h3>{reportWhatsAppInteractions.length} {reportWhatsAppInteractions.length === 1 ? 'clique encontrado' : 'cliques encontrados'}</h3><p>Do mais recente para o mais antigo</p></div><div className="interaction-head-actions">{canCleanInteractions && reportWhatsAppInteractions.some(isDeletedProperty) && <button type="button" className="button button-outline interaction-clean-button" onClick={() => void removeInteractions(reportWhatsAppInteractions.filter(isDeletedProperty), 'whatsapp', 'all')}><Trash2 size={14} /> Apagar imóveis excluídos ({reportWhatsAppInteractions.filter(isDeletedProperty).length})</button>}<button type="button" className="button button-outline" disabled={!reportWhatsAppInteractions.length} onClick={() => {
               const rows: Array<Array<string | number>> = [
                 ['Imóvel', 'Captador', 'Região', 'Data e horário', 'Tipo de interação'],
                 ...reportWhatsAppInteractions.map((interaction) => [
@@ -1476,7 +1476,7 @@ export default function AdminPage() {
                 ]),
               ]
               downloadCsv('relatorio-cliques-whatsapp.csv', rows)
-            }}><ArrowDown size={15} /> Exportar CSV</button></div></div>
+            }}><ArrowDown size={15} /> CSV</button></div></div>
             {whatsappInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando cliques...</div>}
             <ul className="interaction-list">
               {paginatedReportWhatsAppInteractions.map((interaction) => {

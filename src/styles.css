@@ -1019,7 +1019,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 /* Apagar registros de imóveis excluídos */
-.interaction-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.interaction-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;justify-content:flex-end}
 .interaction-clean-button{color:#a33e36;border-color:#e2c4c0}
 .interaction-clean-button:hover{background:#fbf1f0}
 .interaction-when time{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
