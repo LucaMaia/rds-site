@@ -275,21 +275,33 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
   const [images, setImages] = useState<PropertyImage[]>(() => initialDraft?.images ?? property?.property_images ?? [])
   const [photos, setPhotos] = useState<File[]>([])
   const [photoPreviewUrls, setPhotoPreviewUrls] = useState<string[]>([])
+  // Ordem única das fotos já salvas (s:<id>) e das novas (n:<chave>): a foto nova pode virar a principal antes de salvar.
+  const [photoOrder, setPhotoOrder] = useState<string[]>([])
+  const fileKeys = useRef(new WeakMap<File, string>())
+  const gallery = useMemo(() => {
+    const keyOf = (file: File) => { let key = fileKeys.current.get(file); if (!key) { key = `n:${crypto.randomUUID()}`; fileKeys.current.set(file, key) } return key }
+    const items = [...images.map((image) => ({ key: `s:${image.id}`, image, file: undefined as File | undefined, preview: '' })), ...photos.map((file, index) => ({ key: keyOf(file), image: undefined as PropertyImage | undefined, file, preview: photoPreviewUrls[index] ?? '' }))]
+    const rank = new Map(photoOrder.map((key, index) => [key, index]))
+    return items.map((item, index) => ({ item, at: rank.get(item.key) ?? 1e6 + index })).sort((left, right) => left.at - right.at).map(({ item }) => item)
+  }, [images, photos, photoPreviewUrls, photoOrder])
   const [photoDownload, setPhotoDownload] = useState<{ busy: boolean; progress: string; error: string }>({ busy: false, progress: '', error: '' })
   // Baixa as fotos como estão no editor agora: as salvas (já sem as removidas, na ordem atual)
   // e as novas ainda não salvas. Os arquivos são os originais, sem a marca d'água, que é só visual.
   async function downloadAllPhotos() {
-    const sources: Array<{ label: string; load: () => Promise<Blob> }> = [
-      ...images.map((image, index) => ({
+    // Na ordem exibida, com as fotos novas no lugar escolhido.
+    const sources: Array<{ label: string; load: () => Promise<Blob> }> = gallery.map((item, index) => {
+      const file = item.file
+      if (file) return { label: file.name.replace(/\.[^.]+$/, ''), load: async () => file as Blob }
+      const url = item.image?.url ?? ''
+      return {
         label: index === 0 ? 'principal' : `foto-${index + 1}`,
         load: async () => {
-          const response = await fetch(image.url, { mode: 'cors', cache: 'no-store' })
+          const response = await fetch(url, { mode: 'cors', cache: 'no-store' })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           return response.blob()
         },
-      })),
-      ...photos.map((file) => ({ label: file.name.replace(/\.[^.]+$/, ''), load: async () => file as Blob })),
-    ]
+      }
+    })
     if (!sources.length) return
     const extensions: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }
     const entries: ZipEntry[] = []
@@ -490,16 +502,18 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
     hadPendingPhotos.current = false
     lastZipCode.current = ''
     setValues(propertyInput(null))
-    setImages([]); setPhotos([]); setVideos(''); setLinks([]); setActivePortals([]); setExpandedPortals([])
+    setImages([]); setPhotos([]); setPhotoOrder([]); setVideos(''); setLinks([]); setActivePortals([]); setExpandedPortals([])
     setCepLookupStatus(''); setError(''); setSuccess(''); setDraftRestored(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function moveImage(index: number, direction: number) {
     const target = index + direction
-    if (target < 0 || target >= images.length) return
-    const reordered = [...images]
+    if (target < 0 || target >= gallery.length) return
+    const reordered = [...gallery]
     ;[reordered[index], reordered[target]] = [reordered[target], reordered[index]]
-    setImages(reordered.map((image, order) => ({ ...image, display_order: order, is_cover: order === 0 })))
+    setPhotoOrder(reordered.map((item) => item.key))
+    // As já salvas também ficam nessa ordem no rascunho do navegador.
+    setImages(reordered.flatMap((item) => item.image ? [item.image] : []).map((image, order) => ({ ...image, display_order: order, is_cover: order === 0 })))
   }
   function moveLink(index: number, direction: number) {
     const target = index + direction
@@ -539,7 +553,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
         owner_name: values.owner_name?.trim() || null,
         owner_phone: values.owner_phone?.trim() || null,
       }
-      await saveProperty(propertyValues, property?.id ?? null, photos, videoUrls, links, images, [], activePortals, property ? undefined : savedPropertyId)
+      const keptInOrder = gallery.flatMap((item) => item.image ? [item.image] : [])
+      const positions = { kept: keptInOrder.map((image) => gallery.findIndex((item) => item.image === image)), added: photos.map((file) => gallery.findIndex((item) => item.file === file)) }
+      await saveProperty(propertyValues, property?.id ?? null, photos, videoUrls, links, keptInOrder, [], activePortals, property ? undefined : savedPropertyId, positions)
       clearPropertyEditorDraft(userId, property?.id ?? null)
       if (!property) clearPendingPropertyId(userId)
       setSuccess('Imóvel salvo com sucesso.')
@@ -613,8 +629,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved 
       <div className="photo-download-bar"><button type="button" className="button button-outline" disabled={photoDownload.busy || (!images.length && !photos.length)} onClick={() => void downloadAllPhotos()}><Download size={15} /> {photoDownload.busy ? photoDownload.progress : `Baixar todas as fotos${images.length + photos.length ? ` (${images.length + photos.length})` : ''}`}</button><small>Inclui as fotos novas ainda não salvas, na ordem exibida. Os arquivos são os originais, sem a marca d'água.</small></div>
       {photoDownload.error && <div className="admin-alert error-alert" role="alert">{photoDownload.error}</div>}
       <div className="image-manager">
-      {images.map((image, index) => <div className="managed-image" key={image.id}><SizedPhoto url={image.url} sizes="200px" alt={`Foto ${index + 1}`} /><span>{index === 0 ? 'Principal' : `Foto ${index + 1}`}</span><div><button type="button" onClick={() => moveImage(index, -1)} aria-label="Mover foto para cima"><ArrowUp size={14} /></button><button type="button" onClick={() => moveImage(index, 1)} aria-label="Mover foto para baixo"><ArrowDown size={14} /></button><button type="button" onClick={() => setImages((current) => current.filter((item) => item.id !== image.id).map((item, order) => ({ ...item, display_order: order, is_cover: order === 0 })))} aria-label="Remover foto"><Trash2 size={14} /></button></div></div>)}
-      {photos.map((file, index) => <div className="managed-image" key={`${file.name}-${index}`}><img src={photoPreviewUrls[index]} alt={file.name} /><span>Nova foto</span><button type="button" onClick={() => setPhotos((current) => current.filter((_, fileIndex) => fileIndex !== index))} aria-label="Remover nova foto"><Trash2 size={14} /></button></div>)}
+      {gallery.map((item, index) => <div className={item.file ? 'managed-image is-new' : 'managed-image'} key={item.key}>{item.image ? <SizedPhoto url={item.image.url} sizes="200px" alt={`Foto ${index + 1}`} /> : <img src={item.preview || undefined} alt={item.file?.name ?? ''} />}<span>{index === 0 ? 'Principal' : `Foto ${index + 1}`}{item.file && ' · nova'}</span><div><button type="button" disabled={index === 0} onClick={() => moveImage(index, -1)} aria-label="Mover foto para cima"><ArrowUp size={14} /></button><button type="button" disabled={index === gallery.length - 1} onClick={() => moveImage(index, 1)} aria-label="Mover foto para baixo"><ArrowDown size={14} /></button><button type="button" onClick={() => { const file = item.file; if (file) setPhotos((current) => current.filter((entry) => entry !== file)); else setImages((current) => current.filter((entry) => entry.id !== item.image?.id).map((entry, order) => ({ ...entry, display_order: order, is_cover: order === 0 }))) }} aria-label={item.file ? 'Remover nova foto' : 'Remover foto'}><Trash2 size={14} /></button></div></div>)}
     </div></section>
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos e publicação</h2><p>Cole links do YouTube (um por linha) ou publique um vídeo no YouTube após salvar o imóvel.</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
       <div className="publish-options" role="group" aria-label="Publicação no YouTube (opcional)">

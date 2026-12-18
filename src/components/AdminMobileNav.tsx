@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ExternalLink, LogOut, X } from 'lucide-react'
+import { ExternalLink, LogOut, RotateCw, X } from 'lucide-react'
 
 export interface AdminNavItem { key: string; label: string; short?: string; icon: React.ReactNode; active: boolean; badge?: number; open: () => void }
 
@@ -48,7 +48,7 @@ export function AdminMobileNav({ items, shortcuts, menuOpen, onCloseMenu, userNa
         <div className="admin-menu-grid">
           {items.map((item) => <button key={item.key} type="button" className={item.active ? 'is-active' : ''} aria-current={item.active ? 'page' : undefined} onClick={() => { onCloseMenu(); item.open() }}>{item.icon}<span>{item.label}</span>{item.badge != null && <em>{item.badge}</em>}</button>)}
         </div>
-        <footer><Link to="/" onClick={onCloseMenu}><ExternalLink size={15} /> Voltar ao site</Link><button type="button" onClick={() => { onCloseMenu(); onLogout() }}><LogOut size={15} /> Sair</button></footer>
+        <footer><button type="button" onClick={() => window.location.reload()}><RotateCw size={15} /> Atualizar</button><Link to="/" onClick={onCloseMenu}><ExternalLink size={15} /> Ver site</Link><button type="button" onClick={() => { onCloseMenu(); onLogout() }}><LogOut size={15} /> Sair</button></footer>
       </div>
     </div>, document.body)}
   </>

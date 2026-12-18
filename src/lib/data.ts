@@ -468,7 +468,10 @@ export async function savePropertyVideos(propertyId: string, videoUrls: string[]
   if (result.error) throw result.error
 }
 
-export async function saveProperty(input: PropertyInput, id: string | null, photoFiles: File[], videoUrls: string[], links: PropertyLink[], keptImages: PropertyImage[] = [], duplicateImageUrls: string[] = [], activePortals: IntegrationPortal[] = [], newId?: string): Promise<void> {
+export async function saveProperty(input: PropertyInput, id: string | null, photoFiles: File[], videoUrls: string[], links: PropertyLink[], keptImages: PropertyImage[] = [], duplicateImageUrls: string[] = [], activePortals: IntegrationPortal[] = [], newId?: string, positions?: { kept: number[]; added: number[] }): Promise<void> {
+  // positions: lugar de cada foto (já salvas e novas) na ordem final; sem ele, as novas vão para o fim.
+  const keptPosition = (index: number) => positions?.kept[index] ?? index
+  const addedPosition = (index: number) => positions?.added[index] ?? keptImages.length + index
   const client = requireSupabase()
   // O rascunho do editor pode trazer campos que não são colunas (ex.: kenlo, de versões anteriores).
   const { code, kenlo: _kenlo, ...fields } = input as PropertyInput & { kenlo?: unknown }
@@ -532,20 +535,19 @@ export async function saveProperty(input: PropertyInput, id: string | null, phot
     }
   }
   if (keptImages.length) {
-    const updatedImages = await Promise.all(keptImages.map((image, display_order) =>
-      client.from('property_images').update({ display_order, is_cover: display_order === 0 }).eq('id', image.id),
+    const updatedImages = await Promise.all(keptImages.map((image, index) =>
+      client.from('property_images').update({ display_order: keptPosition(index), is_cover: keptPosition(index) === 0 }).eq('id', image.id),
     ))
     const failedUpdate = updatedImages.find((result) => result.error)
     if (failedUpdate?.error) throw failedUpdate.error
   }
   if (photoFiles.length) {
-    const offset = keptImages.length
     const rows = await Promise.all(photoFiles.map(async (file, index) => {
       const path = `${propertyId}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`
       const uploaded = await client.storage.from('property-images').upload(path, file, { upsert: false })
       if (uploaded.error) throw uploaded.error
       const { data } = client.storage.from('property-images').getPublicUrl(path)
-      return { property_id: propertyId, url: data.publicUrl, display_order: offset + index, is_cover: offset + index === 0 }
+      return { property_id: propertyId, url: data.publicUrl, display_order: addedPosition(index), is_cover: addedPosition(index) === 0 }
     }))
     const result = await client.from('property_images').insert(rows)
     if (result.error) throw result.error

@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, DoorOpen, Filter, Home, Instagram, MapPin, Menu, MessageCircle, Play, Search, SlidersHorizontal, Square, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, DoorOpen, KeyRound, Filter, Home, Instagram, MapPin, Menu, MessageCircle, Play, Search, SlidersHorizontal, Square, X } from 'lucide-react'
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { PropertyShare } from './components/PropertyShare'
 import { getAdminProperties, getPublicProperties, getSiteSettings, sendPropertyInquiry, trackPropertyWhatsAppClick } from './lib/data'
@@ -61,7 +61,7 @@ function Header() {
   const scrolled = useHeaderScrolled()
   // Na página inicial o cabeçalho fica transparente sobre a foto até a pessoa rolar a página.
   const overHero = pathname === '/' && !scrolled && !menuOpen
-  return <header className={`site-header${overHero ? ' is-over-hero' : ''}${scrolled ? ' is-scrolled' : ''}`}>
+  return <><header className={`site-header${overHero ? ' is-over-hero' : ''}${scrolled ? ' is-scrolled' : ''}`}>
     <Link className="brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link>
     <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menu"><Menu size={21} /></button>
     <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
@@ -77,6 +77,39 @@ function Header() {
       <SocialLinks className="social-nav-links" />
     </nav>
   </header>
+  {/* Fora do cabeçalho: dentro dele (que tem desfoque) a barra não ficaria presa ao rodapé da tela. */}
+  <SiteTabBar /></>
+}
+
+/** Atalhos fixos embaixo, só no celular (CSS): no app instalado não há barra nem botão de voltar do navegador. */
+function SiteTabBar() {
+  const { pathname, hash } = useLocation()
+  const items: Array<[string, string, React.ReactNode, boolean]> = [
+    ['/', 'Início', <Home size={20} />, pathname === '/' && !['#regioes', '#contato'].includes(hash)],
+    ['/imoveis', 'Imóveis', <Search size={20} />, pathname.startsWith('/imoveis')],
+    ['/#regioes', 'Regiões', <MapPin size={20} />, pathname === '/' && hash === '#regioes'],
+    ['/#contato', 'Contato', <MessageCircle size={20} />, hash === '#contato'],
+    ['/admin', 'Equipe', <KeyRound size={20} />, false],
+  ]
+  return <nav className="site-tabbar" aria-label="Atalhos do site">{items.map(([to, label, icon, active]) => <Link key={to} to={to} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined}>{icon}<span>{label}</span></Link>)}</nav>
+}
+
+/** Arrastar o dedo para os lados troca a foto. Devolve true no clique logo após um arraste (para não abrir a foto ampliada). */
+function useSwipe(onSwipe: (direction: number) => void) {
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
+  return {
+    handlers: {
+      onTouchStart: (event: React.TouchEvent) => { const touch = event.touches[0]; start.current = { x: touch.clientX, y: touch.clientY }; swiped.current = false },
+      onTouchEnd: (event: React.TouchEvent) => {
+        const from = start.current; start.current = null
+        if (!from) return
+        const touch = event.changedTouches[0], dx = touch.clientX - from.x, dy = touch.clientY - from.y
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped.current = true; onSwipe(dx < 0 ? 1 : -1) }
+      },
+    },
+    wasSwipe: () => { const value = swiped.current; swiped.current = false; return value },
+  }
 }
 
 function Footer() {
@@ -506,6 +539,9 @@ function DetailPage() {
   // Modo consulta: aberto pela listagem do painel (administrador consultivo). Só leitura: sem formulário de contato,
   // sem a janela automática e sem registrar clique no WhatsApp; "Voltar" devolve à listagem com os filtros.
   const location = useLocation()
+  const navigate = useNavigate()
+  const swipeTarget = useRef<(direction: number) => void>(() => undefined)
+  const swipe = useSwipe((direction) => swipeTarget.current(direction))
   const fromAdmin = typeof (location.state as { fromAdmin?: unknown } | null)?.fromAdmin === 'string' && ((location.state as { fromAdmin: string }).fromAdmin).startsWith('/admin') ? (location.state as { fromAdmin: string }).fromAdmin : ''
   const [property, setProperty] = useState<Property | null>(null)
   const [loading, setLoading] = useState(true)
@@ -603,6 +639,9 @@ function DetailPage() {
   }
   const watermark = property.property_images?.length ? watermarkOf(property) : null
   function shiftPhoto(direction: number) { setPhoto((current) => (current + direction + images.length) % images.length) }
+  swipeTarget.current = shiftPhoto
+  // Veio da lista do site: voltar pelo histórico devolve a lista no mesmo ponto e com os mesmos filtros.
+  const cameFromList = location.key !== 'default' && !fromAdmin
   const detailFeatureGroups = [
     ...propertyFeatureGroups.map(([label, key]) => ({ label, items: property[key] ?? [] })),
     ...(property.social_balcony ? [{ label: 'Área social', items: ['Sacada ou varanda na área social'] }] : []),
@@ -611,10 +650,10 @@ function DetailPage() {
   const otherFeatures = property.features.filter((feature) => !groupedFeatureNames.has(feature))
   const hasVideo = Boolean(property.property_videos?.some((video) => youtubeEmbed(video.url)))
   return <><Header /><main className="detail-page">
-    <div className="detail-topline">{fromAdmin ? <Link to={fromAdmin}><ArrowLeft size={15} /> Voltar à listagem</Link> : <Link to="/imoveis"><ArrowLeft size={15} /> Voltar aos imóveis</Link>}<span>{property.code}{fromAdmin ? ` · ${statusNames[property.status]}` : ''}</span></div>
+    <div className="detail-topline">{fromAdmin ? <Link to={fromAdmin}><ArrowLeft size={15} /> Voltar à listagem</Link> : <Link to="/imoveis" onClick={(event) => { if (cameFromList) { event.preventDefault(); navigate(-1) } }}><ArrowLeft size={15} /> {cameFromList ? 'Voltar' : 'Ver todos os imóveis'}</Link>}<span>{property.code}{fromAdmin ? ` · ${statusNames[property.status]}` : ''}</span></div>
     <div className="gallery">
       <div className={watermark?.position === 'bottom_right' ? 'gallery-main-wrap count-left' : 'gallery-main-wrap'}>
-        <button className="gallery-main" onClick={() => setLightbox(true)} aria-label="Ampliar foto"><SizedPhoto url={images[photo].url} sizes="(max-width: 760px) 333px, 1200px" full eager alt={`${property.title} — foto ${photo + 1}`} /><WatermarkOverlay settings={watermark} /></button>
+        <button className="gallery-main" {...swipe.handlers} onClick={() => { if (!swipe.wasSwipe()) setLightbox(true) }} aria-label="Ampliar foto"><SizedPhoto url={images[photo].url} sizes="(max-width: 760px) 333px, 1200px" full eager alt={`${property.title} — foto ${photo + 1}`} /><WatermarkOverlay settings={watermark} /></button>
         <div className="gallery-badges">
           <span className="gallery-count">{photo + 1} / {images.length} <ArrowUpRight size={14} /></span>
           {hasVideo && <button type="button" className="gallery-video-button" onClick={() => document.getElementById('video-do-imovel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Play size={13} fill="currentColor" /> Ver vídeo</button>}
@@ -686,7 +725,7 @@ function DetailPage() {
         </form>
       </section>
     </div>}
-    {lightbox && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Galeria de fotos"><button className="lightbox-close" onClick={() => setLightbox(false)} aria-label="Fechar"><X /></button><button className="lightbox-arrow prev" onClick={() => shiftPhoto(-1)} aria-label="Foto anterior"><ChevronLeft /></button><div className="lightbox-photo"><img src={images[photo].url} alt={property.title} /><WatermarkOverlay settings={watermark} /></div><button className="lightbox-arrow next" onClick={() => shiftPhoto(1)} aria-label="Próxima foto"><ChevronRight /></button><span>{photo + 1} / {images.length}</span></div>}
+    {lightbox && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Galeria de fotos"><button className="lightbox-close" onClick={() => setLightbox(false)} aria-label="Fechar"><X /></button><button className="lightbox-arrow prev" onClick={() => shiftPhoto(-1)} aria-label="Foto anterior"><ChevronLeft /></button><div className="lightbox-photo" {...swipe.handlers}><img src={images[photo].url} alt={property.title} /><WatermarkOverlay settings={watermark} /></div><button className="lightbox-arrow next" onClick={() => shiftPhoto(1)} aria-label="Próxima foto"><ChevronRight /></button><span>{photo + 1} / {images.length}</span></div>}
   </main><Footer /></>
 }
 

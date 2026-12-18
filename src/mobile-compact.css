@@ -6,7 +6,7 @@
  */
 
 /* Peças que só existem no celular */
-.admin-tabbar,.topbar-brand,.topbar-menu,.tab-short,.detail-contact-bar{display:none}
+.site-tabbar,.admin-tabbar,.topbar-brand,.topbar-menu,.tab-short,.detail-contact-bar{display:none}
 .region-tile>.region-photo{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover}
 .region-tile:before{z-index:1}
 .region-tile>.region-photo~*{z-index:2}
@@ -236,6 +236,7 @@
     .image-manager{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
     .managed-image{display:flex;flex-direction:column;padding:0;border-radius:10px;overflow:hidden}
     .managed-image>img{height:74px;border-radius:0}
+    .managed-image.is-new{border-color:#d4bd8c}
     .managed-image>span{position:absolute;left:4px;top:4px;padding:2px 7px;border-radius:999px;background:rgba(20,21,18,.66);color:#fff;font-size:10.5px}
     .managed-image>div{position:static;gap:0}
     .managed-image button,.managed-image>div button{position:static;flex:1;width:100%;height:34px;border-radius:0;background:#fff}
@@ -389,7 +390,7 @@
   .admin-menu-grid button span{flex:1;min-width:0}
   .admin-menu-grid button em{font-size:11px;font-style:normal;color:#92938c}
   .admin-menu-grid button.is-active{border-color:#24251f;background:#24251f;color:#f4ecd9}
-  .admin-menu-sheet footer{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+  .admin-menu-sheet footer{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:10px}
   .admin-menu-sheet footer>*{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;border:0;border-radius:12px;background:#efece3;color:#3f4039;font-size:12.5px}
   @keyframes menu-sheet-in{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 
@@ -420,6 +421,25 @@
   .section{width:calc(100% - 28px)}
   .section-heading{gap:8px;margin-bottom:12px}
   .section-heading h2{font-size:25px}
+
+  /* App: toque rápido, retorno visual ao tocar e áreas que o aparelho cobre (entalhe e barrinha de baixo) */
+  html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  :is(button,a,summary,.button):active{opacity:.72}
+  .site-header{padding-top:env(safe-area-inset-top);height:calc(var(--header-h) + env(safe-area-inset-top))}
+  .admin-shell.admin-shell .admin-topbar{padding-top:env(safe-area-inset-top);height:calc(50px + env(safe-area-inset-top))}
+
+  /* Atalhos do site embaixo; some na página do imóvel, que tem a barra de preço e WhatsApp */
+  .site-tabbar{position:fixed;z-index:25;left:0;right:0;bottom:0;display:flex;padding:0 4px env(safe-area-inset-bottom);border-top:1px solid #e6e1d4;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 -6px 20px -14px rgba(31,32,27,.5)}
+  .site-tabbar a{flex:1;min-width:0;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#7b7c74;font-size:11px}
+  .site-tabbar a.is-active{color:#8a6c3a;font-weight:700}
+  .site-tabbar a.is-active svg{padding:3px 12px;width:44px;height:26px;border-radius:999px;background:#f3ecdc}
+  body:has(.detail-contact-bar) .site-tabbar,body:has(.main-nav.is-open) .site-tabbar{display:none}
+  body:has(.site-tabbar) .site-footer{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+  body:has(.site-tabbar):not(:has(.detail-contact-bar)) .social-floating-links,body:has(.site-tabbar):not(:has(.detail-contact-bar)) .install-banner{bottom:calc(68px + env(safe-area-inset-bottom))}
+
+  /* Filtro e ordenação ficam à mão enquanto a lista rola */
+  .result-toolbar{position:sticky;z-index:12;top:calc(var(--header-h) + env(safe-area-inset-top));margin:0 -12px 10px;padding:6px 12px;background:rgba(247,246,242,.96);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 
   /* Menu */
   .main-nav{padding:4px 18px 14px}
@@ -491,7 +511,7 @@
   .results-heading h1{margin:0 0 2px;font-size:22px}
   .results-heading p{margin:0;font-size:12px;line-height:1.4}
   .results-breadcrumb{flex:none;margin:0}
-  .result-toolbar{flex-wrap:nowrap;margin-bottom:10px}
+  .result-toolbar{flex-wrap:nowrap}
   .result-toolbar>div{flex:1;min-width:0}
   .result-toolbar>div>span{min-width:0;white-space:normal;font-size:12px;line-height:1.25}
   .sort-select select{max-width:118px;font-size:12.5px}
