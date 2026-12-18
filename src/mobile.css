@@ -139,7 +139,7 @@
   .interaction-list .interaction-region,.interaction-list .interaction-when strong,.interaction-list .interaction-when span{font-size:11px}
   .interaction-list .interaction-contacts a,.interaction-list .interaction-contact-text{min-height:36px;font-size:12px}
   /* "Exportar CSV" ao lado do título, e não em uma linha só dele */
-  .interaction-results-head .interaction-head-actions{width:auto;margin-left:auto}
+  .interaction-results-head .interaction-head-actions{width:auto;margin-left:0;justify-content:flex-start}
   .interaction-results-head .interaction-head-actions .button{flex:none}
   .click-ranking-accordion>.interaction-results-head{flex-wrap:nowrap}
 }
