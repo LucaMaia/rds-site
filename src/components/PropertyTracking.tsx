@@ -20,7 +20,9 @@ const interactionNames = { whatsapp_click: 'Clique no WhatsApp', contact_receive
 const recordNames = { proposta: 'Proposta', visita: 'Visita', link: 'Link do proprietário' }
 const actionNames = { criado: 'registrada', alterado: 'alterada', excluido: 'excluída', revogado: 'revogado' }
 
-export default function PropertyTracking({ propertyId, onBack, onEdit }: { propertyId: string; onBack: () => void; onEdit: () => void }) {
+/** canManage = administrador com edição: exclui propostas e visitas e gera, renova ou revoga o link.
+ *  O consultor (canManage false) vê tudo, cadastra e edita propostas e visitas e copia o link. O banco aplica as mesmas regras. */
+export default function PropertyTracking({ propertyId, onBack, onEdit, onView, canManage }: { propertyId: string; onBack: () => void; onEdit?: () => void; onView?: () => void; canManage: boolean }) {
   const [tab, setTab] = useState<Tab>('resumo')
   const [data, setData] = useState<AdminTracking | null>(null)
   const [proposals, setProposals] = useState<Proposal[]>([])
@@ -68,7 +70,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit }: { prope
       <div><button type="button" className="back-button" onClick={onBack}><ArrowLeft size={15} /> Todos os imóveis</button>
         <span className="eyebrow gold">CENTRAL DE ACOMPANHAMENTO</span><h1>{property.title}</h1>
         <p>{property.code} · {property.type} · {property.neighborhood}, {property.city} · <span className={`pt-status pt-status-${property.status.toLowerCase()}`}>{statusNames[property.status]}</span></p></div>
-      <div className="pt-heading-actions"><button type="button" className="button button-light" onClick={onEdit}><Pencil size={15} /> Editar imóvel</button></div>
+      <div className="pt-heading-actions">{onEdit && <button type="button" className="button button-light" onClick={onEdit}><Pencil size={15} /> Editar imóvel</button>}{onView && <button type="button" className="button button-light" onClick={onView}><ExternalLink size={15} /> Ver imóvel</button>}</div>
     </div>
     <div className="pt-tabs" role="tablist" aria-label="Seções do acompanhamento">{tabs.map(([id, label, icon]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => setTab(id)}>{icon}{label}{id === 'propostas' ? <em>{proposals.length}</em> : id === 'visitas' ? <em>{visits.length}</em> : null}</button>)}</div>
     {error && <div className="admin-alert error-alert" role="alert">{error}</div>}
@@ -78,7 +80,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit }: { prope
       <div className="pt-period-line"><span>Anunciado desde <b>{property.anunciado_desde ? dateText(property.anunciado_desde) : 'ainda não publicado'}</b></span>{days != null && <span>Tempo de anúncio <b>{days} {days === 1 ? 'dia' : 'dias'}</b></span>}<span>Números de <b>{dateText(data.numeros.periodo.de)}</b> a <b>{dateText(data.numeros.periodo.ate)}</b></span></div>
       <TrackingKpis numbers={data.numeros} />
       <div className="pt-kpis pt-kpis-small"><div className="pt-kpi"><span className="pt-kpi-label">Propostas</span><strong>{proposals.length}</strong></div><div className="pt-kpi"><span className="pt-kpi-label">Visitas</span><strong>{visits.length}</strong></div></div>
-      <ShareCard link={link} busy={busy} copied={copied}
+      <ShareCard link={link} busy={busy} copied={copied} canManage={canManage}
         onGenerate={() => void run(() => generateOwnerLink(propertyId), link ? 'Link renovado: o anterior parou de funcionar.' : 'Link criado. Copie e envie ao proprietário.')}
         onRevoke={async () => { if (await confirmAction({ title: 'Revogar o link?', message: 'O proprietário deixa de conseguir abrir o acompanhamento por este link.', confirmLabel: 'Revogar', tone: 'danger' })) void run(() => revokeOwnerLink(propertyId), 'Link revogado.') }}
         onCopy={async () => { if (!link) return; try { await navigator.clipboard.writeText(ownerLinkUrl(link.token)); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { setError('Não foi possível copiar. Selecione o link e copie manualmente.') } }} />
@@ -88,7 +90,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit }: { prope
       <div className="pt-panel-head"><div><h2>Propostas</h2><p>{proposals.length} {proposals.length === 1 ? 'proposta registrada' : 'propostas registradas'}. O proprietário vê só a data e, se você marcar, o valor.</p></div><button type="button" className="button button-dark" onClick={() => setEditingProposal('new')}><Plus size={15} /> Nova proposta</button></div>
       {proposals.length ? <div className="table-scroll"><table className="property-table stack-on-mobile pt-table"><thead><tr><th>Data da proposta</th><th>Interessado</th><th>Valor</th><th>Observações</th><th>Registrada em</th><th aria-label="Ações" /></tr></thead><tbody>
         {proposals.map((item) => <tr key={item.id}><td data-label="Data">{dateText(item.recebida_em)}</td><td data-label="Interessado">{item.interessado}</td><td data-label="Valor">{proposalMoney(item.valor)}{item.mostrar_valor && <small className="pt-flag">Visível ao proprietário</small>}</td><td data-label="Observações" className="pt-notes">{item.observacoes || '—'}</td><td data-label="Registrada em">{dateText(item.criado_em)}{item.atualizado_em && <small>Alterada em {dateText(item.atualizado_em)}</small>}</td>
-          <td><div className="table-actions"><button type="button" className="icon-button" onClick={() => setEditingProposal(item)} aria-label={`Editar proposta de ${item.interessado}`}><Pencil size={15} /></button><button type="button" className="icon-button danger" disabled={busy} aria-label={`Excluir proposta de ${item.interessado}`} onClick={async () => { if (await confirmAction({ title: 'Excluir proposta?', message: `A proposta de ${item.interessado} (${dateText(item.recebida_em)}) será excluída. A exclusão fica registrada no histórico.`, confirmLabel: 'Excluir', tone: 'danger' })) void run(() => deleteProposal(propertyId, item.id), 'Proposta excluída.') }}><Trash2 size={15} /></button></div></td></tr>)}
+          <td><div className="table-actions"><button type="button" className="icon-button" onClick={() => setEditingProposal(item)} aria-label={`Editar proposta de ${item.interessado}`}><Pencil size={15} /></button>{canManage && <button type="button" className="icon-button danger" disabled={busy} aria-label={`Excluir proposta de ${item.interessado}`} onClick={async () => { if (await confirmAction({ title: 'Excluir proposta?', message: `A proposta de ${item.interessado} (${dateText(item.recebida_em)}) será excluída. A exclusão fica registrada no histórico.`, confirmLabel: 'Excluir', tone: 'danger' })) void run(() => deleteProposal(propertyId, item.id), 'Proposta excluída.') }}><Trash2 size={15} /></button>}</div></td></tr>)}
       </tbody></table></div> : <p className="pt-empty"><Handshake size={16} />Nenhuma proposta registrada ainda.</p>}
     </div>}
 
@@ -96,7 +98,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit }: { prope
       <div className="pt-panel-head"><div><h2>Visitas</h2><p>Total: {visits.length} {visits.length === 1 ? 'visita' : 'visitas'}, em ordem de data. O proprietário vê só a data.</p></div><button type="button" className="button button-dark" onClick={() => setEditingVisit('new')}><Plus size={15} /> Nova visita</button></div>
       {sortedVisits.length ? <div className="table-scroll"><table className="property-table stack-on-mobile pt-table"><thead><tr><th>Data da visita</th><th>Interessado</th><th>Observações</th><th>Registrada em</th><th aria-label="Ações" /></tr></thead><tbody>
         {sortedVisits.map((item) => <tr key={item.id}><td data-label="Data">{dateText(item.visitada_em)}</td><td data-label="Interessado">{item.interessado}</td><td data-label="Observações" className="pt-notes">{item.observacoes || '—'}</td><td data-label="Registrada em">{dateText(item.criado_em)}</td>
-          <td><div className="table-actions"><button type="button" className="icon-button" onClick={() => setEditingVisit(item)} aria-label={`Editar visita de ${item.interessado}`}><Pencil size={15} /></button><button type="button" className="icon-button danger" disabled={busy} aria-label={`Excluir visita de ${item.interessado}`} onClick={async () => { if (await confirmAction({ title: 'Excluir visita?', message: `A visita de ${item.interessado} (${dateText(item.visitada_em)}) será excluída. A exclusão fica registrada no histórico.`, confirmLabel: 'Excluir', tone: 'danger' })) void run(() => deleteVisit(propertyId, item.id), 'Visita excluída.') }}><Trash2 size={15} /></button></div></td></tr>)}
+          <td><div className="table-actions"><button type="button" className="icon-button" onClick={() => setEditingVisit(item)} aria-label={`Editar visita de ${item.interessado}`}><Pencil size={15} /></button>{canManage && <button type="button" className="icon-button danger" disabled={busy} aria-label={`Excluir visita de ${item.interessado}`} onClick={async () => { if (await confirmAction({ title: 'Excluir visita?', message: `A visita de ${item.interessado} (${dateText(item.visitada_em)}) será excluída. A exclusão fica registrada no histórico.`, confirmLabel: 'Excluir', tone: 'danger' })) void run(() => deleteVisit(propertyId, item.id), 'Visita excluída.') }}><Trash2 size={15} /></button>}</div></td></tr>)}
       </tbody></table></div> : <p className="pt-empty"><CalendarCheck size={16} />Nenhuma visita registrada ainda.</p>}
     </div>}
 
@@ -136,14 +138,14 @@ export default function PropertyTracking({ propertyId, onBack, onEdit }: { prope
   </section>
 }
 
-function ShareCard({ link, busy, copied, onGenerate, onRevoke, onCopy }: { link: OwnerLink | null; busy: boolean; copied: boolean; onGenerate: () => void; onRevoke: () => void; onCopy: () => void }) {
+function ShareCard({ link, busy, copied, canManage, onGenerate, onRevoke, onCopy }: { link: OwnerLink | null; busy: boolean; copied: boolean; canManage: boolean; onGenerate: () => void; onRevoke: () => void; onCopy: () => void }) {
   return <div className="admin-panel pt-panel pt-share">
     <div className="pt-panel-head"><div><h2><Share2 size={18} /> Compartilhar acompanhamento</h2><p>Link individual para o proprietário, sem senha e só para consulta: mostra fotos, números, datas de propostas e visitas e os portais. Nunca mostra nomes, contatos ou observações.</p></div></div>
     {link ? <>
       <div className="pt-share-link"><input readOnly value={ownerLinkUrl(link.token)} onFocus={(event) => event.target.select()} aria-label="Link do proprietário" /><button type="button" className="button button-dark" onClick={onCopy}>{copied ? <><Check size={15} /> Copiado</> : <><Copy size={15} /> Copiar link</>}</button></div>
       <p className="pt-share-meta">Criado em {dateText(link.criado_em)} · aberto {link.acessos} {link.acessos === 1 ? 'vez' : 'vezes'}{link.ultimo_acesso_em ? ` · último acesso em ${dateText(link.ultimo_acesso_em)}` : ''}</p>
-      <div className="pt-share-actions"><a className="button button-light" href={ownerLinkUrl(link.token)} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Ver como o proprietário</a><button type="button" className="button button-light" disabled={busy} onClick={onGenerate}><RefreshCw size={15} /> Renovar link</button><button type="button" className="button button-light pt-danger" disabled={busy} onClick={onRevoke}><Unlink size={15} /> Revogar</button></div>
-    </> : <button type="button" className="button button-dark" disabled={busy} onClick={onGenerate}><Link2 size={15} /> Gerar link do proprietário</button>}
+      <div className="pt-share-actions"><a className="button button-light" href={ownerLinkUrl(link.token)} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Ver como o proprietário</a>{canManage && <><button type="button" className="button button-light" disabled={busy} onClick={onGenerate}><RefreshCw size={15} /> Renovar link</button><button type="button" className="button button-light pt-danger" disabled={busy} onClick={onRevoke}><Unlink size={15} /> Revogar</button></>}</div>
+    </> : canManage ? <button type="button" className="button button-dark" disabled={busy} onClick={onGenerate}><Link2 size={15} /> Gerar link do proprietário</button> : <p className="pt-empty"><Link2 size={16} />Este imóvel está sem link ativo. Peça a um administrador para gerar um novo.</p>}
   </div>
 }
 

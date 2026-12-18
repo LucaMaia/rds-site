@@ -38,7 +38,7 @@ function client() {
 }
 function fail(error: { code?: string; message: string }): never {
   if (['PGRST202', '42883', 'PGRST205', '42P01'].includes(error.code ?? '')) throw new Error('O acompanhamento ainda não está disponível neste banco. Aplique a migration 20261218150000_acompanhamento_imovel.sql no Supabase.')
-  if (error.code === '42501') throw new Error('Apenas administradores acessam o acompanhamento.')
+  if (error.code === '42501') throw new Error(error.message.startsWith('permission denied') ? 'Você não tem permissão para esta ação.' : error.message)
   if (error.code === '23514') throw new Error('Confira os campos: nome obrigatório (até 200 letras), valor maior que zero e observações com até 4.000 letras.')
   throw new Error(`Não foi possível concluir: ${error.message}`)
 }
