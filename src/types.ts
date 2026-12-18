@@ -1,3 +1,4 @@
+import type { OwnerLink, Proposal, TrackingLogEntry, Visit } from './lib/propertyTracking'
 export type PropertyStatus =
   | 'CRIADO'
   | 'PUBLICADO'
@@ -372,6 +373,10 @@ export interface Database {
       social_media_metric_history: DbTable<{ item_id: string; captured_on: string; metrics: Record<string, number> }>
       youtube_video_metrics: DbTable<{ video_id: string; comments: unknown; synced_at: string } & Record<string, string | number | boolean | null | unknown>>
       avaliacoes_mercadologicas: DbTable<{ id: string; numero: number; origem: string; descricao: string; resultado: unknown; valor_mercado: number; quantidade_comparaveis: number; qualidade: string; criado_por_nome: string; criado_em: string }>
+      imovel_propostas: DbTable<Proposal, Partial<Proposal> & Pick<Proposal, 'imovel_id' | 'recebida_em' | 'interessado' | 'valor'>>
+      imovel_visitas: DbTable<Visit, Partial<Visit> & Pick<Visit, 'imovel_id' | 'visitada_em' | 'interessado'>>
+      imovel_links_proprietario: DbTable<OwnerLink & { imovel_id: string; revogado_em: string | null }>
+      imovel_acompanhamento_historico: DbTable<TrackingLogEntry & { imovel_id: string }>
     }
     Views: {
       public_properties: DbTable<Property>
@@ -388,6 +393,10 @@ export interface Database {
       buscar_imoveis_avaliacao: { Args: { p_termo: string }; Returns: unknown[] }
       avaliar_imovel: { Args: { p_dados: object }; Returns: Record<string, unknown> }
       salvar_avaliacao: { Args: { p_dados: object }; Returns: Record<string, unknown> }
+      acompanhamento_admin: { Args: { p_imovel: string; p_de: string | null; p_ate: string | null }; Returns: unknown }
+      acompanhamento_proprietario: { Args: { p_token: string }; Returns: unknown }
+      gerar_link_acompanhamento: { Args: { p_imovel: string }; Returns: unknown }
+      revogar_link_acompanhamento: { Args: { p_imovel: string }; Returns: undefined }
       inteligencia_imobiliaria: {
         Args: {
           p_regiao?: string | null

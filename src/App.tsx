@@ -54,6 +54,8 @@ function reloadOnce(reason: unknown): never {
 }
 // O painel só é baixado por quem abre /admin: o site público fica mais leve no celular.
 const AdminPage = lazy(() => import('./AdminPage').then((module) => { sessionStorage.removeItem('rds:recarregou'); return module }, reloadOnce))
+// Link do proprietário (Central de Acompanhamento): carregado só por quem abre o link.
+const OwnerTrackingPage = lazy(() => import('./OwnerTracking').then((module) => { sessionStorage.removeItem('rds:recarregou'); return module }, reloadOnce))
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -734,6 +736,7 @@ export default function App() {
   useRevealOnScroll()
   // Guarda a origem da visita (?origem=youtube) para registrar junto com o contato ou o clique no WhatsApp.
   useEffect(() => { captureVisitOrigin(search) }, [search])
-  const isPublicPage = !pathname.startsWith('/admin')
-  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/admin/*" element={<Suspense fallback={<Loading message="Abrindo o painel" />}><AdminPage /></Suspense>} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus /><InstallBanner /></>
+  const isOwnerPage = pathname.startsWith('/acompanhamento/')
+  const isPublicPage = !pathname.startsWith('/admin') && !isOwnerPage
+  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/acompanhamento/:token" element={<Suspense fallback={<Loading message="Abrindo o acompanhamento" />}><OwnerTrackingPage /></Suspense>} /><Route path="/admin/*" element={<Suspense fallback={<Loading message="Abrindo o painel" />}><AdminPage /></Suspense>} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus />{!isOwnerPage && <InstallBanner />}</>
 }
