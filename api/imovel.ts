@@ -110,7 +110,8 @@ export async function GET(request: Request): Promise<Response> {
     const image = imageUrl(origin, cover?.url)
     const title = property.title?.trim() || [property.type, property.neighborhood].filter(Boolean).join(' em ') || 'Imóvel'
     const description = summary(property) || 'Veja fotos e todos os detalhes na RDS Imóveis.'
-    const pageUrl = `${origin}/imoveis/${property.id}`
+    const photoMark = /^[0-9a-z]{1,8}$/.test(url.searchParams.get('f') ?? '') ? `?f=${url.searchParams.get('f')}` : ''
+    const pageUrl = `${origin}/imoveis/${property.id}${photoMark}`
     const tags = [
       '<!-- og:start -->',
       '<meta property="og:type" content="website" />',
@@ -127,8 +128,8 @@ export async function GET(request: Request): Promise<Response> {
     const page = (block.test(index) ? index.replace(block, tags) : index.replace('</head>', `    ${tags}\n  </head>`))
       .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(`${title} | RDS Imóveis`)}</title>`)
       .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${escapeHtml(description)}" />`)
-    // 5 min no cache da Vercel: mudanças no imóvel aparecem logo (WhatsApp guarda a própria cópia da prévia).
-    return html(page, 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400')
+    // 1 min no cache da Vercel, sem servir cópia velha: quem gera a prévia logo depois de uma mudança já vê a capa nova.
+    return html(page, 'public, max-age=0, s-maxage=60')
   } catch (error) {
     console.error('imovel: falha ao montar a prévia', id, error)
     return html(index, 'public, max-age=0, s-maxage=30')

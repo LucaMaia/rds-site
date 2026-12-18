@@ -1,5 +1,5 @@
 import { dfImoveisMissingFields } from '../../../src/lib/dfimoveis.ts'
-import { defaultPhotoBaseUrl, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
+import { defaultPhotoBaseUrl, photoSetVersion, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
 
 const photoBaseUrl = Deno.env.get('PHOTO_BASE_URL')?.trim() || defaultPhotoBaseUrl
 
@@ -129,10 +129,12 @@ function streetAddress(address: string | null, number: string | null): string {
 
 function propertyXml(property: FeedProperty, customerCode: string): string {
   const features = normalizedFeatures(property)
-  const images = (property.property_images ?? [])
+  const photos = (property.property_images ?? [])
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
-    .map((image, index) => `      <Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', watermarkedPhotoUrl(image.url, photoBaseUrl))}</Foto>`)
+  const photoVersion = photoSetVersion(photos.map((image) => image.url))
+  const images = photos
+    .map((image, index) => `      <Foto>${element('NomeArquivo', `Foto ${index + 1}`)}${element('URLArquivo', watermarkedPhotoUrl(image.url, photoBaseUrl, photoVersion))}</Foto>`)
     .join('\n')
   const videos = (property.property_videos ?? [])
     .filter((video) => /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(video.url))

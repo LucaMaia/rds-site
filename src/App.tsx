@@ -626,7 +626,7 @@ function DetailPage() {
       <article className="detail-main">
         <span className="eyebrow gold">{property.type} <span>·</span> {property.neighborhood}, {property.city}</span>
         <h1>{property.title}</h1>
-        <PropertyShare id={property.id} title={property.title} />
+        <PropertyShare id={property.id} title={property.title} cover={images[0]?.url} />
         {property.exclusive && <span className="exclusive-badge" title="Imóvel anunciado com exclusividade pela RDS Imóveis"><BadgeCheck size={16} />Exclusividade</span>}
         <p className="detail-location"><MapPin size={16} />{property.city}, {property.state}</p>
         <div className="detail-specs"><span><BedDouble />{property.bedrooms} quartos</span><span><Bath />{property.bathrooms} banheiros</span><span><Square />{property.total_area ?? '—'} m²</span><span><DoorOpen />{property.parking_spaces} vagas</span></div>

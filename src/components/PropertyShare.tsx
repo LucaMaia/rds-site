@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Link2, Share2 } from 'lucide-react'
+import { photoSetVersion } from '../lib/portalPhotos'
 
 /** Copia o texto mesmo em navegadores sem a API de área de transferência (ex.: app instalado em iPhone antigo). */
 async function copyText(text: string): Promise<boolean> {
@@ -19,8 +20,9 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** Atalhos discretos abaixo do título: copiar o link do imóvel e compartilhar (WhatsApp, etc.). */
-export function PropertyShare({ id, title }: { id: string; title: string }) {
-  const url = `${window.location.origin}/imoveis/${encodeURIComponent(id)}`
+export function PropertyShare({ id, title, cover }: { id: string; title: string; cover?: string }) {
+  // ?f=: o WhatsApp guarda a prévia de cada endereço. Com a marca da foto principal, trocar a capa gera um link novo e a prévia atualiza.
+  const url = `${window.location.origin}/imoveis/${encodeURIComponent(id)}${cover ? `?f=${photoSetVersion([cover]).slice(1)}` : ''}`
   const [copied, setCopied] = useState<'ok' | 'fail' | ''>('')
   const timer = useRef<number | undefined>(undefined)
   const canShare = typeof navigator.share === 'function'

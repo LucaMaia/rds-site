@@ -4,7 +4,7 @@
 import {
   isVrsyncImage, vrsyncFeatures, vrsyncMissingFields, vrsyncType, vrsyncUsesLotArea,
 } from '../../../src/lib/vrsync.ts'
-import { defaultPhotoBaseUrl, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
+import { defaultPhotoBaseUrl, photoSetVersion, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
 
 const photoBaseUrl = Deno.env.get('PHOTO_BASE_URL')?.trim() || defaultPhotoBaseUrl
 
@@ -154,8 +154,9 @@ function listingXml(property: FeedProperty, contact: Contact, siteUrl: string | 
   const video = (property.property_videos ?? [])
     .sort((left, right) => left.display_order - right.display_order)
     .find((item) => /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(item.url))
+  const photoVersion = photoSetVersion(images.map((image) => image.url))
   const media = [
-    ...images.map((image, index) => `<Item medium="image" caption="img${index + 1}"${index === 0 ? ' primary="true"' : ''}>${xmlEscape(watermarkedPhotoUrl(image.url, photoBaseUrl))}</Item>`),
+    ...images.map((image, index) => `<Item medium="image" caption="img${index + 1}"${index === 0 ? ' primary="true"' : ''}>${xmlEscape(watermarkedPhotoUrl(image.url, photoBaseUrl, photoVersion))}</Item>`),
     video ? `<Item medium="video">${xmlEscape(video.url)}</Item>` : '',
   ].join('')
 

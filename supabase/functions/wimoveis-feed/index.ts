@@ -3,7 +3,7 @@
 // estiver no arquivo e despublica o que sair dele. Não há autenticação no fluxo por XML.
 import { wimoveisFeatures, wimoveisMissingFields, wimoveisType } from '../../../src/lib/wimoveis.ts'
 import { wimoveisLocalities } from './localities.ts'
-import { defaultPhotoBaseUrl, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
+import { defaultPhotoBaseUrl, photoSetVersion, watermarkedPhotoUrl } from '../../../src/lib/portalPhotos.ts'
 
 const photoBaseUrl = Deno.env.get('PHOTO_BASE_URL')?.trim() || defaultPhotoBaseUrl
 // Aumente (v3, v4...) sempre que a logo das fotos mudar, para o Wimóveis baixá-las de novo.
@@ -157,11 +157,14 @@ function listingXml(property: FeedProperty, agencyCode: string): string {
     property.purpose !== 'VENDA' && Number(property.rent_price) > 0 ? price(property.rent_price, 'Alquiler') : '',
   ].filter(Boolean)
 
-  const images = (property.property_images ?? [])
+  const photos = (property.property_images ?? [])
     .filter((image) => /^https?:\/\//i.test(image.url))
     .sort((left, right) => left.display_order - right.display_order)
     .slice(0, 50)
-    .map((image) => ['<imagem>', block(1, [cdata('urlImagem', watermarkedPhotoUrl(image.url, photoBaseUrl, photoVersion))]), '</imagem>'].join('\n'))
+  // Versão da logo + marca da ordem das fotos: trocar a ordem ou a capa também gera endereços novos.
+  const version = photoVersion + photoSetVersion(photos.map((image) => image.url))
+  const images = photos
+    .map((image) => ['<imagem>', block(1, [cdata('urlImagem', watermarkedPhotoUrl(image.url, photoBaseUrl, version))]), '</imagem>'].join('\n'))
   const videos = (property.property_videos ?? [])
     .sort((left, right) => left.display_order - right.display_order)
     .map((video) => youtubeId(video.url))

@@ -33,8 +33,8 @@ function text(status: number, message: string) {
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const photoPath = (url.searchParams.get('path') ?? '').replace(/^\/+/, '')
-    // /v2/... é só uma versão no endereço, para o portal baixar a foto de novo (ver portalPhotos.ts).
-    .replace(/^v\d+\//, '')
+    // /v2/..., /o1k9x2a/... ou /v2o1k9x2a/... são só versões no endereço, para o portal baixar a foto de novo (ver portalPhotos.ts).
+    .replace(/^(?:v\d+)?(?:o[0-9a-z]{1,8})?\//, '')
   if (!SAFE_PATH.test(photoPath)) return text(400, 'Caminho de foto inválido.')
 
   const source = await fetch(STORAGE_BASE + photoPath.split('/').map(encodeURIComponent).join('/'))
