@@ -1,7 +1,7 @@
 // Histórico e Tendências: preços ao longo do tempo, pesquisas, visualizações, contatos e oferta x interesse.
 // Os números vêm agregados do banco (src/lib/marketHistory.ts); aqui só há apresentação.
 import { useEffect, useRef, useState } from 'react'
-import { Building2, ChevronDown, Download, Eye, Info, MessageCircle, Ruler, Search, Tag, X } from 'lucide-react'
+import { Building2, ChevronDown, Download, Info, MessageCircle, Search, Tag, X } from 'lucide-react'
 import { MAX_COMPARE, MIN_RATE_VIEWS, MIN_SEARCHES, contactsOf, dayText, demandNames, getHistoryReport, localDay, purposeLabel, sourceNames } from '../lib/marketHistory'
 import type { HistoryFilters, HistoryReport, NamedTotal, RankedProperty } from '../lib/marketHistory'
 import { MIN_SAMPLE, UNKNOWN_REGION, basisForType } from '../lib/marketIntelligence'
@@ -186,10 +186,8 @@ export default function MarketHistory({ statusNames, readOnly, initialRegion }: 
     <div className={loading ? 'mi-results is-loading' : 'mi-results'} aria-busy={loading}>
       <div className="metric-grid mi-grid">
         <Indicator label={`Preço médio de ${kindText}`} icon={<Tag />} value={current?.medio == null ? null : money(current.medio)} hint={current?.medio == null ? `Só ${count(current?.n ?? 0)} com preço; mínimo de ${MIN_SAMPLE}` : `Mediano: ${money(current.mediano!)} · ${count(current.n)} em ${dayText(current.dia)}`} />
-        <Indicator label="Preço médio por m²" icon={<Ruler />} value={current?.m2 == null ? null : perMeter(current.m2)} hint={current?.m2 == null ? `Só ${count(current?.n_m2 ?? 0)} com preço e área; mínimo de ${MIN_SAMPLE}` : `${count(current.n_m2)} · ${basis === 'TERRENO' ? 'área do terreno' : 'área privativa'}`} />
         <Indicator label="Imóveis em oferta" icon={<Building2 />} value={offer ? whole(offer.n) : null} hint={offer ? `Publicados em ${dayText(offer.dia)}` : 'Sem dados neste período'} />
         <Indicator label="Pesquisas no site" icon={<Search />} value={coleta.pesquisas && coleta.pesquisas > report.ate ? null : whole(report.pesquisas.total)} hint={report.pesquisas.regioes[0] ? `Região mais pesquisada: ${report.pesquisas.regioes[0].nome}` : 'Nenhuma com região no período'} />
-        <Indicator label="Visualizações de imóveis" icon={<Eye />} value={coleta.visualizacoes && coleta.visualizacoes > report.ate ? null : whole(report.visualizacoes.total)} hint={report.visualizacoes.antes != null ? `Período anterior: ${whole(report.visualizacoes.antes)}` : report.visualizacoes.total && report.visualizacoes.ranking[0] ? `Mais visto: ${report.visualizacoes.ranking[0].codigo}` : 'Ainda sem período anterior para comparar'} />
         <Indicator label="Contatos" icon={<MessageCircle />} value={coleta.contatos && coleta.contatos > report.ate ? null : whole(general ? contactsOf(general) : 0)} hint={general ? `${general.whatsapp} no WhatsApp e ${general.solicitacoes} pelo formulário` : 'Nenhum no período'} />
       </div>
       <div className="metrics-tabs mh-sections" role="tablist" aria-label="Seções do histórico">{([['precos', 'Preços', 'Preços'], ['procura', 'Procura', 'Procura'], ['imoveis', 'Visualizações e contatos', 'Visitas'], ['oferta', 'Oferta e interesse', 'Oferta']] as Array<[Section, string, string]>).map(([key, label, short]) => <button type="button" role="tab" key={key} aria-label={label} aria-selected={section === key} className={section === key ? 'is-active' : ''} onClick={(event) => { setSection(key); event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest' }) }}><span className="tab-full">{label}</span><span className="tab-short" aria-hidden="true">{short}</span></button>)}</div>

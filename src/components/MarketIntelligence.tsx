@@ -1,7 +1,7 @@
 // Inteligência Imobiliária (entrega 1): filtros, indicadores, gráficos, mapa e comparativo por região.
 // Todos os números vêm prontos do banco (src/lib/marketIntelligence.ts); aqui só há apresentação.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Info, MapPin, Ruler, Tag, TrendingUp, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Info, MapPin, TrendingDown, TrendingUp, X } from 'lucide-react'
 import dfMap from '../data/dfRegioes.json'
 import { MIN_SAMPLE, UNKNOWN_REGION, basisForType, emptyMarketFilters, getMarketReport } from '../lib/marketIntelligence'
 import type { AreaBasis, MarketFilters, MarketGroup, MarketReport, PriceKind } from '../lib/marketIntelligence'
@@ -24,7 +24,10 @@ const typeNames: Record<string, string> = { Apartamento: 'Apartamentos', Casa: '
 export function Segmented<T extends string>({ label, value, options, locked, onChange }: { label: string; value: T; options: Array<[T, string]>; locked?: string; onChange: (value: T) => void }) {
   return <div className="mi-segmented" role="group" aria-label={label}><span>{label}</span><div>
     {options.map(([key, text]) => <button type="button" key={key} aria-pressed={key === value} disabled={Boolean(locked) && key !== value} title={locked && key !== value ? locked : undefined} onClick={() => onChange(key)}>{text}</button>)}
-  </div></div>
+  </div>
+    {/* Versão em lista, usada só onde o CSS pede (celular, para caber numa linha); a outra fica escondida. */}
+    <select className="mi-seg-select" aria-label={label} value={value} disabled={Boolean(locked)} title={locked} onChange={(event) => onChange(event.target.value as T)}>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select>
+  </div>
 }
 
 export function Indicator({ label, icon, value, text, hint }: { label: string; icon: React.ReactNode; value: string | null; text?: boolean; hint: string }) {
@@ -92,14 +95,15 @@ function DistrictMap({ groups, priceKind, basis, onFilter, onHistory }: { groups
   </section>
 }
 
-type SortKey = 'nome' | 'total' | 'preco_medio' | 'preco_min' | 'preco_max' | 'm2_medio'
-const columns: Array<[SortKey, string]> = [['nome', 'Região'], ['total', 'Imóveis'], ['preco_medio', 'Preço médio'], ['preco_min', 'Menor preço'], ['preco_max', 'Maior preço'], ['m2_medio', 'Preço médio por m²']]
+// Lista enxuta: quantos estão disponíveis e a faixa de preço (menor e maior). As médias ficam nos gráficos.
+type SortKey = 'nome' | 'disponiveis' | 'preco_min' | 'preco_max'
+const columns: Array<[SortKey, string]> = [['nome', 'Região'], ['disponiveis', 'Disponíveis'], ['preco_min', 'Menor preço'], ['preco_max', 'Maior preço']]
 const PAGE_SIZE = 10
 
 function RegionTable({ groups, byNeighborhood, basis }: { groups: MarketGroup[]; byNeighborhood: boolean; basis: AreaBasis }) {
-  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'total', desc: true })
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'disponiveis', desc: true })
   const [requestedPage, setPage] = useState(1)
-  const valueOf = (group: MarketGroup) => sort.key === 'nome' ? null : sort.key === 'preco_medio' ? (enoughPrice(group) ? group.preco_medio : null) : sort.key === 'm2_medio' ? (enoughArea(group) ? group.m2_medio : null) : group[sort.key]
+  const valueOf = (group: MarketGroup) => sort.key === 'nome' ? null : group[sort.key]
   const rows = [...groups].sort((left, right) => {
     const byName = nameOf(left).localeCompare(nameOf(right), 'pt-BR')
     if (sort.key === 'nome') return sort.desc ? -byName : byName
@@ -112,8 +116,7 @@ function RegionTable({ groups, byNeighborhood, basis }: { groups: MarketGroup[];
   const highest = ranked.length > 1 ? ranked[0] : null, lowest = ranked.length > 1 ? ranked[ranked.length - 1] : null
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(rows.length / PAGE_SIZE)))
   const change = (key: SortKey, desc: boolean) => { setSort({ key, desc }); setPage(1) }
-  const average = (ok: boolean, text: () => string, used: number) => <>{ok ? text() : <span className="mi-few">Dados insuficientes</span>}<small>{count(used)}</small></>
-  return <section className="admin-panel mi-compare"><div className="panel-heading"><div><h2>Comparativo Regional</h2><p>Preços anunciados. Médias só aparecem com pelo menos {MIN_SAMPLE} imóveis; o m² usa a {basisNames[basis]}.</p></div></div>
+  return <section className="admin-panel mi-compare"><div className="panel-heading"><div><h2>Comparativo Regional</h2><p>Imóveis disponíveis e faixa de preços anunciados. O destaque de maior e menor preço por m² considera regiões com pelo menos {MIN_SAMPLE} imóveis, pela {basisNames[basis]}.</p></div></div>
     {rows.length ? <>
       <div className="mi-mobile-sort"><label>Ordenar por<select value={`${sort.key}:${sort.desc}`} onChange={(event) => { const [key, desc] = event.target.value.split(':'); change(key as SortKey, desc === 'true') }}>
         {columns.flatMap(([key, label]) => key === 'nome' ? [<option key={key} value="nome:false">{label} (A a Z)</option>] : [<option key={`${key}-d`} value={`${key}:true`}>{label} (maior primeiro)</option>, <option key={`${key}-a`} value={`${key}:false`}>{label} (menor primeiro)</option>])}
@@ -122,12 +125,10 @@ function RegionTable({ groups, byNeighborhood, basis }: { groups: MarketGroup[];
       <div className="table-scroll"><table className="property-table stack-on-mobile mi-table"><thead><tr>{columns.map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
         <button type="button" onClick={() => change(key, sort.key === key ? !sort.desc : key !== 'nome')}>{key === 'nome' && byNeighborhood ? 'Bairro' : label}{sort.key === key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}</button></th>)}</tr></thead>
         <tbody>{rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((group) => <tr key={`${group.regiao}|${group.bairro}`}>
-          <td><strong>{nameOf(group)}</strong>{byNeighborhood && <small>{group.regiao}</small>}{group === highest && <em className="mi-tag is-high"><ArrowUp size={11} /> Maior m²</em>}{group === lowest && <em className="mi-tag"><ArrowDown size={11} /> Menor m²</em>}</td>
-          <td data-label="Imóveis">{group.total}<small>{count(group.disponiveis, 'disponível', 'disponíveis')}</small></td>
-          <td data-label="Preço médio">{average(enoughPrice(group), () => money(group.preco_medio!), group.n_preco)}</td>
+          <td><strong>{nameOf(group)}</strong>{byNeighborhood && <small>{group.regiao}</small>}{(group === highest || group === lowest) && <span className={group === highest ? 'mi-badge is-high' : 'mi-badge'}>{group === highest ? <TrendingUp size={13} /> : <TrendingDown size={13} />}<span>{group === highest ? 'Maior' : 'Menor'} preço por m²</span><b>{perMeter(group.m2_medio!)}</b></span>}</td>
+          <td data-label="Disponíveis">{group.disponiveis}</td>
           <td data-label="Menor preço">{group.preco_min == null ? '—' : money(group.preco_min)}</td>
           <td data-label="Maior preço">{group.preco_max == null ? '—' : money(group.preco_max)}</td>
-          <td data-label="Preço médio por m²">{average(enoughArea(group), () => perMeter(group.m2_medio!), group.n_m2)}</td>
         </tr>)}</tbody></table></div>
       {rows.length > PAGE_SIZE && <ListPagination total={rows.length} page={page} pageSize={PAGE_SIZE} unit={byNeighborhood ? 'bairros' : 'regiões'} onPage={setPage} />}
     </> : <p className="mi-empty"><Info size={16} />Nenhuma região para comparar com estes filtros.</p>}
@@ -221,8 +222,6 @@ export default function MarketIntelligence({ statusNames, onHistory }: { statusN
         <div className="metric-grid mi-grid">
           <Indicator label="Total de imóveis" icon={<Building2 />} value={String(geral.total)} hint="Cadastrados que atendem aos filtros" />
           <Indicator label="Imóveis disponíveis" icon={<Check />} value={String(geral.disponiveis)} hint="Publicados, em oferta agora" />
-          <Indicator label={`Preço médio de ${kindText}`} icon={<Tag />} value={geral.n_preco >= MIN_SAMPLE ? money(geral.preco_medio!) : null} hint={geral.n_preco >= MIN_SAMPLE ? `${count(geral.n_preco)} ${scope} · metade custa até ${money(geral.preco_mediano!)}` : `Só ${count(geral.n_preco)} com preço de ${kindText}; mínimo de ${MIN_SAMPLE}`} />
-          <Indicator label="Preço médio por m²" icon={<Ruler />} value={geral.n_m2 >= MIN_SAMPLE ? perMeter(geral.m2_medio!) : null} hint={geral.n_m2 >= MIN_SAMPLE ? `${count(geral.n_m2)} · ${kindText}, pela ${basisNames[basis]}` : `Só ${count(geral.n_m2)} com preço e área; mínimo de ${MIN_SAMPLE}`} />
           <Indicator label="Região com maior oferta" icon={<MapPin />} text value={topOffer.length ? topOffer.slice(0, 2).map((group) => group.regiao).join(' e ') + (topOffer.length > 2 ? ` e mais ${topOffer.length - 2}` : '') : null} hint={topOffer.length ? `${count(offerMax, 'imóvel disponível', 'imóveis disponíveis')}${topOffer.length > 1 ? ' em cada uma' : ''}` : 'Nenhum imóvel disponível no recorte'} />
           <Indicator label="Região com maior preço por m²" icon={<TrendingUp />} text value={topArea?.regiao ?? null} hint={topArea ? `${perMeter(topArea.m2_medio!)} · ${count(topArea.n_m2)}` : `Nenhuma região com ${MIN_SAMPLE} imóveis ou mais no cálculo`} />
         </div>
