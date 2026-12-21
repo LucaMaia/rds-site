@@ -35,8 +35,8 @@ export default function OwnerTrackingPage() {
   const header = <header className="ot-header"><Link to="/" className="ot-brand" aria-label="RDS Imóveis, início"><SiteLogo /></Link><span>Acompanhamento do imóvel</span></header>
   if (state === 'loading') return <main className="pt-root ot-page">{header}<div className="ot-message"><span className="spinner" />Carregando o acompanhamento...</div></main>
   if (state !== 'ready' || !data) return <main className="pt-root ot-page">{header}<div className="ot-message ot-card"><LinkIcon size={26} />
-    <h1>{state === 'invalid' ? 'Link indisponível' : 'Não foi possível carregar'}</h1>
-    <p>{state === 'invalid' ? 'Este link de acompanhamento não existe mais ou foi substituído por um novo. Peça o link atualizado à equipe RDS Imóveis.' : 'Verifique sua conexão e tente de novo.'}</p>
+    <h1>{state === 'invalid' ? 'Acompanhamento encerrado' : 'Não foi possível carregar'}</h1>
+    <p>{state === 'invalid' ? 'Este imóvel não está mais cadastrado na RDS Imóveis ou o endereço está incompleto. Em caso de dúvida, fale com a equipe.' : 'Verifique sua conexão e tente de novo.'}</p>
     {state === 'error' && <button type="button" className="button button-dark" onClick={load}><RefreshCw size={15} /> Tentar de novo</button>}</div></main>
 
   const property = data.imovel

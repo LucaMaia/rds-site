@@ -969,7 +969,7 @@ export default function AdminPage() {
     catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível atualizar o status.') }
   }
   async function removeProperty(property: Property) {
-    if (!await confirmAction({ title: 'Excluir imóvel?', message: <><p>Você tem certeza que quer excluir este imóvel?</p><p><strong>{property.code}</strong> · {property.title}</p><p>Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Excluir imóvel' })) return
+    if (!await confirmAction({ title: 'Excluir imóvel?', message: <><p>Você tem certeza que quer excluir este imóvel?</p><p><strong>{property.code}</strong> · {property.title}</p><p>O link de acompanhamento do proprietário também deixa de funcionar. Essa ação não pode ser desfeita.</p></>, confirmLabel: 'Excluir imóvel' })) return
     try { await deleteProperty(property.id); await refreshData() }
     catch (reason) { setDataError(reason instanceof Error ? reason.message : 'Não foi possível excluir o imóvel.') }
   }

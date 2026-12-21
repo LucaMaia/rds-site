@@ -1,6 +1,6 @@
 // Central de Acompanhamento (painel): só para administradores com edição. O banco confere a permissão de novo em cada chamada.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CalendarCheck, Check, Copy, ExternalLink, FileText, Handshake, History, LayoutGrid, Link2, Pencil, Plus, RefreshCw, Share2, Trash2, Unlink, BarChart3, Globe } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, Check, Copy, ExternalLink, FileText, Handshake, History, LayoutGrid, Link2, Pencil, Plus, Share2, Trash2, BarChart3, Globe } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import { AdminModal } from './AdminModal'
 import { TrackingChart, TrackingKpis, TrackingPortals, TrackingTimeline, numberText } from './TrackingShared'
@@ -8,7 +8,7 @@ import { localDay } from '../lib/marketHistory'
 import { statusNames } from '../shared'
 import {
   daysSince, dateText, deleteProposal, deleteVisit, generateOwnerLink, getAdminTracking, getOwnerLink, getTrackingLog, listProposals, listVisits,
-  ownerLinkUrl, proposalMoney, revokeOwnerLink, saveProposal, saveVisit, type AdminTracking, type OwnerLink, type Proposal, type ProposalInput, type TrackingLogEntry, type Visit, type VisitInput,
+  ownerLinkUrl, proposalMoney, saveProposal, saveVisit, type AdminTracking, type OwnerLink, type Proposal, type ProposalInput, type TrackingLogEntry, type Visit, type VisitInput,
 } from '../lib/propertyTracking'
 
 type Tab = 'resumo' | 'propostas' | 'visitas' | 'metricas' | 'portais' | 'historico'
@@ -20,7 +20,7 @@ const interactionNames = { whatsapp_click: 'Clique no WhatsApp', contact_receive
 const recordNames = { proposta: 'Proposta', visita: 'Visita', link: 'Link do proprietário' }
 const actionNames = { criado: 'registrada', alterado: 'alterada', excluido: 'excluída', revogado: 'revogado' }
 
-/** canManage = administrador com edição: exclui propostas e visitas e gera, renova ou revoga o link.
+/** canManage = administrador com edição: exclui propostas e visitas e gera o link, se faltar.
  *  O consultor (canManage false) vê tudo, cadastra e edita propostas e visitas e copia o link. O banco aplica as mesmas regras. */
 export default function PropertyTracking({ propertyId, onBack, onEdit, onView, canManage }: { propertyId: string; onBack: () => void; onEdit?: () => void; onView?: () => void; canManage: boolean }) {
   const [tab, setTab] = useState<Tab>('resumo')
@@ -81,8 +81,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit, onView, c
       <TrackingKpis numbers={data.numeros} />
       <div className="pt-kpis pt-kpis-small"><div className="pt-kpi"><span className="pt-kpi-label">Propostas</span><strong>{proposals.length}</strong></div><div className="pt-kpi"><span className="pt-kpi-label">Visitas</span><strong>{visits.length}</strong></div></div>
       <ShareCard link={link} busy={busy} copied={copied} canManage={canManage}
-        onGenerate={() => void run(() => generateOwnerLink(propertyId), link ? 'Link renovado: o anterior parou de funcionar.' : 'Link criado. Copie e envie ao proprietário.')}
-        onRevoke={async () => { if (await confirmAction({ title: 'Revogar o link?', message: 'O proprietário deixa de conseguir abrir o acompanhamento por este link.', confirmLabel: 'Revogar', tone: 'danger' })) void run(() => revokeOwnerLink(propertyId), 'Link revogado.') }}
+        onGenerate={() => void run(() => generateOwnerLink(propertyId), 'Link criado. Copie e envie ao proprietário.')}
         onCopy={async () => { if (!link) return; try { await navigator.clipboard.writeText(ownerLinkUrl(link.token)); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { setError('Não foi possível copiar. Selecione o link e copie manualmente.') } }} />
     </>}
 
@@ -138,13 +137,13 @@ export default function PropertyTracking({ propertyId, onBack, onEdit, onView, c
   </section>
 }
 
-function ShareCard({ link, busy, copied, canManage, onGenerate, onRevoke, onCopy }: { link: OwnerLink | null; busy: boolean; copied: boolean; canManage: boolean; onGenerate: () => void; onRevoke: () => void; onCopy: () => void }) {
+function ShareCard({ link, busy, copied, canManage, onGenerate, onCopy }: { link: OwnerLink | null; busy: boolean; copied: boolean; canManage: boolean; onGenerate: () => void; onCopy: () => void }) {
   return <div className="admin-panel pt-panel pt-share">
-    <div className="pt-panel-head"><div><h2><Share2 size={18} /> Compartilhar acompanhamento</h2><p>Link individual para o proprietário, sem senha e só para consulta: mostra fotos, números, datas de propostas e visitas e os portais. Nunca mostra nomes, contatos ou observações.</p></div></div>
+    <div className="pt-panel-head"><div><h2><Share2 size={18} /> Compartilhar acompanhamento</h2><p>Link individual para o proprietário, sem senha e só para consulta: mostra fotos, números, datas de propostas e visitas e os portais. Nunca mostra nomes, contatos ou observações. Vale enquanto o imóvel estiver cadastrado, mesmo pausado, vendido ou alugado, e deixa de existir quando o imóvel é excluído.</p></div></div>
     {link ? <>
       <div className="pt-share-link"><input readOnly value={ownerLinkUrl(link.token)} onFocus={(event) => event.target.select()} aria-label="Link do proprietário" /><button type="button" className="button button-dark" onClick={onCopy}>{copied ? <><Check size={15} /> Copiado</> : <><Copy size={15} /> Copiar link</>}</button></div>
       <p className="pt-share-meta">Criado em {dateText(link.criado_em)} · aberto {link.acessos} {link.acessos === 1 ? 'vez' : 'vezes'}{link.ultimo_acesso_em ? ` · último acesso em ${dateText(link.ultimo_acesso_em)}` : ''}</p>
-      <div className="pt-share-actions"><a className="button button-light" href={ownerLinkUrl(link.token)} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Ver como o proprietário</a>{canManage && <><button type="button" className="button button-light" disabled={busy} onClick={onGenerate}><RefreshCw size={15} /> Renovar link</button><button type="button" className="button button-light pt-danger" disabled={busy} onClick={onRevoke}><Unlink size={15} /> Revogar</button></>}</div>
+      <div className="pt-share-actions"><a className="button button-light" href={ownerLinkUrl(link.token)} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Ver como o proprietário</a></div>
     </> : canManage ? <button type="button" className="button button-dark" disabled={busy} onClick={onGenerate}><Link2 size={15} /> Gerar link do proprietário</button> : <p className="pt-empty"><Link2 size={16} />Este imóvel está sem link ativo. Peça a um administrador para gerar um novo.</p>}
   </div>
 }

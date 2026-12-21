@@ -396,7 +396,6 @@ export interface Database {
       acompanhamento_admin: { Args: { p_imovel: string; p_de: string | null; p_ate: string | null }; Returns: unknown }
       acompanhamento_proprietario: { Args: { p_token: string }; Returns: unknown }
       gerar_link_acompanhamento: { Args: { p_imovel: string }; Returns: unknown }
-      revogar_link_acompanhamento: { Args: { p_imovel: string }; Returns: undefined }
       inteligencia_imobiliaria: {
         Args: {
           p_regiao?: string | null

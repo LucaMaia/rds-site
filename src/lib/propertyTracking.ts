@@ -49,7 +49,7 @@ export async function getAdminTracking(propertyId: string, from?: string, to?: s
   return data as AdminTracking
 }
 
-/** Visão do proprietário (sem conta). Devolve null para link inválido ou revogado. */
+/** Visão do proprietário (sem conta). Devolve null para link inválido ou de imóvel excluído. */
 export async function getOwnerTracking(token: string): Promise<OwnerTracking | null> {
   const { data, error } = await client().rpc('acompanhamento_proprietario', { p_token: token })
   if (error) fail(error)
@@ -97,13 +97,9 @@ export async function getOwnerLink(propertyId: string): Promise<OwnerLink | null
   if (error) fail(error)
   return (data as OwnerLink | null) ?? null
 }
-/** Cria um link novo; se já havia um, o anterior para de funcionar. */
+/** Cria o link se o imóvel ainda não tiver um. O link só deixa de existir quando o imóvel é excluído. */
 export async function generateOwnerLink(propertyId: string): Promise<void> {
   const { error } = await client().rpc('gerar_link_acompanhamento', { p_imovel: propertyId })
-  if (error) fail(error)
-}
-export async function revokeOwnerLink(propertyId: string): Promise<void> {
-  const { error } = await client().rpc('revogar_link_acompanhamento', { p_imovel: propertyId })
   if (error) fail(error)
 }
 export const ownerLinkUrl = (token: string) => `${window.location.origin}/acompanhamento/${token}`

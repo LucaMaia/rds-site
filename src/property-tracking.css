@@ -44,7 +44,6 @@
 .pt-share-meta{margin:8px 0 12px;font-size:12px;color:var(--pt-muted)}
 .pt-share-actions{display:flex;flex-wrap:wrap;gap:8px}
 .pt-share-actions .button,.pt-share-link .button,.pt-panel>.button,.pt-form-actions .button,.pt-heading-actions .button,.ot-message .button{display:inline-flex;align-items:center;gap:7px;border-radius:999px}
-.pt-danger{color:#a2402f!important}
 .pt-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .pt-filters label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--pt-muted)}
 .pt-filters input{height:40px;padding:0 10px;border:1px solid var(--pt-line);border-radius:8px;background:#fff;color:var(--pt-ink)}
