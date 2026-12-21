@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bath, BedDouble, Build
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { PropertyShare } from './components/PropertyShare'
 import { getAdminProperties, getPublicProperties, getSiteSettings, sendPropertyInquiry, trackPropertyWhatsAppClick } from './lib/data'
-import { currency, whatsappContactUrl, whatsappUrl, youtubeEmbed } from './lib/format'
+import { currency, whatsappContactUrl, whatsappUrl, youtubeEmbed, youtubeReferrerPolicy } from './lib/format'
 import { ConfirmDialogHost } from './components/ConfirmDialog'
 import { captureVisitOrigin } from './lib/visitOrigin'
 import { recordPropertyView, recordSearch } from './lib/siteEvents'
@@ -681,7 +681,7 @@ function DetailPage() {
         {(property.owner_name || property.owner_phone) && <div className="detail-section"><h2>Dados do proprietário</h2><div className="detail-facts">{property.owner_name && <div><span>Nome</span><strong>{property.owner_name}</strong></div>}{property.owner_phone && <div><span>Telefone</span><strong><a href={`tel:${property.owner_phone.replace(/[^\d+]/g, '')}`}>{property.owner_phone}</a></strong></div>}</div></div>}
         {!!otherFeatures.length && <div className="detail-section"><h2>Outros diferenciais</h2><div className="feature-tags">{otherFeatures.map((feature) => <span key={feature}><Check size={14} />{feature}</span>)}</div></div>}
         {detailFeatureGroups.map((group) => <div className="detail-section" key={group.label}><h2>{group.label}</h2><div className="feature-tags">{group.items.map((feature) => <span key={feature}><Check size={14} />{feature}</span>)}</div></div>)}
-        {hasVideo && <div className="detail-section" id="video-do-imovel"><h2>Conheça por vídeo</h2><div className="video-grid">{(property.property_videos ?? []).map((video) => { const embed = youtubeEmbed(video.url); return embed ? <iframe key={video.id} src={embed} title={`Vídeo de ${property.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen /> : null })}</div></div>}
+        {hasVideo && <div className="detail-section" id="video-do-imovel"><h2>Conheça por vídeo</h2><div className="video-grid">{(property.property_videos ?? []).map((video) => { const embed = youtubeEmbed(video.url); return embed ? <iframe key={video.id} src={embed} title={`Vídeo de ${property.title}`} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerPolicy={youtubeReferrerPolicy} allowFullScreen /> : null })}</div></div>}
         {!!property.property_links?.length && <div className="detail-section"><h2>Saiba mais</h2><div className="external-links">{property.property_links.filter((link) => link.is_public).map((link) => <a key={link.id} href={link.url} target="_blank" rel="noreferrer">{link.image_url ? <img src={link.image_url} alt="" /> : <ArrowUpRight size={16} />}{link.name}</a>)}</div></div>}
       </article>
       <aside className="contact-card">

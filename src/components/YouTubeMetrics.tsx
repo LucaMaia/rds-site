@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, Eye, MessageCircle, MessageSquare, PlaySquare, ThumbsDown, ThumbsUp, Trophy, Users, Youtube } from 'lucide-react'
 import type { Property, SocialMediaItem } from '../types'
+import { youtubeReferrerPolicy } from '../lib/format'
 import { FilterBox } from './FilterBox'
 import { PropertySearchFields, emptyPropertySearch, hasPropertySearch, matchesPropertySearch, regionOptions, type PropertySearch } from './PropertySearchFields'
 import { Kpi, ListPagination, ProfileSelect, SyncBar, formatNumber, periodOptions, periodStart } from './MetricsShared'
@@ -269,7 +270,7 @@ function YouTubeMetricsDetail({ row, onBack, syncBar, error }: { row: Row; onBac
     {error && <div className="admin-alert error-alert">{error}</div>}
 
     <div className="admin-panel ytm-video">
-      {metrics?.available ? <div className="ytm-embed"><iframe src={`https://www.youtube-nocookie.com/embed/${row.videoId}`} title={metrics.title ?? 'Vídeo do imóvel'} allow="encrypted-media; picture-in-picture" allowFullScreen loading="lazy" /></div> : null}
+      {metrics?.available ? <div className="ytm-embed"><iframe src={`https://www.youtube-nocookie.com/embed/${row.videoId}`} title={metrics.title ?? 'Vídeo do imóvel'} allow="encrypted-media; picture-in-picture" referrerPolicy={youtubeReferrerPolicy} allowFullScreen loading="lazy" /></div> : null}
       <div className="ytm-video-info">
         <span className={`ytm-badge is-${state.tone}`}>{state.label}</span>
         <h2>{metrics?.title ?? 'Vídeo do YouTube'}</h2>

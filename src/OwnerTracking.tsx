@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CalendarDays, Play, Youtube, ChevronLeft, ChevronRight, Clock, Handshake, CalendarCheck, Globe, LinkIcon, MapPin, RefreshCw } from 'lucide-react'
 import { SiteLogo, imageFallback, statusNames } from './shared'
-import { currency } from './lib/format'
+import { currency, youtubeReferrerPolicy } from './lib/format'
 import { daysSince, dateText, getOwnerTracking, proposalMoney, type OwnerTracking } from './lib/propertyTracking'
 import { TrackingChart, TrackingKpis, TrackingPortals, TrackingTimeline } from './components/TrackingShared'
 
@@ -82,7 +82,7 @@ export default function OwnerTrackingPage() {
     <section className="ot-section"><div className="ot-card"><h3><Globe size={18} /> Portais de publicação</h3><TrackingPortals property={property} /></div></section>
 
     {videos.length > 0 && <section className="ot-section" id="video-do-imovel"><div className="ot-card"><h3><Youtube size={18} /> {videos.length > 1 ? 'Vídeos do imóvel' : 'Vídeo do imóvel'}</h3>
-      <div className="ot-videos">{videos.map((video) => <iframe key={video.video_id} src={`https://www.youtube-nocookie.com/embed/${video.video_id}`} title={video.titulo || `Vídeo de ${property.title}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />)}</div></div></section>}
+      <div className="ot-videos">{videos.map((video) => <iframe key={video.video_id} src={`https://www.youtube-nocookie.com/embed/${video.video_id}`} title={video.titulo || `Vídeo de ${property.title}`} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" referrerPolicy={youtubeReferrerPolicy} allowFullScreen />)}</div></div></section>}
 
     <footer className="ot-footer"><SiteLogo /><p>Informações atualizadas em {new Date(data.gerado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}. Visualizações contadas pelo site da RDS Imóveis; números do YouTube conforme a última atualização. Dúvidas? Fale com a equipe RDS Imóveis.</p></footer>
   </main>

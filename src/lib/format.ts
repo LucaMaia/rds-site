@@ -26,6 +26,13 @@ export function whatsappContactUrl(phone: string): string {
   return `https://wa.me/${normalized}?text=${encodeURIComponent('Olá! Gostaria de conhecer os imóveis disponíveis.')}`
 }
 
+/**
+ * O YouTube só toca o vídeo incorporado se souber qual site o exibe; sem isso mostra "Erro 153".
+ * Todo <iframe> do YouTube usa este valor: envia só o domínio, nunca o endereço da página
+ * (o link do proprietário é secreto), e vale mesmo que a página tenha uma regra mais restrita.
+ */
+export const youtubeReferrerPolicy = 'strict-origin'
+
 export function youtubeEmbed(url: string): string | null {
   try {
     const parsed = new URL(url)
