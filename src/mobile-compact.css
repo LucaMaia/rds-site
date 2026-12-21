@@ -469,6 +469,9 @@
   .premium-stat strong{font-size:24px}
   .premium-stat>span{font-size:11px;letter-spacing:0;line-height:1.25;text-transform:none}
   .premium-stats-wrap+.featured-section{padding:26px 0 30px}
+  /* No carrossel, o card já entra inteiro ao passar para o lado: a animação de entrada
+     o deslocava 28px para baixo e deixava o trilho rolar na vertical, cortando a foto. */
+  .motion-ready .property-carousel-track>.property-card[data-reveal]{opacity:1;translate:none;transition:none}
   .property-carousel-track .card-photo-wrap{height:190px}
   .property-carousel-track :is(.featured-label,.exclusive-label,.card-code,.card-copy>.eyebrow){font-size:11px;letter-spacing:.04em}
   .property-card .card-copy{padding:12px 14px}

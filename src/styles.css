@@ -180,7 +180,7 @@ h1,h2,h3,p{margin-top:0}
 .carousel-arrow{width:31px;height:31px;display:grid;place-items:center;border:1px solid #e6e4dd;border-radius:50%;background:white;color:#44453e;transition:background .2s,color .2s,border-color .2s}
 .carousel-arrow:hover:not(:disabled){background:#292a25;border-color:#292a25;color:white}
 .carousel-arrow:disabled{opacity:.38;cursor:not-allowed}
-.property-carousel-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;cursor:grab}
+.property-carousel-track{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;cursor:grab}
 .property-carousel-track::-webkit-scrollbar{display:none}
 .property-carousel-track:active{cursor:grabbing}
 .property-carousel-track>.property-card{flex:0 0 calc((100% - 32px)/3);scroll-snap-align:start;scroll-snap-stop:always}
@@ -630,7 +630,7 @@ h1,h2,h3,p{margin-top:0}
   .property-carousel-track>.property-card{flex-basis:100%}
   .property-carousel-track .card-photo-wrap{height:230px}
   .results-desktop-grid .carousel-controls{display:flex}
-  .results-desktop-grid .property-carousel-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;cursor:grab}
+  .results-desktop-grid .property-carousel-track{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;cursor:grab}
   .results-desktop-grid .property-carousel-track>.property-card{flex:0 0 100%;width:100%}
   .detail-page{width:calc(100% - 34px);padding:21px 0 55px}
   .gallery{height:auto;display:flex;flex-direction:column;gap:7px}
