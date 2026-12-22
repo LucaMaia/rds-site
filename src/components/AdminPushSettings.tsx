@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff, Check, ChevronDown, LoaderCircle, Mail, MessageCircle } from 'lucide-react'
+import { Bell, BellOff, Check, ChevronDown, LoaderCircle, Mail, MessageCircle, Volume2, VolumeX } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { isAlarmMuted, setAlarmMuted } from '../lib/alarmSound'
 
 type PushState = 'checking' | 'enabled' | 'disabled' | 'blocked' | 'unsupported'
 type PushResponse = { publicKey?: string }
@@ -59,6 +60,7 @@ async function activeServiceWorker(): Promise<ServiceWorkerRegistration> {
 
 export function AdminPushSettings() {
   const [state, setState] = useState<PushState>('checking')
+  const [muted, setMuted] = useState(isAlarmMuted)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -146,7 +148,7 @@ export function AdminPushSettings() {
   }
   const stateDescription: Record<PushState, string> = {
     checking: 'Verificando se este aparelho já está inscrito para receber avisos.',
-    enabled: 'Este aparelho receberá avisos de novos contatos e cliques no WhatsApp.',
+    enabled: 'Este aparelho receberá avisos de novos contatos e cliques no WhatsApp. Com o painel aberto, cada aviso toca um alarme; toque na tela para silenciar. No iPhone, deixe Sons ligado em Ajustes → Notificações → RDS.',
     disabled: 'Ative as notificações para acompanhar novos contatos e cliques no WhatsApp.',
     blocked: 'A permissão foi bloqueada pelo navegador. Altere-a nas configurações do navegador para ativar.',
     unsupported: 'Este navegador não oferece notificações push. Abra o app instalado em um navegador compatível.',
@@ -184,6 +186,10 @@ export function AdminPushSettings() {
             {busy ? <LoaderCircle className="admin-push-spinner" size={16} /> : state === 'enabled' ? <BellOff size={16} /> : <Bell size={16} />}
             {busy ? 'Salvando preferência…' : state === 'enabled' ? 'Desativar neste aparelho' : 'Ativar notificações'}
           </button>}
+        {state === 'enabled' && <button type="button" className="button button-light admin-push-toggle" aria-pressed={muted} onClick={() => { setAlarmMuted(!muted); setMuted(!muted) }}>
+          {muted ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          {muted ? 'Ligar alarme' : 'Silenciar alarme'}
+        </button>}
         <p className="admin-push-footnote">
           {state === 'enabled' && !busy && <Check size={14} aria-hidden="true" />}
           Somente administradores recebem avisos. A ativação é feita separadamente em cada aparelho.

@@ -62,19 +62,40 @@ self.addEventListener('push', (event) => {
   const tag = typeof message.tag === 'string' ? message.tag : 'rds-admin-notification'
   const target = notificationTarget(message.url)
   const image = notificationImage(message.image)
-  event.waitUntil(self.registration.showNotification(title, {
-    body,
-    icon: image ?? '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    ...(image ? { image } : {}),
-    tag,
-    data: { url: target.href },
-  }))
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, {
+      body,
+      icon: image ?? '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      ...(image ? { image } : {}),
+      tag,
+      renotify: true,
+      // Som e vibração do aparelho; no computador e no Android fica na tela até ser tocada.
+      silent: false,
+      vibrate: [300, 150, 300, 150, 600],
+      requireInteraction: true,
+      data: { url: target.href },
+    })
+    // Painel aberto na tela: toca o alarme do próprio app.
+    await messageWindows({ type: 'rds-alarme', title })
+  })())
+})
+
+function messageWindows(message) {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+    for (const windowClient of windows) windowClient.postMessage(message)
+  })
+}
+
+self.addEventListener('notificationclose', (event) => {
+  event.waitUntil(messageWindows({ type: 'rds-silenciar' }))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const target = notificationTarget(event.notification.data?.url)
+  // Tocou na notificação (mesmo na tela bloqueada): silencia o alarme do app.
+  event.waitUntil(messageWindows({ type: 'rds-silenciar' }))
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
     for (const windowClient of windows) {
       if (new URL(windowClient.url).origin !== self.location.origin) continue

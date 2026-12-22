@@ -24,6 +24,7 @@ import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { PublicationHistory } from './components/Instagram'
 import { AdminPushSettings } from './components/AdminPushSettings'
+import { listenForAlarms } from './lib/alarmSound'
 import { YouTubeMetrics } from './components/YouTubeMetrics'
 import { InstagramMetrics } from './components/InstagramMetrics'
 import { MetricsTabs } from './components/MetricsShared'
@@ -700,6 +701,8 @@ function takeListState(): { filter?: Record<string, string>; page?: number; repo
 export default function AdminPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
+  // Notificação chegou com o painel aberto: toca o alarme (toque na tela silencia).
+  useEffect(() => listenForAlarms(), [])
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const authUserId = useRef<string | null>(null)
   const [authorized, setAuthorized] = useState(false)
