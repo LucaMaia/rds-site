@@ -1300,7 +1300,7 @@ export default function AdminPage() {
     ...(readOnly ? [] : [navItem('overview', 'Visão geral', <LayoutDashboard size={19} />, { short: 'Início' })]),
     navItem('properties', 'Todos os imóveis', <Home size={19} />, { short: 'Imóveis', badge: properties.length }),
     ...(readOnly ? [] : [navItem('editor', 'Cadastrar imóvel', <Plus size={19} />, { short: 'Cadastrar' })]),
-    navItem('emails', 'E-mails enviados', <Mail size={19} />, { short: 'E-mails' }),
+    navItem('emails', 'E-mails recebidos', <Mail size={19} />, { short: 'E-mails' }),
     navItem('whatsapp', 'Cliques no WhatsApp', <MessageCircle size={19} />),
     navItem('portals', 'Portais', <Globe size={19} />),
     ...(readOnly ? [] : [navItem('team', 'Captadores e corretores', <Users size={19} />)]),
@@ -1315,7 +1315,7 @@ export default function AdminPage() {
       {!readOnly && <button className={view === 'overview' ? 'side-link active' : 'side-link'} onClick={() => changeView('overview')}><LayoutDashboard size={17} /> Visão geral</button>}
       <button className={view === 'properties' ? 'side-link active' : 'side-link'} onClick={() => changeView('properties')}><Home size={17} /> Todos os imóveis<span className="side-count">{properties.length}</span></button>
       {!readOnly && <button className={view === 'editor' ? 'side-link active' : 'side-link'} onClick={() => changeView('editor')}><Plus size={17} /> Cadastrar imóvel</button>}
-      <button className={view === 'emails' ? 'side-link active' : 'side-link'} onClick={() => changeView('emails')}><Mail size={17} /> E-mails enviados</button>
+      <button className={view === 'emails' ? 'side-link active' : 'side-link'} onClick={() => changeView('emails')}><Mail size={17} /> E-mails recebidos</button>
       <button className={view === 'whatsapp' ? 'side-link active' : 'side-link'} onClick={() => changeView('whatsapp')}><MessageCircle size={17} /> Cliques no WhatsApp</button>
       <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>
       {!readOnly && <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>}
@@ -1325,12 +1325,12 @@ export default function AdminPage() {
       {!readOnly && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
     </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{readOnly ? 'Consulta (somente leitura)' : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
-      <header className="admin-topbar"><Link className="topbar-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails enviados' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'tracking' ? 'Acompanhamento' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'instagram' ? 'Métricas / Instagram' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button><button type="button" className="topbar-menu" aria-label="Abrir menu do painel" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}><Menu size={20} /></button></header>
+      <header className="admin-topbar"><Link className="topbar-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails recebidos' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'tracking' ? 'Acompanhamento' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'instagram' ? 'Métricas / Instagram' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button><button type="button" className="topbar-menu" aria-label="Abrir menu do painel" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)}><Menu size={20} /></button></header>
       <div className="admin-content">
         {dataError && <div className="admin-alert error-alert">{dataError}<button onClick={() => setDataError('')} aria-label="Fechar"><X size={15} /></button></div>}
         {loadingData && <div className="admin-loading-inline"><span className="spinner" />Atualizando dados...</div>}
         {view === 'emails' && <section className="interaction-report-section">
-          <div className="admin-page-heading"><div><span className="eyebrow gold">INTERESSADOS POR IMÓVEL</span><h1>E-mails enviados</h1><p>Filtre e exporte os e-mails aceitos pelo serviço de envio.</p></div></div>
+          <div className="admin-page-heading"><div><span className="eyebrow gold">INTERESSADOS POR IMÓVEL</span><h1>E-mails recebidos</h1><p>Filtre e exporte os e-mails recebidos pelo formulário do site.</p></div></div>
           <div className="admin-panel report-filter-panel interaction-filter-panel interaction-report-card">
             <FilterBox activeCount={[emailFilters.regions.length, emailFilters.from, emailFilters.to].filter(Boolean).length}>{(closeFilters) => <>
             <div className="interaction-filter-fields">
@@ -1384,7 +1384,7 @@ export default function AdminPage() {
                   new Date(interaction.occurred_at).toLocaleString('pt-BR'),
                 ]),
               ]
-              downloadCsv('relatorio-emails-enviados.csv', rows)
+              downloadCsv('relatorio-emails-recebidos.csv', rows)
             }}><ArrowDown size={15} /> CSV</button></div></div>
             {emailInteractionsLoading && <div className="admin-loading-inline"><span className="spinner" />Carregando e-mails...</div>}
             <ul className="interaction-list">

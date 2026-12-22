@@ -867,7 +867,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .portal-expand{min-height:38px;padding:8px 12px}
 }
 
-/* E-mails enviados e Cliques no WhatsApp */
+/* E-mails recebidos e Cliques no WhatsApp */
 .interaction-report-section{gap:18px}
 .admin-panel.interaction-filter-panel{margin-bottom:0;padding-top:16px}
 .interaction-filter-note{padding-bottom:16px;color:#9a9b94}
