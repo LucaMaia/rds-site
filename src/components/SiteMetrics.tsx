@@ -1,10 +1,10 @@
 // Métricas / Site: quantas pessoas entram no site, por onde chegam, o que olham e o caminho de cada visita.
 // Dados de public.eventos_site, lidos pela função metricas_site (supabase/migrations/20261225120000_metricas_site.sql).
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, ArrowRight, Clock, Eye, Globe, Home, MessageCircle, MousePointerClick, RefreshCw, Smartphone, UserPlus, Users } from 'lucide-react'
+import { Activity, Globe, Home, Mail, MessageCircle, Monitor, RefreshCw, Route, Smartphone, Tablet, Trophy, UserPlus } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Property } from '../types'
-import { Kpi, formatNumber } from './MetricsShared'
+import { formatNumber } from './MetricsShared'
 
 interface SiteVisitPage { pagina: string; caminho: string; imovel_id: string | null; em: string }
 interface SiteVisit { sessao: string; inicio: string; fim: string; origem: string | null; dispositivo: string | null; equipe: boolean; novo: boolean; paginas: SiteVisitPage[] }
@@ -21,7 +21,7 @@ interface SiteMetricsData {
   ultimas_visitas: SiteVisit[]
 }
 
-const PERIODS: Array<[string, string]> = [['hoje', 'Hoje'], ['7', 'Últimos 7 dias'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias'], ['365', 'Último ano']]
+const PERIODS: Array<[string, string]> = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['365', '1 ano']]
 const pageNames: Record<string, string> = { inicio: 'Página inicial', resultados: 'Busca de imóveis', imovel: 'Página de imóvel', privacidade: 'Privacidade', acompanhamento: 'Acompanhamento do proprietário', outra: 'Outra página' }
 const originNames: Record<string, string> = { direto: 'Direto (digitou ou favorito)', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', youtube: 'YouTube', 'outro-site': 'Outro site' }
 const deviceNames: Record<string, string> = { celular: 'Celular', computador: 'Computador', tablet: 'Tablet', desconhecido: 'Não identificado' }
@@ -39,7 +39,7 @@ const duration = (seconds: number | null | undefined) => {
   if (seconds == null) return '—'
   if (seconds < 60) return `${Math.round(seconds)} s`
   const minutes = Math.floor(seconds / 60)
-  return minutes < 60 ? `${minutes} min ${Math.round(seconds % 60)} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 const time = (value: string) => new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const dayLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
@@ -53,14 +53,15 @@ const sinceLabel = (value: string) => {
 }
 
 function Bars({ rows, names, empty }: { rows: Array<[string, number]>; names?: Record<string, string>; empty: string }) {
-  const max = Math.max(1, ...rows.map(([, value]) => value))
   const total = rows.reduce((sum, [, value]) => sum + value, 0)
   if (!rows.length) return <p className="muted-empty">{empty}</p>
-  return <div className="status-chart sm-bars">{rows.map(([key, value]) => <div className="status-bar-row" key={key}>
-    <span title={names?.[key] ?? key}>{names?.[key] ?? key}</span>
-    <div className="bar-track"><div className="bar-fill" style={{ width: `${value / max * 100}%` }} /></div>
-    <strong>{formatNumber(value)}<small> · {Math.round(value / Math.max(1, total) * 100)}%</small></strong>
-  </div>)}</div>
+  return <ul className="sm-bars">{rows.map(([key, value]) => {
+    const share = Math.round(value / Math.max(1, total) * 100)
+    return <li key={key}>
+      <div className="sm-bar-line"><span>{names?.[key] ?? key}</span><strong>{formatNumber(value)} <small>{share}%</small></strong></div>
+      <div className="sm-bar-track"><span style={{ width: `${Math.max(2, share)}%` }} /></div>
+    </li>
+  })}</ul>
 }
 
 /** Colunas por dia (ou por hora, no período "Hoje"). */
@@ -106,6 +107,7 @@ export function SiteMetrics({ properties }: { properties: Property[] }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const [visitsShown, setVisitsShown] = useState(10)
   const byId = useMemo(() => new Map(properties.map((property) => [property.id, property])), [properties])
 
   const load = useCallback(async (quiet = false) => {
@@ -128,83 +130,102 @@ export function SiteMetrics({ properties }: { properties: Property[] }) {
   }, [load])
 
   const totals = data?.totais
-  const propertyName = (id: string | null) => {
-    const property = id ? byId.get(id) : undefined
-    return property ? `${property.code} · ${property.title}` : 'Imóvel removido'
-  }
-  const pageLabel = (page: SiteVisitPage) => page.pagina === 'imovel' ? propertyName(page.imovel_id) : pageNames[page.pagina] ?? page.caminho
 
   return <section className="sm">
-    <div className="admin-page-heading"><div><span className="eyebrow gold">MÉTRICAS</span><h1>Site</h1><p>Quantas pessoas entram no site, por onde chegam, o que olham e o caminho de cada visita.</p></div></div>
+    <div className="admin-page-heading sm-heading"><div><span className="eyebrow gold">MÉTRICAS</span><h1>Site</h1><p>Quantas pessoas entram no site, por onde chegam e o que olham.</p></div></div>
 
-    <div className="admin-panel sm-toolbar">
-      <select value={period} onChange={(event) => setPeriod(event.target.value)} aria-label="Período">{PERIODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      <label className="sm-team"><input type="checkbox" checked={withTeam} onChange={(event) => setWithTeam(event.target.checked)} /> Contar a equipe logada</label>
-      <span className="sm-updated">{updatedAt ? <>Atualizado às <strong>{updatedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</strong> · atualiza sozinho a cada minuto</> : 'Carregando…'}</span>
-      <button type="button" className="button button-outline" disabled={loading} onClick={() => void load()}><RefreshCw size={14} className={loading ? 'ytm-spin' : ''} /> Atualizar</button>
+    <div className="sm-toolbar">
+      <div className="sm-periods" role="radiogroup" aria-label="Período">{PERIODS.map(([value, label]) => <button key={value} type="button" role="radio" aria-checked={period === value} className={period === value ? 'is-active' : ''} onClick={() => { setPeriod(value); setVisitsShown(10) }}>{label}</button>)}</div>
+      <div className="sm-toolbar-side">
+        <label className="sm-switch"><input type="checkbox" checked={withTeam} onChange={(event) => setWithTeam(event.target.checked)} /><span aria-hidden="true" />Contar a equipe</label>
+        <button type="button" className="sm-refresh" disabled={loading} onClick={() => void load()} aria-label="Atualizar agora" title={updatedAt ? `Atualizado às ${updatedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · atualiza sozinho a cada minuto` : 'Atualizar'}><RefreshCw size={15} className={loading ? 'ytm-spin' : ''} /></button>
+      </div>
     </div>
 
     {error && <div className="admin-alert error-alert">{error}</div>}
     {loading && !data && <div className="admin-loading-inline"><span className="spinner" />Carregando as métricas do site...</div>}
 
     {data && totals && <>
-      <div className="sm-live"><span className={data.agora ? 'sm-dot is-on' : 'sm-dot'} aria-hidden="true" /><strong>{formatNumber(data.agora)}</strong> {data.agora === 1 ? 'pessoa no site agora' : 'pessoas no site agora'}<small>ativas nos últimos 5 minutos</small></div>
-
-      <div className="metric-grid sm-kpis">
-        <Kpi label="Pessoas" value={formatNumber(totals.visitantes)} icon={<Users />} hint="Navegadores diferentes no período" />
-        <Kpi label="Visitas" value={formatNumber(totals.sessoes)} icon={<Activity />} hint={totals.equipe ? `${totals.equipe} da equipe logada` : 'Nova visita após 30 min parado'} />
-        <Kpi label="Páginas vistas" value={formatNumber(totals.acessos)} icon={<Eye />} hint={totals.paginas_por_sessao != null ? `${totals.paginas_por_sessao.toLocaleString('pt-BR')} por visita` : undefined} />
-        <Kpi label="Pessoas novas" value={formatNumber(totals.novos)} icon={<UserPlus />} hint={totals.visitantes ? `${formatNumber(Math.max(0, totals.visitantes - totals.novos))} já tinham vindo antes` : undefined} />
-        <Kpi label="Tempo médio" value={duration(totals.duracao_media)} icon={<Clock />} hint={totals.saida_rapida != null ? `${totals.saida_rapida}% viram só uma página` : 'Das visitas com mais de uma página'} />
+      <div className="sm-summary">
+        <div className="sm-stat sm-stat-live">
+          <span className="sm-stat-label"><span className={data.agora ? 'sm-dot is-on' : 'sm-dot'} aria-hidden="true" /> No site agora</span>
+          <strong>{formatNumber(data.agora)}</strong>
+          <small>{data.agora === 1 ? 'pessoa ativa' : 'pessoas ativas'} nos últimos 5 minutos</small>
+        </div>
+        <div className="sm-stat">
+          <span className="sm-stat-label"><Activity size={15} /> Visitas</span>
+          <strong>{formatNumber(totals.sessoes)}</strong>
+          <small>{formatNumber(totals.visitantes)} {totals.visitantes === 1 ? 'pessoa' : 'pessoas'}{totals.equipe ? ` · ${totals.equipe} da equipe` : ''}</small>
+        </div>
+        <div className="sm-stat">
+          <span className="sm-stat-label"><UserPlus size={15} /> Pessoas novas</span>
+          <strong>{formatNumber(totals.novos)}</strong>
+          <small>{totals.visitantes ? `${formatNumber(Math.max(0, totals.visitantes - totals.novos))} já tinham vindo antes` : 'Primeira vez no site'}</small>
+        </div>
       </div>
 
-      <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2>{period === 'hoje' ? 'Visitas por hora' : 'Pessoas por dia'}</h2><p>{period === 'hoje' ? 'Hora em que cada visita começou' : 'Pessoas diferentes em cada dia (passe o dedo ou o mouse para ver os números)'}</p></div></div>
-        {totals.acessos ? <Timeline data={data} period={period} /> : <p className="muted-empty">Nenhum acesso no período. Os acessos começam a ser contados a partir da ativação desta tela.</p>}
+      <div className="admin-panel sm-panel"><div className="sm-panel-head"><h2>{period === 'hoje' ? 'Visitas por hora' : 'Pessoas por dia'}</h2><span>{period === 'hoje' ? 'Hora em que cada visita começou' : 'Pessoas diferentes em cada dia'}</span></div>
+        {totals.acessos ? <Timeline data={data} period={period} /> : <p className="muted-empty">Nenhum acesso no período.</p>}
       </div>
 
       <div className="sm-columns">
-        <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2><Globe size={16} /> Por onde chegaram</h2><p>Origem de cada visita</p></div></div>
+        <div className="admin-panel sm-panel"><div className="sm-panel-head"><h2><Globe size={16} /> Por onde chegaram</h2><span>Origem de cada visita</span></div>
           <Bars rows={data.origens.map((row) => [row.origem, row.sessoes])} names={originNames} empty="Sem visitas no período." /></div>
-        <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2><Smartphone size={16} /> Aparelho</h2><p>Em que aparelho as visitas aconteceram</p></div></div>
+        <div className="admin-panel sm-panel"><div className="sm-panel-head"><h2><Smartphone size={16} /> Aparelho</h2><span>Onde as visitas aconteceram</span></div>
           <Bars rows={data.dispositivos.map((row) => [row.dispositivo, row.sessoes])} names={deviceNames} empty="Sem visitas no período." /></div>
-        <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2><Home size={16} /> Páginas mais vistas</h2><p>Páginas vistas de cada tipo</p></div></div>
-          <Bars rows={data.paginas.map((row) => [row.pagina, row.acessos])} names={pageNames} empty="Sem acessos no período." /></div>
-        <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2><ArrowRight size={16} /> Primeira página</h2><p>Por onde as visitas entraram no site</p></div></div>
-          <Bars rows={data.entradas.map((row) => [row.pagina, row.sessoes])} names={pageNames} empty="Sem visitas no período." /></div>
       </div>
 
-      <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2>Imóveis mais vistos</h2><p>Os 10 imóveis com mais pessoas no período, com os contatos que cada um gerou</p></div></div>
-        {data.imoveis.length ? <div className="sm-properties">{data.imoveis.map((row, index) => {
+      <div className="admin-panel sm-panel"><div className="sm-panel-head"><h2><Trophy size={16} /> Imóveis mais vistos</h2><span>Pessoas que abriram cada imóvel e os contatos gerados</span></div>
+        {data.imoveis.length ? <ol className="sm-ranking">{data.imoveis.map((row, index) => {
           const property = byId.get(row.imovel_id)
-          const leads = row.whatsapp + row.formulario
           const photo = property?.property_images?.[0]?.url
-          return <div key={row.imovel_id} className="sm-property">
-            <span className="sm-rank">{index + 1}º</span>
-            <span className="sm-thumb">{photo ? <img src={photo} alt="" loading="lazy" /> : <Home size={16} />}</span>
-            <span className="sm-property-main"><strong>{property?.title ?? 'Imóvel removido'}</strong><small>{property ? `${property.code} · ${[property.neighborhood, property.city].filter(Boolean).join(', ')}` : 'Não está mais na carteira'}</small></span>
-            <span className="sm-property-stats">
-              <span title="Pessoas que abriram a página"><Users size={13} /> {formatNumber(row.visitantes)}</span>
-              <span title="Páginas vistas"><Eye size={13} /> {formatNumber(row.acessos)}</span>
-              <span title="Cliques no WhatsApp"><MessageCircle size={13} /> {formatNumber(row.whatsapp)}</span>
-              <span title="Contatos pelo formulário"><MousePointerClick size={13} /> {formatNumber(row.formulario)}</span>
-              <span className="sm-rate" title="Contatos para cada 100 pessoas que viram o imóvel">{row.visitantes ? `${Math.round(leads / row.visitantes * 100)}% contato` : '—'}</span>
-            </span>
-          </div>
-        })}</div> : <p className="muted-empty">Nenhuma página de imóvel aberta no período.</p>}
+          const topVisitors = Math.max(1, data.imoveis[0].visitantes)
+          return <li key={row.imovel_id} className="sm-rank-item">
+            <span className={`sm-rank-pos${index < 3 ? ' is-top' : ''}`}>{index + 1}</span>
+            <span className="sm-rank-photo">{photo ? <img src={photo} alt="" loading="lazy" /> : <Home size={18} />}</span>
+            <div className="sm-rank-body">
+              <strong>{property?.title ?? 'Imóvel removido'}</strong>
+              <small>{property ? [property.code, [property.neighborhood, property.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ') : 'Não está mais na carteira'}</small>
+              <div className="sm-rank-bar"><span style={{ width: `${row.visitantes / topVisitors * 100}%` }} /></div>
+            </div>
+            <div className="sm-rank-stats">
+              <span className="sm-rank-main"><strong>{formatNumber(row.visitantes)}</strong> {row.visitantes === 1 ? 'pessoa' : 'pessoas'}</span>
+              <span className="sm-rank-leads">
+                <span title="Cliques no WhatsApp"><MessageCircle size={13} /> {formatNumber(row.whatsapp)}</span>
+                <span title="Contatos pelo formulário"><Mail size={13} /> {formatNumber(row.formulario)}</span>
+              </span>
+            </div>
+          </li>
+        })}</ol> : <p className="muted-empty">Nenhuma página de imóvel aberta no período.</p>}
       </div>
 
-      <div className="admin-panel sm-panel"><div className="panel-heading"><div><h2>Caminho das últimas visitas</h2><p>As 30 visitas mais recentes do período, página por página</p></div></div>
-        {data.ultimas_visitas.length ? <ul className="sm-visits">{data.ultimas_visitas.map((visit) => <li key={visit.sessao} className="sm-visit">
-          <div className="sm-visit-head">
-            <strong>{sinceLabel(visit.fim)}</strong>
-            <span>{originNames[visit.origem ?? 'direto'] ?? visit.origem}</span>
-            <span>{deviceNames[visit.dispositivo ?? 'desconhecido']}</span>
-            <span>{visit.paginas.length} {visit.paginas.length === 1 ? 'página' : 'páginas'}{visit.paginas.length > 1 ? ` · ${duration((new Date(visit.fim).getTime() - new Date(visit.inicio).getTime()) / 1000)}` : ''}</span>
-            {visit.novo && <span className="sm-tag is-new">Primeira vez</span>}
-            {visit.equipe && <span className="sm-tag">Equipe</span>}
-          </div>
-          <ol className="sm-path">{visit.paginas.map((page, index) => <li key={index} title={time(page.em)}><span>{time(page.em)}</span>{pageLabel(page)}</li>)}</ol>
-        </li>)}</ul> : <p className="muted-empty">Nenhuma visita no período.</p>}
+      <div className="admin-panel sm-panel"><div className="sm-panel-head"><h2><Route size={16} /> Caminho das últimas visitas</h2><span>Página por página, das mais recentes para as mais antigas</span></div>
+        {data.ultimas_visitas.length ? <>
+          <ul className="sm-visits">{data.ultimas_visitas.slice(0, visitsShown).map((visit) => {
+            const DeviceIcon = visit.dispositivo === 'computador' ? Monitor : visit.dispositivo === 'tablet' ? Tablet : Smartphone
+            return <li key={visit.sessao} className="sm-visit">
+              <div className="sm-visit-head">
+                <span className="sm-visit-icon"><DeviceIcon size={16} /></span>
+                <div className="sm-visit-title">
+                  <strong>{sinceLabel(visit.fim)}</strong>
+                  <small>{originNames[visit.origem ?? 'direto'] ?? visit.origem} · {visit.paginas.length} {visit.paginas.length === 1 ? 'página' : 'páginas'}{visit.paginas.length > 1 ? ` em ${duration((new Date(visit.fim).getTime() - new Date(visit.inicio).getTime()) / 1000)}` : ''}</small>
+                </div>
+                <span className="sm-visit-tags">
+                  {visit.novo && <span className="sm-tag is-new">Primeira vez</span>}
+                  {visit.equipe && <span className="sm-tag">Equipe</span>}
+                </span>
+              </div>
+              <ol className="sm-steps">{visit.paginas.map((page, index) => {
+                const property = page.imovel_id ? byId.get(page.imovel_id) : undefined
+                return <li key={index} className={page.pagina === 'imovel' ? 'is-property' : ''}>
+                  <time>{time(page.em)}</time>
+                  <span className="sm-step-text">{page.pagina === 'imovel' ? <><Home size={13} /> {property ? <>{property.title}<small>{property.code}</small></> : 'Imóvel removido'}</> : pageNames[page.pagina] ?? page.caminho}</span>
+                </li>
+              })}</ol>
+            </li>
+          })}</ul>
+          {data.ultimas_visitas.length > visitsShown && <button type="button" className="button button-outline sm-more" onClick={() => setVisitsShown((count) => count + 10)}>Ver mais visitas</button>}
+        </> : <p className="muted-empty">Nenhuma visita no período.</p>}
       </div>
 
       <p className="integration-notice ytm-notice">Conta toda pessoa que abre o site (visitantes, corretores e a equipe logada, marcada como “Equipe”), menos robôs de busca e quem ativou “Não rastrear” no navegador. Não guarda nome, IP nem dados pessoais: cada navegador recebe um código aleatório. Abas anônimas e navegadores diferentes contam como pessoas diferentes. O painel administrativo não entra na contagem.</p>
