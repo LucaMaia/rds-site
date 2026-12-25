@@ -7,7 +7,7 @@ import { getAdminProperties, getPublicProperties, getSiteSettings, sendPropertyI
 import { currency, whatsappContactUrl, whatsappUrl, youtubeEmbed, youtubeReferrerPolicy } from './lib/format'
 import { ConfirmDialogHost } from './components/ConfirmDialog'
 import { captureVisitOrigin } from './lib/visitOrigin'
-import { recordPropertyView, recordSearch } from './lib/siteEvents'
+import { recordPageView, recordPropertyView, recordSearch } from './lib/siteEvents'
 import type { SiteSearch } from './lib/siteEvents'
 import { RegionMarquee, Showcase3D, StatsStrip, tiltHandlers, useHeaderScrolled, useIsMobile, useRevealOnScroll } from './components/Premium'
 import { WatermarkOverlay, watermarkOf } from './components/Watermark'
@@ -145,6 +145,7 @@ function PrivacyPage() {
       <li><strong>Formulário de interesse em imóvel:</strong> nome, WhatsApp e e-mail que você informar, usados apenas para responder ao seu contato sobre o imóvel escolhido.</li>
       <li><strong>Cliques no WhatsApp:</strong> registramos qual imóvel gerou o clique e quando, para estatísticas internas. Não registramos seu número.</li>
       <li><strong>Pesquisas e imóveis vistos:</strong> contamos, de forma anônima, os filtros usados (bairro, tipo, finalidade) e os imóveis abertos, com data, tipo de aparelho e site de origem. Não guardamos o texto digitado, nome, contato nem endereço IP. Um código aleatório guardado no seu navegador evita contar a mesma visita duas vezes: ele deixa de valer após 30 minutos sem uso e é apagado do nosso banco em até 91 dias. Se o seu navegador envia o sinal “não rastrear”, nada disso é contado.</li>
+      <li><strong>Páginas visitadas:</strong> contamos cada página aberta no site, com data, hora, tipo de aparelho e site de origem, para saber quantas pessoas nos visitam. Para distinguir visitantes, guardamos no seu navegador um segundo código aleatório, que não identifica você e pode ser apagado limpando os dados do site. Esses registros não têm nome, contato nem endereço IP e são apagados do nosso banco após 400 dias. O sinal “não rastrear” também desativa essa contagem.</li>
       <li>Não vendemos nem compartilhamos dados pessoais com terceiros para publicidade.</li>
     </ul>
 
@@ -736,6 +737,8 @@ export default function App() {
   useRevealOnScroll()
   // Guarda a origem da visita (?origem=youtube) para registrar junto com o contato ou o clique no WhatsApp.
   useEffect(() => { captureVisitOrigin(search) }, [search])
+  // Métricas / Site: cada página aberta conta um acesso (depois de guardar a origem, para registrá-la junto).
+  useEffect(() => { recordPageView(pathname) }, [pathname])
   const isOwnerPage = pathname.startsWith('/acompanhamento/')
   const isPublicPage = !pathname.startsWith('/admin') && !isOwnerPage
   return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/acompanhamento/:token" element={<Suspense fallback={<Loading message="Abrindo o acompanhamento" />}><OwnerTrackingPage /></Suspense>} /><Route path="/admin/*" element={<Suspense fallback={<Loading message="Abrindo o painel" />}><AdminPage /></Suspense>} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus />{!isOwnerPage && <InstallBanner />}</>

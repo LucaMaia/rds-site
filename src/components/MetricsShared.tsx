@@ -1,16 +1,21 @@
-// Peças comuns dos painéis de Métricas (Instagram e YouTube): abas, seletor de perfil, cartões,
+// Peças comuns dos painéis de Métricas (YouTube, Site e, quando voltar, Instagram): abas, seletor de perfil, cartões,
 // barra de "última atualização" e paginação no mesmo padrão das demais listagens do painel.
-import { ChevronLeft, ChevronRight, Instagram, RefreshCw, Youtube } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Globe, RefreshCw, Youtube } from 'lucide-react'
 
 export const formatNumber = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('pt-BR')
 
 export const periodOptions: Array<[string, string]> = [['all', 'Qualquer data'], ['30', 'Últimos 30 dias'], ['90', 'Últimos 90 dias'], ['180', 'Últimos 6 meses'], ['365', 'Último ano']]
 export const periodStart = (period: string) => period === 'all' ? 0 : Date.now() - Number(period) * 24 * 3600 * 1000
 
-export function MetricsTabs({ active, onChange }: { active: 'instagram' | 'youtube'; onChange: (platform: 'instagram' | 'youtube') => void }) {
+export type MetricsPlatform = 'youtube' | 'site' // | 'instagram'
+
+export function MetricsTabs({ active, onChange }: { active: MetricsPlatform; onChange: (platform: MetricsPlatform) => void }) {
   return <div className="metrics-tabs" role="tablist" aria-label="Plataforma">
-    <button type="button" role="tab" aria-selected={active === 'instagram'} className={active === 'instagram' ? 'is-active' : ''} onClick={() => onChange('instagram')}><Instagram size={15} /> Instagram</button>
+    {/* Instagram fora do ar por enquanto (conta sem vínculo nas Configurações). Para voltar, reative esta aba,
+        o tipo 'instagram' acima e o <InstagramMetrics /> em AdminPage.tsx.
+    <button type="button" role="tab" aria-selected={active === 'instagram'} className={active === 'instagram' ? 'is-active' : ''} onClick={() => onChange('instagram')}><Instagram size={15} /> Instagram</button> */}
     <button type="button" role="tab" aria-selected={active === 'youtube'} className={active === 'youtube' ? 'is-active' : ''} onClick={() => onChange('youtube')}><Youtube size={15} /> YouTube</button>
+    <button type="button" role="tab" aria-selected={active === 'site'} className={active === 'site' ? 'is-active' : ''} onClick={() => onChange('site')}><Globe size={15} /> Site</button>
   </div>
 }
 

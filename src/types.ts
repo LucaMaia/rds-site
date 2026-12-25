@@ -386,6 +386,8 @@ export interface Database {
     }
     Functions: {
       registrar_pesquisa: { Args: { p_dados: object }; Returns: undefined }
+      registrar_acesso: { Args: { p_dados: object }; Returns: undefined }
+      metricas_site: { Args: { p_inicio: string; p_fim: string; p_equipe: boolean }; Returns: unknown }
       registrar_visualizacao: { Args: { p_imovel: string; p_sessao: string; p_origem: string | null; p_dispositivo: string | null }; Returns: undefined }
       historico_precos_imoveis: { Args: { p_ids: string[]; p_finalidade: string }; Returns: unknown[] }
       historico_tendencias: { Args: Record<string, unknown>; Returns: Record<string, unknown> }

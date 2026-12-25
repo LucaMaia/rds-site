@@ -60,3 +60,22 @@ export function recordPropertyView(propertyId: string): () => void {
   start()
   return stop
 }
+
+const VISITOR_KEY = 'rds:visitante'
+let memoryVisitor: string | null = null
+
+/** Código aleatório deste navegador, para contar pessoas diferentes e quem volta. Não identifica a pessoa. */
+function visitorId(): string {
+  try { memoryVisitor = localStorage.getItem(VISITOR_KEY) ?? memoryVisitor } catch { /* sem armazenamento */ }
+  if (!memoryVisitor) memoryVisitor = crypto.randomUUID()
+  try { localStorage.setItem(VISITOR_KEY, memoryVisitor) } catch { /* vale só nesta página */ }
+  return memoryVisitor
+}
+
+/** Registra cada página aberta no site público (Métricas / Site). O painel /admin não conta. */
+export function recordPageView(path: string): void {
+  try {
+    if (!allowed() || path.startsWith('/admin')) return
+    void supabase!.rpc('registrar_acesso', { p_dados: { visitante: visitorId(), sessao: sessionId(), caminho: path.slice(0, 200), origem: visitSource(), dispositivo: device() } }).then(() => undefined, () => undefined)
+  } catch { /* estatística nunca interrompe a navegação */ }
+}

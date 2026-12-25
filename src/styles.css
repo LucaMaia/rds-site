@@ -1722,3 +1722,64 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .member-modal-stats>div{padding:10px}
   .status-history-button{width:100%;justify-content:center;min-height:42px}
 }
+
+/* Métricas / Site */
+.sm-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;margin-bottom:13px}
+.sm-toolbar select{min-width:170px}
+.sm-team{display:flex;align-items:center;gap:7px;font-size:12px;color:#4b4c45;cursor:pointer}
+.sm-updated{flex:1;min-width:200px;font-size:11px;color:#7b7c74}
+.sm-live{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 13px;padding:12px 16px;background:#fff;border:1px solid #e8e6df;font-size:14px;color:#3e3f39}
+.sm-live strong{font-size:20px;color:#292a25}
+.sm-live small{color:#8a8b83;font-size:11px}
+.sm-dot{width:10px;height:10px;border-radius:50%;background:#c9c7bf}
+.sm-dot.is-on{background:#4e9a63;box-shadow:0 0 0 0 rgba(78,154,99,.5);animation:sm-pulse 1.8s infinite}
+@keyframes sm-pulse{70%{box-shadow:0 0 0 9px rgba(78,154,99,0)}100%{box-shadow:0 0 0 0 rgba(78,154,99,0)}}
+.metric-grid.sm-kpis{grid-template-columns:repeat(5,1fr)}
+.sm-panel{margin-bottom:13px}
+.sm-panel h2{display:flex;align-items:center;gap:7px}
+.sm-columns{display:grid;grid-template-columns:repeat(2,1fr);gap:13px}
+.sm-columns .sm-panel{margin-bottom:0}
+.sm-columns+.sm-panel{margin-top:13px}
+.sm-bars .status-bar-row{grid-template-columns:minmax(90px,150px) 1fr auto;font-size:11px}
+.sm-bars .status-bar-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-bars .status-bar-row strong{font-size:11px;white-space:nowrap}
+.sm-bars small{font-weight:400;color:#8a8b83}
+.sm-timeline{display:flex;align-items:stretch;gap:3px;height:190px;padding:8px 2px 0}
+.sm-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.sm-col-value{font-size:9px;color:#6b6c65;min-height:12px}
+.sm-col-bar{width:100%;max-width:34px;background:#c9b181;border-radius:2px 2px 0 0}
+.sm-col:hover .sm-col-bar{background:#a8915f}
+.sm-col-label{font-size:9px;color:#8a8b83;min-height:14px;margin-top:4px;white-space:nowrap}
+.sm-properties{display:flex;flex-direction:column}
+.sm-property{display:grid;grid-template-columns:28px 44px 1fr auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #f1f0eb}
+.sm-property:first-child{border-top:0}
+.sm-rank{font-size:12px;font-weight:600;color:#a8915f}
+.sm-thumb{width:44px;height:34px;display:grid;place-items:center;background:#f1f0eb;overflow:hidden;color:#8a8b83}
+.sm-thumb img{width:100%;height:100%;object-fit:cover}
+.sm-property-main{min-width:0;display:flex;flex-direction:column}
+.sm-property-main strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-property-main small{font-size:11px;color:#7b7c74}
+.sm-property-stats{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px 12px;font-size:12px;color:#4b4c45}
+.sm-property-stats>span{display:inline-flex;align-items:center;gap:4px}
+.sm-rate{padding:2px 7px;background:#f4efe3;color:#7d6a3f;font-size:11px}
+.sm-visits{list-style:none;margin:0;padding:0}
+.sm-visit{padding:10px 0;border-top:1px solid #f1f0eb}
+.sm-visit:first-child{border-top:0}
+.sm-visit-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:#6b6c65}
+.sm-visit-head strong{color:#292a25}
+.sm-tag{padding:1px 7px;font-size:10px;background:#eef0f3;color:#4f5c6b}
+.sm-tag.is-new{background:#e7f2ea;color:#3c7a4e}
+.sm-path{display:flex;flex-wrap:wrap;align-items:center;gap:5px;list-style:none;margin:7px 0 0;padding:0}
+.sm-path li{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 8px;background:#f7f6f2;border:1px solid #ecebe5;font-size:11px;color:#3e3f39;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-path li span{color:#9a9b93;font-size:10px}
+.sm-path li+li::before{content:'→';color:#b5b3aa;margin-right:2px}
+@media (max-width:1100px){.metric-grid.sm-kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:760px){
+  .metric-grid.sm-kpis{grid-template-columns:repeat(2,1fr)}
+  .metric-grid.sm-kpis>:last-child{grid-column:1/-1}
+  .sm-columns{grid-template-columns:1fr}
+  .sm-timeline{height:150px;gap:2px}
+  .sm-property{grid-template-columns:24px 40px 1fr}
+  .sm-property-stats{grid-column:2/-1;justify-content:flex-start}
+  .sm-updated{flex-basis:100%;order:3}
+}
