@@ -1,14 +1,15 @@
 // Central de Acompanhamento (painel): só para administradores com edição. O banco confere a permissão de novo em cada chamada.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, CalendarCheck, Check, Copy, ExternalLink, FileText, Handshake, History, LayoutGrid, Link2, Pencil, Plus, Share2, Trash2, BarChart3, Globe } from 'lucide-react'
+import { ArrowLeft, Eye, CalendarCheck, Check, Copy, ExternalLink, FileText, Handshake, History, LayoutGrid, Link2, Pencil, Plus, Share2, Trash2, BarChart3, Globe } from 'lucide-react'
 import { confirmAction } from './ConfirmDialog'
 import { AdminModal } from './AdminModal'
 import { TrackingChart, TrackingKpis, TrackingPortals, TrackingTimeline, numberText } from './TrackingShared'
+import { OwnerTrackingView } from './OwnerTrackingView'
 import { localDay } from '../lib/marketHistory'
 import { statusNames } from '../shared'
 import {
   daysSince, dateText, deleteProposal, deleteVisit, generateOwnerLink, getAdminTracking, getOwnerLink, getTrackingLog, listProposals, listVisits,
-  ownerLinkUrl, proposalMoney, saveProposal, saveVisit, type AdminTracking, type OwnerLink, type Proposal, type ProposalInput, type TrackingLogEntry, type Visit, type VisitInput,
+  ownerLinkUrl, proposalMoney, saveProposal, saveVisit, type AdminTracking, type OwnerLink, type OwnerTracking, type Proposal, type ProposalInput, type TrackingLogEntry, type Visit, type VisitInput,
 } from '../lib/propertyTracking'
 
 type Tab = 'resumo' | 'propostas' | 'visitas' | 'metricas' | 'portais' | 'historico'
@@ -37,6 +38,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit, onView, c
   const [editingProposal, setEditingProposal] = useState<Proposal | 'new' | null>(null)
   const [editingVisit, setEditingVisit] = useState<Visit | 'new' | null>(null)
   const [copied, setCopied] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const loadRecords = useCallback(async () => {
     const [nextProposals, nextVisits, nextLink, nextLog] = await Promise.all([listProposals(propertyId), listVisits(propertyId), getOwnerLink(propertyId), getTrackingLog(propertyId)])
@@ -80,7 +82,7 @@ export default function PropertyTracking({ propertyId, onBack, onEdit, onView, c
       <div className="pt-period-line"><span>Anunciado desde <b>{property.anunciado_desde ? dateText(property.anunciado_desde) : 'ainda não publicado'}</b></span>{days != null && <span>Tempo de anúncio <b>{days} {days === 1 ? 'dia' : 'dias'}</b></span>}<span>Números de <b>{dateText(data.numeros.periodo.de)}</b> a <b>{dateText(data.numeros.periodo.ate)}</b></span></div>
       <TrackingKpis numbers={data.numeros} />
       <div className="pt-kpis pt-kpis-small"><div className="pt-kpi"><span className="pt-kpi-label">Propostas</span><strong>{proposals.length}</strong></div><div className="pt-kpi"><span className="pt-kpi-label">Visitas</span><strong>{visits.length}</strong></div></div>
-      <ShareCard link={link} busy={busy} copied={copied} canManage={canManage}
+      <ShareCard link={link} busy={busy} copied={copied} canManage={canManage} onPreview={() => setPreviewOpen(true)}
         onGenerate={() => void run(() => generateOwnerLink(propertyId), 'Link criado. Copie e envie ao proprietário.')}
         onCopy={async () => { if (!link) return; try { await navigator.clipboard.writeText(ownerLinkUrl(link.token)); setCopied(true); window.setTimeout(() => setCopied(false), 2000) } catch { setError('Não foi possível copiar. Selecione o link e copie manualmente.') } }} />
     </>}
@@ -132,20 +134,48 @@ export default function PropertyTracking({ propertyId, onBack, onEdit, onView, c
       })} />
     </div>}
 
+    {previewOpen && <OwnerPreview propertyId={propertyId} proposals={proposals} visits={visits} onClose={() => setPreviewOpen(false)} />}
     {editingProposal && <ProposalForm proposal={editingProposal === 'new' ? null : editingProposal} onClose={() => setEditingProposal(null)} onSave={async (input) => { await saveProposal(propertyId, input, editingProposal === 'new' ? undefined : editingProposal.id); setEditingProposal(null); await loadRecords(); setNotice('Proposta salva.') }} />}
     {editingVisit && <VisitForm visit={editingVisit === 'new' ? null : editingVisit} onClose={() => setEditingVisit(null)} onSave={async (input) => { await saveVisit(propertyId, input, editingVisit === 'new' ? undefined : editingVisit.id); setEditingVisit(null); await loadRecords(); setNotice('Visita salva.') }} />}
   </section>
 }
 
-function ShareCard({ link, busy, copied, canManage, onGenerate, onCopy }: { link: OwnerLink | null; busy: boolean; copied: boolean; canManage: boolean; onGenerate: () => void; onCopy: () => void }) {
+function ShareCard({ link, busy, copied, canManage, onGenerate, onCopy, onPreview }: { link: OwnerLink | null; busy: boolean; copied: boolean; canManage: boolean; onGenerate: () => void; onCopy: () => void; onPreview: () => void }) {
   return <div className="admin-panel pt-panel pt-share">
     <div className="pt-panel-head"><div><h2><Share2 size={18} /> Compartilhar acompanhamento</h2><p>Link individual para o proprietário, sem senha e só para consulta: mostra fotos, números, datas de propostas e visitas e os portais. Nunca mostra nomes, contatos ou observações. Vale enquanto o imóvel estiver cadastrado, mesmo pausado, vendido ou alugado, e deixa de existir quando o imóvel é excluído.</p></div></div>
     {link ? <>
       <div className="pt-share-link"><input readOnly value={ownerLinkUrl(link.token)} onFocus={(event) => event.target.select()} aria-label="Link do proprietário" /><button type="button" className="button button-dark" onClick={onCopy}>{copied ? <><Check size={15} /> Copiado</> : <><Copy size={15} /> Copiar link</>}</button></div>
       <p className="pt-share-meta">Criado em {dateText(link.criado_em)} · aberto {link.acessos} {link.acessos === 1 ? 'vez' : 'vezes'}{link.ultimo_acesso_em ? ` · último acesso em ${dateText(link.ultimo_acesso_em)}` : ''}</p>
-      <div className="pt-share-actions"><a className="button button-light" href={ownerLinkUrl(link.token)} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Ver como o proprietário</a></div>
+      <div className="pt-share-actions"><button type="button" className="button button-light" onClick={onPreview}><Eye size={15} /> Ver como o proprietário</button></div>
     </> : canManage ? <button type="button" className="button button-dark" disabled={busy} onClick={onGenerate}><Link2 size={15} /> Gerar link do proprietário</button> : <p className="pt-empty"><Link2 size={16} />Este imóvel está sem link ativo. Peça a um administrador para gerar um novo.</p>}
   </div>
+}
+
+/** Prévia do que o proprietário vê, numa modal: o administrador continua no acompanhamento.
+ *  Monta os mesmos dados da página do link (desde o anúncio, só datas e valores liberados), sem contar um acesso ao link. */
+function OwnerPreview({ propertyId, proposals, visits, onClose }: { propertyId: string; proposals: Proposal[]; visits: Visit[]; onClose: () => void }) {
+  const [tracking, setTracking] = useState<AdminTracking | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let active = true
+    setError('')
+    getAdminTracking(propertyId).then((result) => { if (active) setTracking(result) }).catch((reason: Error) => { if (active) setError(reason.message) })
+    return () => { active = false }
+  }, [propertyId, attempt])
+  const data: OwnerTracking | null = tracking && {
+    imovel: tracking.imovel,
+    numeros: tracking.numeros,
+    propostas: [...proposals].sort((a, b) => a.recebida_em.localeCompare(b.recebida_em) || a.criado_em.localeCompare(b.criado_em)).map((item) => ({ data: item.recebida_em, valor: item.mostrar_valor ? item.valor : null })),
+    visitas: [...visits].sort((a, b) => a.visitada_em.localeCompare(b.visitada_em) || a.criado_em.localeCompare(b.criado_em)).map((item) => ({ data: item.visitada_em })),
+    gerado_em: new Date().toISOString(),
+  }
+  return <AdminModal className="owner-preview-modal" eyebrow="PRÉVIA · VISÃO DO PROPRIETÁRIO" title="Como o proprietário vê este imóvel" onClose={onClose}>
+    {error ? <div className="admin-alert error-alert" role="alert">{error} <button type="button" className="button button-light" onClick={() => setAttempt((n) => n + 1)}>Tentar de novo</button></div>
+      : !data ? <div className="admin-loading-inline"><span className="spinner" />Carregando a prévia...</div>
+      : <div className="pt-root ot-page owner-preview"><OwnerTrackingView data={data} /></div>}
+    <div className="owner-preview-actions"><button type="button" className="button button-dark" onClick={onClose}><ArrowLeft size={15} /> Voltar ao acompanhamento</button></div>
+  </AdminModal>
 }
 
 function FormError({ message }: { message: string }) { return message ? <div className="admin-alert error-alert" role="alert">{message}</div> : null }

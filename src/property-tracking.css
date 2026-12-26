@@ -174,3 +174,16 @@
 #video-do-imovel{scroll-margin-top:14px}
 .ot-videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
 .ot-videos iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#111}
+
+/* Prévia "Ver como o proprietário" dentro do painel: mesma página, numa modal larga. */
+.admin-modal.owner-preview-modal{width:min(1080px,100%)}
+.owner-preview-modal .admin-modal-body{padding:0;overflow-y:auto;background:var(--pt-paper)}
+.owner-preview-modal .admin-loading-inline,.owner-preview-modal .admin-alert{margin:20px}
+.owner-preview.ot-page{min-height:0;padding:20px 0 8px}
+.owner-preview .ot-hero,.owner-preview .ot-section,.owner-preview .ot-footer{max-width:none}
+.owner-preview-actions{position:sticky;bottom:0;display:flex;justify-content:flex-end;padding:12px 20px;background:#fff;border-top:1px solid var(--pt-line)}
+@media (max-width:760px){
+  .owner-preview.ot-page{padding-top:12px}
+  .owner-preview-actions{padding:10px 14px}
+  .owner-preview-actions .button{width:100%;justify-content:center}
+}
