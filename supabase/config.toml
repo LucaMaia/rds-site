@@ -36,3 +36,6 @@ verify_jwt = false
 
 [functions.social-metrics]
 verify_jwt = false
+
+[functions.organizacao-membros]
+verify_jwt = true

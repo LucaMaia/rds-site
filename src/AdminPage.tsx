@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, Download, Filter, Globe, Home, Eye, EyeOff, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MessageCircle, Pencil, Plus, Search, SlidersHorizontal, BarChart3, ChartNoAxesCombined, RotateCcw, Square, Trash2, Upload, Users, X } from 'lucide-react'
-import { deleteProperty, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, savePropertyVideos, saveSiteSettings, saveTeamMember, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
+import { deleteProperty, setTeamPhotoFolder, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, savePropertyVideos, saveSiteSettings, saveTeamMember, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
 // KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
 import { dfImoveisMissingFields, dfImoveisSubtypes, dfImoveisTypes } from './lib/dfimoveis'
@@ -25,6 +25,8 @@ import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { PublicationHistory } from './components/Instagram'
 import { AdminPushSettings } from './components/AdminPushSettings'
+import { OrganizationMembers } from './components/OrganizationMembers'
+import { getMyOrganization, legacyRole, panelAccess, roleNames, type PanelAccess } from './lib/organization'
 import { listenForAlarms } from './lib/alarmSound'
 import { YouTubeMetrics } from './components/YouTubeMetrics'
 // Métricas do Instagram fora do ar por enquanto; volta junto com a aba em MetricsShared.tsx.
@@ -257,8 +259,12 @@ function clearUserPropertyEditorDrafts(userId: string) {
   }
 }
 
-function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved, onTrack }: {
+function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved, onTrack, youtubePublish = true, portals = true }: {
   property: Property | null
+  /** Publicar no YouTube da RDS (administração geral). */
+  youtubePublish?: boolean
+  /** Portais (contas da RDS no OLX, DF Imóveis e Wimóveis). */
+  portals?: boolean
   /** Abre a Central de Acompanhamento do imóvel (só administradores com edição). */
   onTrack?: () => void
   userId: string
@@ -639,6 +645,7 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved,
       {gallery.map((item, index) => <div className={item.file ? 'managed-image is-new' : 'managed-image'} key={item.key}>{item.image ? <SizedPhoto url={item.image.url} sizes="200px" alt={`Foto ${index + 1}`} /> : <img src={item.preview || undefined} alt={item.file?.name ?? ''} />}<span>{index === 0 ? 'Principal' : `Foto ${index + 1}`}{item.file && ' · nova'}</span><div><button type="button" disabled={index === 0} onClick={() => moveImage(index, -1)} aria-label="Mover foto para cima"><ArrowUp size={14} /></button><button type="button" disabled={index === gallery.length - 1} onClick={() => moveImage(index, 1)} aria-label="Mover foto para baixo"><ArrowDown size={14} /></button><button type="button" onClick={() => { const file = item.file; if (file) setPhotos((current) => current.filter((entry) => entry !== file)); else setImages((current) => current.filter((entry) => entry.id !== item.image?.id).map((entry, order) => ({ ...entry, display_order: order, is_cover: order === 0 }))) }} aria-label={item.file ? 'Remover nova foto' : 'Remover foto'}><Trash2 size={14} /></button></div></div>)}
     </div></section>
     <section className="form-section"><div className="form-section-heading"><span>16</span><div><h2>Vídeos e publicação</h2><p>Cole links do YouTube (um por linha) ou publique um vídeo no YouTube após salvar o imóvel.</p></div></div><label className="admin-field">Links de vídeo<textarea rows={3} value={videos} onChange={(event) => setVideos(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." /></label>
+      {youtubePublish && <>
       <div className="publish-options" role="group" aria-label="Publicação no YouTube (opcional)">
         <label className={publishYouTube ? 'property-option selected' : 'property-option'}><input type="checkbox" checked={publishYouTube} disabled={youtubePropertySaved} onChange={(event) => { setPublishYouTube(event.target.checked); if (event.target.checked) setYoutubeMounted(true) }} />Publicar no YouTube</label>
       </div>
@@ -660,8 +667,9 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved,
         onFileSelected={setYoutubeHasFile}
       /></div>}
       {property && <PublicationHistory propertyId={property.id} />}
+      </>}
     </section>
-    <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
+    {portals && <section className="form-section"><div className="form-section-heading"><span>17</span><div><h2>Portais imobiliários</h2><p>Ative cada portal separadamente e confira o que ele exige</p></div></div>
       <p className="integration-notice">Cada portal tem o próprio arquivo XML, atualizado automaticamente. Entram apenas imóveis salvos, com status Publicado e com os dados exigidos pelo portal.</p>
       <div className="portal-cards">
         <PortalCard portal="olx" name="Grupo OLX" badge="OLX" description="Publica no ZAP Imóveis, Viva Real e OLX pelo Canal Pro." active={activePortals.includes('olx')} expanded={expandedPortals.includes('olx')} missing={olxMissing} published={values.status === 'PUBLICADO'} onToggleActive={togglePortal} onToggleExpanded={togglePortalExpanded}>
@@ -675,21 +683,33 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved,
           <PortalField label="Tipo do imóvel no portal" required={false} hint="Campo compartilhado com o Grupo OLX: alterar aqui altera nos dois."><select value={values.olx_property_type ?? ''} onChange={(event) => setValues((current) => ({ ...current, olx_property_type: event.target.value || null }))}><option value="">Automático: {vrsyncPropertyTypes.find(([value]) => value === suggestedVrsyncType(values))?.[1]}</option>{vrsyncPropertyTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></PortalField>
         </PortalCard>
       </div>
-    </section>
+    </section>}
     <p className="editor-watermark-note">A logo da RDS é aplicada automaticamente em todas as fotos (canto inferior direito, 30% de opacidade), no site e nos portais.</p>
     <div className="editor-bottom"><button type="button" className="button button-outline" disabled={youtubePropertySaved || saving} onClick={onCancel}>Cancelar</button><button className="button button-dark" disabled={saving || youtubePropertySaved}>{saving ? 'Salvando...' : youtubePropertySaved ? 'Imóvel salvo' : 'Salvar imóvel'}</button></div>
     {saving && createPortal(<div className="saving-overlay" role="status" aria-live="assertive" aria-busy="true"><div className="saving-dialog"><span className="saving-spinner" aria-hidden="true" /><strong>Salvando imóvel...</strong><p>{photos.length ? `Enviando os dados e ${photos.length} ${photos.length === 1 ? 'foto nova' : 'fotos novas'}. Isso pode levar alguns instantes.` : 'Enviando os dados para o servidor.'}</p><small>Não feche nem atualize esta página.</small></div></div>, document.body)}
   </form>
 }
 
-// Dois níveis de administrador. 'admin' = geral (tudo). 'consultor' = só consulta, nestas telas:
-// a interface esconde o resto e o banco (RLS) e as Edge Functions recusam qualquer alteração dele.
-type AdminRole = 'admin' | 'consultor'
+// Acesso pelo papel na organização (proprietário, administrador, gerente, corretor, somente leitura).
+// Somente leitura = o antigo 'consultor': só consulta, nestas telas. A interface esconde o resto e o banco (RLS)
+// e as Edge Functions recusam qualquer alteração. Na RDS: admin = proprietário/administrador, consultor = leitura.
 // Carregada só quando a tela é aberta.
 const IntelligenceHub = lazy(() => import('./components/IntelligenceHub'))
 const PropertyTracking = lazy(() => import('./components/PropertyTracking'))
 // tracking: Central de Acompanhamento, único fluxo em que o consultor cadastra algo (propostas e visitas).
 const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'intelligence', 'youtube', 'site', 'tracking']
+// Módulos ligados ao site, às contas de portais e ao YouTube da RDS: outras organizações ainda não têm.
+const DEFAULT_ORG_VIEWS = ['portals', 'intelligence', 'youtube', 'site']
+// Equipe e configurações: proprietário, administrador e gerente.
+const MANAGE_VIEWS = ['team', 'settings']
+
+function viewAllowed(view: string, access: PanelAccess | null): boolean {
+  if (!access) return true
+  if (!access.defaultOrg && DEFAULT_ORG_VIEWS.includes(view)) return false
+  if (!access.canEdit) return CONSULTOR_VIEWS.includes(view)
+  if (!access.canManage && MANAGE_VIEWS.includes(view)) return false
+  return true
+}
 const LIST_STATE_KEY = 'rds:consulta-lista'
 
 /** Filtros e página da listagem guardados ao abrir o detalhe (modo consulta); lidos uma vez, na volta. */
@@ -709,8 +729,11 @@ export default function AdminPage() {
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const authUserId = useRef<string | null>(null)
   const [authorized, setAuthorized] = useState(false)
-  const [role, setRole] = useState<AdminRole | null>(null)
-  const readOnly = role === 'consultor'
+  const [access, setAccess] = useState<PanelAccess | null>(null)
+  const readOnly = access ? !access.canEdit : false
+  const canManage = access?.canManage ?? false
+  const siteAdmin = access?.siteAdmin ?? false
+  const defaultOrg = access?.defaultOrg ?? true
   const restoredList = useRef(takeListState())
   const [authLoading, setAuthLoading] = useState(true)
   const [authError, setAuthError] = useState('')
@@ -790,8 +813,8 @@ export default function AdminPage() {
   // A antiga aba "Publicações" foi removida: links salvos para ela abrem a Visão geral.
   // Métricas do Instagram fora do ar: links antigos para elas abrem as do YouTube.
   const requestedView = searchParams.get('view') === 'publications' ? 'overview' : searchParams.get('view') === 'instagram' ? 'youtube' : searchParams.get('view') ?? 'overview'
-  // Consultor: qualquer tela fora da lista (inclusive por URL direta) vira "Todos os imóveis".
-  const view = readOnly && !CONSULTOR_VIEWS.includes(requestedView) ? 'properties' : requestedView
+  // Tela fora do que o papel permite (inclusive por URL direta) vira "Todos os imóveis".
+  const view = viewAllowed(requestedView, access) ? requestedView : 'properties'
   const [editorOpened, setEditorOpened] = useState(() => searchParams.get('view') === 'editor')
   const [editorPropertyId, setEditorPropertyId] = useState<string | null>(() => searchParams.get('id'))
   useEffect(() => {
@@ -827,10 +850,19 @@ export default function AdminPage() {
     if (!user || !supabase) { setAuthorized(false); setAuthLoading(false); return }
     let active = true
     setAuthLoading(true)
-    supabase.from('profiles').select('role').eq('id', user.id).maybeSingle().then(async ({ data, error }) => {
+    // Papel pela organização; sem a estrutura de organizações no banco, pelo perfil antigo (admin/consultor).
+    Promise.all([
+      supabase.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+      getMyOrganization().catch(() => null),
+    ]).then(async ([{ data, error }, organization]) => {
       if (!active) return
-      if (error) { setAuthError(error.message); setAuthorized(false); setAuthLoading(false); return }
-      if (data?.role === 'admin' || data?.role === 'consultor') { setRole(data.role); setAuthorized(true); setAuthLoading(false); return }
+      if (error && !organization) { setAuthError(error.message); setAuthorized(false); setAuthLoading(false); return }
+      const role = organization?.papel ?? legacyRole(data?.role)
+      if (role) {
+        setAccess(panelAccess(role, organization ? organization.padrao !== false : true))
+        setTeamPhotoFolder(organization)
+        setAuthorized(true); setAuthLoading(false); return
+      }
       await supabase?.auth.signOut()
       setAuthError('Esta conta não possui acesso administrativo.')
       setAuthLoading(false)
@@ -862,7 +894,7 @@ export default function AdminPage() {
   }
   useEffect(() => { void refreshData() }, [authorized])
   useEffect(() => {
-    if (view !== 'settings' || !authorized) return
+    if (view !== 'settings' || !authorized || !siteAdmin) return
     let active = true
     setDfImoveisConfigLoading(true)
     setDfImoveisConfigError('')
@@ -873,15 +905,15 @@ export default function AdminPage() {
       })
       .finally(() => { if (active) setDfImoveisConfigLoading(false) })
     return () => { active = false }
-  }, [authorized, view])
+  }, [authorized, view, siteAdmin])
   useEffect(() => {
-    if (view !== 'settings' || !authorized) return
+    if (view !== 'settings' || !authorized || !siteAdmin) return
     let active = true
     getOlxContactEmail()
       .then((email) => { if (active) setOlxContactEmail(email) })
       .catch((reason) => { if (active) setOlxEmailError(reason instanceof Error ? reason.message : 'Não foi possível carregar o e-mail dos anúncios.') })
     return () => { active = false }
-  }, [authorized, view])
+  }, [authorized, view, siteAdmin])
   // KENLO-OFF — Importação Kenlo DESATIVADA (11/12/2026, a pedido): código guardado para uso futuro. Para reativar, descomente os trechos marcados com KENLO-OFF.
   // KENLO-OFF useEffect(() => {
   // KENLO-OFF if (view !== 'settings' || !authorized) return
@@ -946,7 +978,7 @@ export default function AdminPage() {
     setAuthorized(false)
   }
   function changeView(next: string, id?: string) {
-    if (readOnly && !CONSULTOR_VIEWS.includes(next)) next = 'properties'
+    if (!viewAllowed(next, access)) next = 'properties'
     if (next === 'editor') {
       setEditorOpened(true)
       setEditorPropertyId(id ?? null)
@@ -1064,7 +1096,7 @@ export default function AdminPage() {
     } catch (reason) { setSettingsError(reason instanceof Error ? reason.message : 'Não foi possível salvar as configurações.') }
   }
   // Apagar registros de imóveis excluídos: só o administrador geral (o banco também recusa o consultor).
-  const canCleanInteractions = !readOnly && !loadingData && properties.length > 0
+  const canCleanInteractions = canManage && !loadingData && properties.length > 0
   const isDeletedProperty = (interaction: PropertyInteraction) => !interaction.property_id || !propertyById.has(interaction.property_id)
   async function removeInteractions(items: PropertyInteraction[], kind: 'email' | 'whatsapp', scope: 'all' | 'one') {
     if (!items.length) return
@@ -1309,28 +1341,28 @@ export default function AdminPage() {
     ...(readOnly ? [] : [navItem('editor', 'Cadastrar imóvel', <Plus size={19} />, { short: 'Cadastrar' })]),
     navItem('emails', 'E-mails recebidos', <Mail size={19} />, { short: 'E-mails' }),
     navItem('whatsapp', 'Cliques no WhatsApp', <MessageCircle size={19} />),
-    navItem('portals', 'Portais', <Globe size={19} />),
-    ...(readOnly ? [] : [navItem('team', 'Captadores e corretores', <Users size={19} />)]),
+    ...(defaultOrg ? [navItem('portals', 'Portais', <Globe size={19} />)] : []),
+    ...(canManage ? [navItem('team', 'Captadores e corretores', <Users size={19} />)] : []),
     navItem('reports', 'Relatórios', <Filter size={19} />),
-    navItem('intelligence', 'Inteligência Imobiliária', <ChartNoAxesCombined size={19} />, { short: 'Mercado' }),
-    navItem('metrics', 'Métricas', <BarChart3 size={19} />, { active: view === 'youtube' || view === 'site', open: () => changeView(metricsView()) }),
-    ...(readOnly ? [] : [navItem('settings', 'Configurações', <SlidersHorizontal size={19} />)]),
+    ...(defaultOrg ? [navItem('intelligence', 'Inteligência Imobiliária', <ChartNoAxesCombined size={19} />, { short: 'Mercado' })] : []),
+    ...(defaultOrg ? [navItem('metrics', 'Métricas', <BarChart3 size={19} />, { active: view === 'youtube' || view === 'site', open: () => changeView(metricsView()) })] : []),
+    ...(canManage ? [navItem('settings', 'Configurações', <SlidersHorizontal size={19} />)] : []),
   ]
   return <div className={view === 'editor' ? 'admin-shell is-editing' : 'admin-shell'}>
-    <AdminMobileNav items={mobileItems} shortcuts={readOnly ? ['properties', 'emails', 'reports', 'metrics'] : ['overview', 'properties', 'editor', 'emails']} menuOpen={mobileMenuOpen} onOpenMenu={() => setMobileMenuOpen(true)} onCloseMenu={() => setMobileMenuOpen(false)} userName={user.email?.split('@')[0] ?? 'Administrador'} roleName={readOnly ? 'Consulta (somente leitura)' : 'Administrador'} onLogout={() => void logout()} />
+    <AdminMobileNav items={mobileItems} shortcuts={readOnly ? ['properties', 'emails', 'reports', defaultOrg ? 'metrics' : 'whatsapp'] : ['overview', 'properties', 'editor', 'emails']} menuOpen={mobileMenuOpen} onOpenMenu={() => setMobileMenuOpen(true)} onCloseMenu={() => setMobileMenuOpen(false)} userName={user.email?.split('@')[0] ?? 'Administrador'} roleName={access ? roleNames[access.role] : 'Administrador'} onLogout={() => void logout()} />
     <aside className="admin-sidebar"><Link className="brand admin-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><span className="sidebar-label">GESTÃO</span><nav className="side-nav">
       {!readOnly && <button className={view === 'overview' ? 'side-link active' : 'side-link'} onClick={() => changeView('overview')}><LayoutDashboard size={17} /> Visão geral</button>}
       <button className={view === 'properties' ? 'side-link active' : 'side-link'} onClick={() => changeView('properties')}><Home size={17} /> Todos os imóveis<span className="side-count">{properties.length}</span></button>
       {!readOnly && <button className={view === 'editor' ? 'side-link active' : 'side-link'} onClick={() => changeView('editor')}><Plus size={17} /> Cadastrar imóvel</button>}
       <button className={view === 'emails' ? 'side-link active' : 'side-link'} onClick={() => changeView('emails')}><Mail size={17} /> E-mails recebidos</button>
       <button className={view === 'whatsapp' ? 'side-link active' : 'side-link'} onClick={() => changeView('whatsapp')}><MessageCircle size={17} /> Cliques no WhatsApp</button>
-      <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>
-      {!readOnly && <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>}
+      {defaultOrg && <button className={view === 'portals' ? 'side-link active' : 'side-link'} onClick={() => changeView('portals')}><Globe size={17} /> Portais</button>}
+      {canManage && <button className={view === 'team' ? 'side-link active' : 'side-link'} onClick={() => changeView('team')}><Users size={17} /> Captadores e corretores</button>}
       <button className={view === 'reports' ? 'side-link active' : 'side-link'} onClick={() => changeView('reports')}><Filter size={17} /> Relatórios</button>
-      <button className={view === 'intelligence' ? 'side-link active' : 'side-link'} onClick={() => changeView('intelligence')}><ChartNoAxesCombined size={17} /> Inteligência Imobiliária</button>
-      <button className={view === 'youtube' || view === 'site' ? 'side-link active' : 'side-link'} onClick={() => changeView(metricsView())}><BarChart3 size={17} /> Métricas</button>
-      {!readOnly && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
-    </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{readOnly ? 'Consulta (somente leitura)' : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
+      {defaultOrg && <button className={view === 'intelligence' ? 'side-link active' : 'side-link'} onClick={() => changeView('intelligence')}><ChartNoAxesCombined size={17} /> Inteligência Imobiliária</button>}
+      {defaultOrg && <button className={view === 'youtube' || view === 'site' ? 'side-link active' : 'side-link'} onClick={() => changeView(metricsView())}><BarChart3 size={17} /> Métricas</button>}
+      {canManage && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
+    </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{access ? roleNames[access.role] : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
       <header className="admin-topbar"><Link className="topbar-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails recebidos' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'tracking' ? 'Acompanhamento' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'site' ? 'Métricas / Site' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
       <div className="admin-content">
@@ -1506,8 +1538,8 @@ export default function AdminPage() {
           <div className="overview-charts"><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por status</h2><p>Distribuição da carteira cadastrada</p></div></div><div className="status-chart overview-panel-body">{statusCounts.map(({ status, count }) => <div className="status-bar-row" key={status}><span>{statusNames[status]}</span><div className="bar-track"><div className={`bar-fill status-${status.toLowerCase()}`} style={{ width: `${count / maxStatusCount * 100}%` }} /></div><strong>{count}</strong></div>)}</div></section><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por região</h2><p>As regiões com mais anúncios</p></div></div>{locationCounts.length ? <div className="location-chart overview-panel-body">{locationCounts.map(([name, count], index) => <div className="location-row" key={name}><span className="location-rank">0{index + 1}</span><span>{name}</span><strong>{count}</strong></div>)}</div> : <p className="muted-empty">Cadastre imóveis para ver a distribuição.</p>}</section><section className="admin-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Carteira por responsável pela captação</p></div></div><div className="location-chart overview-panel-body">{dashboardCaptors.map(([name, count], index) => <div className="location-row" key={name}><span className="location-rank">{String(index + 1).padStart(2, '0')}</span><span>{name}</span><strong>{count}</strong></div>)}{!dashboardCaptors.length && <p className="muted-empty">Cadastre imóveis para ver os dados.</p>}</div></section><section className="admin-panel"><div className="panel-heading"><div><h2>Evolução de cadastros</h2><p>Novos imóveis nos últimos seis meses</p></div></div><div className="monthly-chart overview-panel-body">{monthlyCounts.map((entry) => <div className="month-bar" key={entry.label}><strong>{entry.count}</strong><div><span style={{ height: `${Math.max(4, entry.count / maxMonthly * 100)}%` }} /></div><small>{entry.label}</small></div>)}</div></section></div>
 
         </section>}
-        {view === 'properties' && <section><div className="admin-page-heading"><div><span className="eyebrow gold">CARTEIRA IMOBILIÁRIA</span><h1>Todos os imóveis</h1><p>Gerencie, atualize e acompanhe seus anúncios.</p></div>{!readOnly && <button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button>}</div><div className="admin-panel listing-panel"><FilterBox activeCount={[filter.name.trim(), filter.code.trim(), filter.region, filter.status, filter.type, filter.captor].filter(Boolean).length} resultLabel={`Ver ${filtered.length} ${filtered.length === 1 ? 'imóvel' : 'imóveis'}`}><div className="admin-filters"><PropertySearchFields value={filter} onChange={(next) => setFilter((current) => ({ ...current, ...next }))} regions={propertyRegions} /><select value={filter.status} onChange={(event) => setFilter((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={filter.type} onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={filter.captor} onChange={(event) => setFilter((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><button type="button" className="clear-button" disabled={!filterActive} onClick={() => setFilter({ ...emptyPropertySearch, status: '', type: '', captor: '' })}>Limpar filtros</button></div></FilterBox><div className="listing-count">{filtered.length} {filtered.length === 1 ? 'imóvel encontrado' : 'imóveis encontrados'}</div><PropertyTable properties={paginatedFilteredProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={(item) => void removeProperty(item)} onStatus={(item, status) => void changeStatus(item, status)} readOnly={readOnly} onView={viewProperty} onTrack={(item) => changeView('tracking', item.id)} /><div className="report-pagination"><span>{filtered.length ? `Exibindo ${(currentPropertyListPage - 1) * 5 + 1}–${Math.min(currentPropertyListPage * 5, filtered.length)} de ${filtered.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior de imóveis" disabled={currentPropertyListPage <= 1} onClick={() => setPropertyListPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentPropertyListPage} de {propertyListPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de imóveis" disabled={currentPropertyListPage >= propertyListPageCount} onClick={() => setPropertyListPage((page) => Math.min(propertyListPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></div></section>}
-        {!readOnly && editorOpened && (!editorPropertyId || selectedProperty) && <div hidden={view !== 'editor'}><PropertyEditor key={`${user.id}:${editorPropertyId ?? 'new-property'}`} userId={user.id} property={selectedProperty} captors={captors} brokers={brokers} onCancel={cancelEditor} onSaved={() => { void refreshData(); closeEditor() }} onTrack={selectedProperty ? () => changeView('tracking', selectedProperty.id) : undefined} /></div>}
+        {view === 'properties' && <section><div className="admin-page-heading"><div><span className="eyebrow gold">CARTEIRA IMOBILIÁRIA</span><h1>Todos os imóveis</h1><p>Gerencie, atualize e acompanhe seus anúncios.</p></div>{!readOnly && <button className="button button-dark" onClick={() => changeView('editor')}><Plus size={16} /> Cadastrar imóvel</button>}</div><div className="admin-panel listing-panel"><FilterBox activeCount={[filter.name.trim(), filter.code.trim(), filter.region, filter.status, filter.type, filter.captor].filter(Boolean).length} resultLabel={`Ver ${filtered.length} ${filtered.length === 1 ? 'imóvel' : 'imóveis'}`}><div className="admin-filters"><PropertySearchFields value={filter} onChange={(next) => setFilter((current) => ({ ...current, ...next }))} regions={propertyRegions} /><select value={filter.status} onChange={(event) => setFilter((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={filter.type} onChange={(event) => setFilter((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={filter.captor} onChange={(event) => setFilter((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><button type="button" className="clear-button" disabled={!filterActive} onClick={() => setFilter({ ...emptyPropertySearch, status: '', type: '', captor: '' })}>Limpar filtros</button></div></FilterBox><div className="listing-count">{filtered.length} {filtered.length === 1 ? 'imóvel encontrado' : 'imóveis encontrados'}</div><PropertyTable properties={paginatedFilteredProperties} onEdit={(item) => changeView('editor', item.id)} onDelete={canManage ? (item) => void removeProperty(item) : undefined} onStatus={(item, status) => void changeStatus(item, status)} readOnly={readOnly} onView={viewProperty} onTrack={(item) => changeView('tracking', item.id)} /><div className="report-pagination"><span>{filtered.length ? `Exibindo ${(currentPropertyListPage - 1) * 5 + 1}–${Math.min(currentPropertyListPage * 5, filtered.length)} de ${filtered.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior de imóveis" disabled={currentPropertyListPage <= 1} onClick={() => setPropertyListPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentPropertyListPage} de {propertyListPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página de imóveis" disabled={currentPropertyListPage >= propertyListPageCount} onClick={() => setPropertyListPage((page) => Math.min(propertyListPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></div></section>}
+        {!readOnly && editorOpened && (!editorPropertyId || selectedProperty) && <div hidden={view !== 'editor'}><PropertyEditor key={`${user.id}:${editorPropertyId ?? 'new-property'}`} youtubePublish={siteAdmin} portals={defaultOrg} userId={user.id} property={selectedProperty} captors={captors} brokers={brokers} onCancel={cancelEditor} onSaved={() => { void refreshData(); closeEditor() }} onTrack={selectedProperty ? () => changeView('tracking', selectedProperty.id) : undefined} /></div>}
         {view === 'team' && <section>
           <div className="admin-page-heading"><div><span className="eyebrow gold">TIME RDS</span><h1>Captadores e corretores</h1><p>Gerencie os integrantes responsáveis por captar e atender os imóveis.</p></div></div>
           <div className="team-columns">
@@ -1572,8 +1604,11 @@ export default function AdminPage() {
         </section>}
         {view === 'reports' && <section className="portfolio-report-section"><div className="admin-page-heading"><div><span className="eyebrow gold">ANÁLISE DA CARTEIRA</span><h1>Relatórios</h1><p>Explore seus imóveis por período, status, tipo, finalidade e captador.</p></div></div><div className="admin-panel report-filter-panel"><FilterBox activeCount={Object.values(reportFilters).filter(Boolean).length} resultLabel={`Ver ${reportProperties.length} ${reportProperties.length === 1 ? 'imóvel' : 'imóveis'}`}><div className="admin-filters"><select value={reportFilters.captor} onChange={(event) => setReportFilters((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><select value={reportFilters.status} onChange={(event) => setReportFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={reportFilters.type} onChange={(event) => setReportFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={reportFilters.purpose} onChange={(event) => setReportFilters((current) => ({ ...current, purpose: event.target.value }))}><option value="">Todas as finalidades</option><option value="VENDA">Venda</option><option value="ALUGUEL">Aluguel</option><option value="AMBOS">Ambos</option></select><input aria-label="Região" placeholder="Região" value={reportFilters.region} onChange={(event) => setReportFilters((current) => ({ ...current, region: event.target.value }))} /><label className="report-date">De<input type="date" value={reportFilters.from} onChange={(event) => setReportFilters((current) => ({ ...current, from: event.target.value }))} /></label><label className="report-date">Até<input type="date" value={reportFilters.to} onChange={(event) => setReportFilters((current) => ({ ...current, to: event.target.value }))} /></label><button className="clear-button" onClick={() => setReportFilters({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })}>Limpar</button></div></FilterBox></div><div className="metric-grid report-metrics"><Metric label="Imóveis no recorte" value={reportProperties.length} icon={<Building2 />} /><Metric label="Publicados" value={reportProperties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Valor total de venda" value={currency(reportProperties.reduce((sum, item) => sum + (item.sale_price ?? 0), 0))} icon={<Square />} /></div><div className="dashboard-charts report-charts"><section className="admin-panel report-results-panel"><div className="panel-heading"><div><h2>Resultados filtrados</h2><p>{reportProperties.length} imóveis encontrados</p></div></div><PropertyTable properties={paginatedReportProperties} trackOnly onTrack={(item) => changeView('tracking', item.id)} /><div className="report-pagination"><span>{reportProperties.length ? `Exibindo ${(currentReportPropertyPage - 1) * 5 + 1}–${Math.min(currentReportPropertyPage * 5, reportProperties.length)} de ${reportProperties.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior" disabled={currentReportPropertyPage <= 1} onClick={() => setReportPropertyPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportPropertyPage} de {reportPropertyPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página" disabled={currentReportPropertyPage >= reportPropertyPageCount} onClick={() => setReportPropertyPage((page) => Math.min(reportPropertyPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></section><section className="admin-panel report-captor-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Distribuição no período e filtros selecionados</p></div></div><div className="status-chart">{captorCounts.map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / reportMax * 100}%` }} /></div><strong>{count}</strong></div>)}{!captorCounts.length && <p className="muted-empty">Nenhum imóvel corresponde aos filtros.</p>}</div></section></div></section>}
         {view === 'settings' && <section>
-          <div className="admin-page-heading"><div><span className="eyebrow gold">PRESENÇA DA IMOBILIÁRIA</span><h1>Configurações</h1><p>Essas informações aparecem nos contatos da área pública.</p></div></div>
+          <div className="admin-page-heading"><div><span className="eyebrow gold">{siteAdmin ? 'PRESENÇA DA IMOBILIÁRIA' : 'SUA ORGANIZAÇÃO'}</span><h1>Configurações</h1><p>{siteAdmin ? 'Essas informações aparecem nos contatos da área pública.' : 'Plano, uso e quem tem acesso ao painel.'}</p></div></div>
           <OrganizationPlan />
+          {access && <OrganizationMembers myRole={access.role} canManage={canManage} />}
+          {/* Site, portais, YouTube e notificações: administração geral da RDS. */}
+          {siteAdmin && <>
           <AdminPushSettings />
           <details className="admin-panel settings-form settings-accordion">
             <summary className="panel-heading"><div><h2>Informações de contato</h2><p>Use canais oficiais da imobiliária para receber as solicitações.</p></div><ChevronDown className="settings-accordion-icon" size={18} aria-hidden="true" /></summary>
@@ -1685,6 +1720,7 @@ export default function AdminPage() {
           <YouTubeChannelCard />
           {/* Integração do Instagram mantida para reativação futura, mas oculta em Configurações. */}
           {/* <InstagramChannelCard /> */}
+          </>}
         </section>}
       </div>
     </main>

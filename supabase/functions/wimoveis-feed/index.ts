@@ -220,9 +220,12 @@ async function loadProperties(baseUrl: string, serviceKey: string): Promise<Feed
       'features', 'infrastructure', 'service_areas', 'leisure_areas', 'closets', 'intimate_features', 'social_balcony',
       'description', 'property_images(url,display_order)', 'property_videos(url,display_order)',
       'imovel_integracoes!inner(portal,ativo,nivel_destaque)',
+      // Feed das contas da RDS nos portais: só imóveis da organização padrão (a RDS).
+      'organizacoes!inner(padrao)',
     ].join(','),
     status: 'eq.PUBLICADO',
     'imovel_integracoes.portal': 'eq.wimoveis',
+    'organizacoes.padrao': 'eq.true',
     'imovel_integracoes.ativo': 'eq.true',
     order: 'code.asc',
     'property_images.order': 'display_order.asc',

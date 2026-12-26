@@ -67,21 +67,30 @@ Migration `supabase/migrations/20261227120000_saas_organizacoes.sql`:
 
 Testes da migration: 31 verificações num Postgres local (PGlite) com a reprodução das tabelas, políticas e gatilhos atuais. Comportamento atual da RDS preservado; isolamento entre duas empresas; limites; assinatura suspensa; migração rodando 2 vezes.
 
-## 5. Antes de cadastrar a 2ª empresa (obrigatório)
+## 5. Isolamento completo (etapa 2, feita)
 
-A etapa 1 já isola imóveis, captadores e corretores. Ainda são da RDS (globais) e precisam de organização na etapa 2:
+Migration `supabase/migrations/20261228120000_saas_isolamento.sql` + função `organizacao-membros` + painel por papel.
 
-- [ ] `public_properties` e demais views públicas filtrando pela organização do site (o site da RDS = organização padrão).
-- [ ] Feeds OLX/DF Imóveis/Wimóveis, Kenlo e funções de YouTube por organização (hoje leem tudo com a chave de serviço).
-- [ ] Tabelas filhas e de eventos: fotos, vídeos, links, histórico, interações, propostas, visitas, links do proprietário, eventos do site, integrações com portais, canais do YouTube, `site_settings`, push.
-- [ ] Bucket de fotos com pasta por organização e políticas por pasta.
-- [ ] Tela de membros (convidar por e-mail, trocar papel, remover) e o painel respeitando os novos papéis.
+- [x] Fotos, vídeos, links, histórico de status, portais marcados, propostas, visitas, links e histórico do acompanhamento: separados pela organização do imóvel. Interações (contatos, cliques) ganharam `organizacao_id` (guardam o imóvel mesmo depois de excluído).
+- [x] `is_admin()` / `is_staff()` passam a exigir ser membro da RDS: "admin" e "consultor" são sempre equipe da RDS. Perfil antigo criado direto no banco vira membro da RDS automaticamente.
+- [x] Site público, captadores/corretores públicos, inteligência de mercado, histórico de preços e visualizações: só a RDS. **Nome e telefone do proprietário saíram do site** (continuam no painel).
+- [x] Feeds OLX, DF Imóveis e Wimóveis: só imóveis da RDS (são as contas da RDS nos portais).
+- [x] Arquivos: a pasta diz de quem é (`<imóvel>/`, `kenlo/<imóvel>/`, `org/<organização>/`); nenhum arquivo mudou de lugar. Cada empresa só grava e apaga nas próprias pastas.
+- [x] Acompanhamento e link do proprietário: pela organização do imóvel.
+- [x] Código do imóvel único por organização.
+- [x] Configurações → **Usuários e acessos**: listar, criar acesso (usuário + senha), trocar papel e remover. Regras no banco: só proprietário, administrador e gerente; gerente não dá acesso de administrador; ninguém muda o próprio papel nem se remove; administrador não mexe no proprietário; limite de usuários do plano.
+- [x] Painel por papel: somente leitura = antigo consultor; corretor cadastra e edita, sem excluir, sem equipe e sem configurações; gerente também exclui e cuida da equipe; site, portais, YouTube e notificações ficam com proprietário/administrador da RDS.
+
+Testes: `npm run test:db` (31 da etapa 1 + 81 da etapa 2) sobre uma reprodução do esquema e das políticas de produção.
+
+### Continua só da RDS (módulos por organização, etapa futura)
+Outras empresas usam imóveis, fotos, equipe, acompanhamento, propostas, visitas, relatórios e usuários. Ainda não têm: site público próprio, contas de portais (feeds), YouTube/Instagram, inteligência de mercado, configurações do site, notificações e Kenlo. O painel esconde esses módulos para elas; o banco recusa. Também falta: criar organização pelo painel (hoje só pelo banco) e marca própria no painel (logo e nome).
 
 ## 6. Próximas etapas
 
 | Etapa | Conteúdo | Banco |
 | --- | --- | --- |
-| 2 | Isolamento completo (lista acima) + gestão de membros | Sim |
+| 2 | ~~Isolamento completo + gestão de membros~~ (feita) | Sim |
 | 3 | Escala: paginação e filtros no servidor para o painel e a vitrine; fotos sob demanda; dividir `AdminPage.tsx` | Funções de busca |
 | 4 | Painel de desempenho: clique no telefone, origem por canal, comparação de períodos, ranking de imóveis, fonte de cada número (RDS / integração oficial / indisponível) | Sim |
 | 5 | Gestão de imóveis: ações em lote, reordenar fotos arrastando, filtros salvos | Pouco |

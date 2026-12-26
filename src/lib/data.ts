@@ -409,6 +409,12 @@ export async function deleteTeamMember(kind: 'captor' | 'broker', id: string): P
   if (error) throw error
 }
 
+/** Pasta das fotos da equipe: "team/" é da RDS; outras organizações gravam em "org/<id>/team/" (regra do banco). */
+let teamFolder = 'team'
+export function setTeamPhotoFolder(organization: { id: string; padrao?: boolean } | null) {
+  teamFolder = !organization || organization.padrao !== false ? 'team' : `org/${organization.id}/team`
+}
+
 export async function saveTeamMember(kind: 'captor' | 'broker', member: Partial<Captor> & Pick<Captor, 'name'>, id?: string, photo?: File, sourceKind?: 'captor' | 'broker'): Promise<void> {
   const client = requireSupabase()
   let uploadedPath: string | null = null
@@ -418,7 +424,7 @@ export async function saveTeamMember(kind: 'captor' | 'broker', member: Partial<
     const extension = extensions[photo.type]
     if (!extension) throw new Error('A foto deve estar no formato JPG, PNG ou WEBP.')
     if (photo.size > 12 * 1024 * 1024) throw new Error('A foto deve ter no máximo 12 MB.')
-    uploadedPath = `team/${kind}/${crypto.randomUUID()}.${extension}`
+    uploadedPath = `${teamFolder}/${kind}/${crypto.randomUUID()}.${extension}`
     const { error } = await client.storage.from('property-images').upload(uploadedPath, photo, { contentType: photo.type })
     if (error) throw error
     const { data } = client.storage.from('property-images').getPublicUrl(uploadedPath)

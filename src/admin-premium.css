@@ -243,3 +243,18 @@
 .org-usage small{color:#8a8b83;font-size:12px}
 .org-usage .bar-fill.is-near{background:#c4693f}
 @media (max-width:760px){.org-usage-grid{padding:4px 14px 16px}}
+/* Usuários e acessos (Configurações) */
+.org-members .settings-accordion-body{padding:16px 22px 22px}
+.org-members .panel-heading h2{display:flex;align-items:center;gap:8px}
+.org-member-list{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
+.org-member{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #ece8de;border-radius:12px;background:#fcfbf8}
+.org-member .user-avatar{flex:none}
+.org-member-info{display:grid;gap:2px;min-width:0;flex:1}
+.org-member-info strong{font-size:14px}
+.org-member-info strong small{font-weight:500;color:#8a8170}
+.org-member-info span{font-size:12px;color:#7a7264;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org-member select{flex:none;max-width:170px;padding:7px 10px;border:1px solid #e1dacb;border-radius:10px;background:#fff;font:inherit;font-size:13px}
+.org-member-role{flex:none;font-size:12px;font-weight:700;color:#6d5428;background:#f3ecdc;padding:4px 10px;border-radius:999px}
+.org-member-form{border-top:1px solid #ece8de;padding-top:16px}
+.org-member-form h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:15px}
+@media (max-width:640px){.org-members .settings-accordion-body{padding:12px 14px 16px}.org-member{flex-wrap:wrap}.org-member select{max-width:none;flex:1}}

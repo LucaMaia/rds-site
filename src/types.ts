@@ -443,6 +443,18 @@ export interface Database {
         Args: Record<string, never>
         Returns: Record<string, unknown> | null
       }
+      membros_da_organizacao: {
+        Args: Record<string, never>
+        Returns: Record<string, unknown>[]
+      }
+      alterar_papel_membro: {
+        Args: { p_user: string; p_papel: string }
+        Returns: undefined
+      }
+      remover_membro: {
+        Args: { p_user: string }
+        Returns: undefined
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
