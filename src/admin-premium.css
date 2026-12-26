@@ -233,28 +233,9 @@
 }
 
 /* Organização e plano (Configurações) */
-.org-plan .panel-heading h2{display:flex;align-items:center;gap:8px}
 .org-plan-badge{flex:none;align-self:flex-start;padding:5px 12px;border-radius:999px;background:#f3ecdc;color:#6d5428;font-size:12px;font-weight:700;letter-spacing:.02em}
 .org-plan-badge.is-alert{background:#fbe4df;color:#9a3324}
-.org-usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:4px 22px 22px}
-.org-usage{display:grid;gap:8px;padding:14px 16px;border:1px solid #ece8de;border-radius:12px;background:#fcfbf8}
-.org-usage>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;color:#6c6d65}
-.org-usage strong{color:#1f201b;font-size:18px;font-variant-numeric:tabular-nums}
-.org-usage small{color:#8a8b83;font-size:12px}
-.org-usage .bar-fill.is-near{background:#c4693f}
-@media (max-width:760px){.org-usage-grid{padding:4px 14px 16px}}
-/* Usuários e acessos (Configurações) */
-.org-members .settings-accordion-body{padding:16px 22px 22px}
-.org-members .panel-heading h2{display:flex;align-items:center;gap:8px}
-.org-member-list{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:8px}
-.org-member{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid #ece8de;border-radius:12px;background:#fcfbf8}
-.org-member .user-avatar{flex:none}
-.org-member-info{display:grid;gap:2px;min-width:0;flex:1}
-.org-member-info strong{font-size:14px}
-.org-member-info strong small{font-weight:500;color:#8a8170}
-.org-member-info span{font-size:12px;color:#7a7264;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.org-member select{flex:none;max-width:170px;padding:7px 10px;border:1px solid #e1dacb;border-radius:10px;background:#fff;font:inherit;font-size:13px}
-.org-member-role{flex:none;font-size:12px;font-weight:700;color:#6d5428;background:#f3ecdc;padding:4px 10px;border-radius:999px}
-.org-member-form{border-top:1px solid #ece8de;padding-top:16px}
-.org-member-form h3{display:flex;align-items:center;gap:8px;margin:0 0 12px;font-size:15px}
-@media (max-width:640px){.org-members .settings-accordion-body{padding:12px 14px 16px}.org-member{flex-wrap:wrap}.org-member select{max-width:none;flex:1}}
+
+/* Plano da organização na linha do título de Configurações */
+.settings-plan-badge{display:inline-flex;vertical-align:middle;margin-left:14px;font-family:"DM Sans",Arial,sans-serif;font-size:12px;line-height:1.2;position:relative;top:-4px}
+@media (max-width:640px){.settings-plan-badge{margin-left:10px;font-size:11px;top:-3px}}

@@ -15,7 +15,6 @@ import { supabase } from './lib/supabase'
 import { confirmAction } from './components/ConfirmDialog'
 import { ClipboardList } from 'lucide-react'
 import { AdminMobileNav, type AdminNavItem } from './components/AdminMobileNav'
-import { OrganizationPlan } from './components/OrganizationPlan'
 import { SizedPhoto } from './components/SizedPhoto'
 import { AdminModal } from './components/AdminModal'
 import { FilterBox } from './components/FilterBox'
@@ -25,8 +24,7 @@ import { TextImport } from './components/TextImport'
 import { YouTubeChannelCard, YouTubeUpload } from './components/YouTube'
 import { PublicationHistory } from './components/Instagram'
 import { AdminPushSettings } from './components/AdminPushSettings'
-import { OrganizationMembers } from './components/OrganizationMembers'
-import { getMyOrganization, legacyRole, panelAccess, roleNames, type PanelAccess } from './lib/organization'
+import { getMyOrganization, legacyRole, panelAccess, roleNames, subscriptionNames, type MyOrganization, type PanelAccess } from './lib/organization'
 import { listenForAlarms } from './lib/alarmSound'
 import { YouTubeMetrics } from './components/YouTubeMetrics'
 // Métricas do Instagram fora do ar por enquanto; volta junto com a aba em MetricsShared.tsx.
@@ -730,6 +728,7 @@ export default function AdminPage() {
   const authUserId = useRef<string | null>(null)
   const [authorized, setAuthorized] = useState(false)
   const [access, setAccess] = useState<PanelAccess | null>(null)
+  const [organization, setOrganization] = useState<MyOrganization | null>(null)
   const readOnly = access ? !access.canEdit : false
   const canManage = access?.canManage ?? false
   const siteAdmin = access?.siteAdmin ?? false
@@ -861,6 +860,7 @@ export default function AdminPage() {
       if (role) {
         setAccess(panelAccess(role, organization ? organization.padrao !== false : true))
         setTeamPhotoFolder(organization)
+        setOrganization(organization)
         setAuthorized(true); setAuthLoading(false); return
       }
       await supabase?.auth.signOut()
@@ -1604,9 +1604,7 @@ export default function AdminPage() {
         </section>}
         {view === 'reports' && <section className="portfolio-report-section"><div className="admin-page-heading"><div><span className="eyebrow gold">ANÁLISE DA CARTEIRA</span><h1>Relatórios</h1><p>Explore seus imóveis por período, status, tipo, finalidade e captador.</p></div></div><div className="admin-panel report-filter-panel"><FilterBox activeCount={Object.values(reportFilters).filter(Boolean).length} resultLabel={`Ver ${reportProperties.length} ${reportProperties.length === 1 ? 'imóvel' : 'imóveis'}`}><div className="admin-filters"><select value={reportFilters.captor} onChange={(event) => setReportFilters((current) => ({ ...current, captor: event.target.value }))}><option value="">Todos os captadores</option>{captors.map((captor) => <option key={captor.id} value={captor.id}>{captor.name}</option>)}</select><select value={reportFilters.status} onChange={(event) => setReportFilters((current) => ({ ...current, status: event.target.value }))}><option value="">Todos os status</option>{statuses.map((status) => <option key={status} value={status}>{statusNames[status]}</option>)}</select><select value={reportFilters.type} onChange={(event) => setReportFilters((current) => ({ ...current, type: event.target.value }))}><option value="">Todos os tipos</option>{propertyTypes.map((type) => <option key={type}>{type}</option>)}</select><select value={reportFilters.purpose} onChange={(event) => setReportFilters((current) => ({ ...current, purpose: event.target.value }))}><option value="">Todas as finalidades</option><option value="VENDA">Venda</option><option value="ALUGUEL">Aluguel</option><option value="AMBOS">Ambos</option></select><input aria-label="Região" placeholder="Região" value={reportFilters.region} onChange={(event) => setReportFilters((current) => ({ ...current, region: event.target.value }))} /><label className="report-date">De<input type="date" value={reportFilters.from} onChange={(event) => setReportFilters((current) => ({ ...current, from: event.target.value }))} /></label><label className="report-date">Até<input type="date" value={reportFilters.to} onChange={(event) => setReportFilters((current) => ({ ...current, to: event.target.value }))} /></label><button className="clear-button" onClick={() => setReportFilters({ status: '', type: '', purpose: '', captor: '', region: '', from: '', to: '' })}>Limpar</button></div></FilterBox></div><div className="metric-grid report-metrics"><Metric label="Imóveis no recorte" value={reportProperties.length} icon={<Building2 />} /><Metric label="Publicados" value={reportProperties.filter((item) => item.status === 'PUBLICADO').length} icon={<Check />} tone="green" /><Metric label="Valor total de venda" value={currency(reportProperties.reduce((sum, item) => sum + (item.sale_price ?? 0), 0))} icon={<Square />} /></div><div className="dashboard-charts report-charts"><section className="admin-panel report-results-panel"><div className="panel-heading"><div><h2>Resultados filtrados</h2><p>{reportProperties.length} imóveis encontrados</p></div></div><PropertyTable properties={paginatedReportProperties} trackOnly onTrack={(item) => changeView('tracking', item.id)} /><div className="report-pagination"><span>{reportProperties.length ? `Exibindo ${(currentReportPropertyPage - 1) * 5 + 1}–${Math.min(currentReportPropertyPage * 5, reportProperties.length)} de ${reportProperties.length} imóveis` : 'Nenhum imóvel para exibir'}</span><div><button type="button" className="button button-outline" aria-label="Página anterior" disabled={currentReportPropertyPage <= 1} onClick={() => setReportPropertyPage((page) => Math.max(1, page - 1))}><ChevronLeft size={15} /> Anterior</button><span>Página {currentReportPropertyPage} de {reportPropertyPageCount}</span><button type="button" className="button button-outline" aria-label="Próxima página" disabled={currentReportPropertyPage >= reportPropertyPageCount} onClick={() => setReportPropertyPage((page) => Math.min(reportPropertyPageCount, page + 1))}>Próxima <ChevronRight size={15} /></button></div></div></section><section className="admin-panel report-captor-panel"><div className="panel-heading"><div><h2>Imóveis por captador</h2><p>Distribuição no período e filtros selecionados</p></div></div><div className="status-chart">{captorCounts.map(([name, count]) => <div className="status-bar-row" key={name}><span>{name}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${count / reportMax * 100}%` }} /></div><strong>{count}</strong></div>)}{!captorCounts.length && <p className="muted-empty">Nenhum imóvel corresponde aos filtros.</p>}</div></section></div></section>}
         {view === 'settings' && <section>
-          <div className="admin-page-heading"><div><span className="eyebrow gold">{siteAdmin ? 'PRESENÇA DA IMOBILIÁRIA' : 'SUA ORGANIZAÇÃO'}</span><h1>Configurações</h1><p>{siteAdmin ? 'Essas informações aparecem nos contatos da área pública.' : 'Plano, uso e quem tem acesso ao painel.'}</p></div></div>
-          <OrganizationPlan />
-          {access && <OrganizationMembers myRole={access.role} canManage={canManage} />}
+          <div className="admin-page-heading"><div><span className="eyebrow gold">{siteAdmin ? 'PRESENÇA DA IMOBILIÁRIA' : 'SUA ORGANIZAÇÃO'}</span><h1>Configurações{organization?.plano && <span className={`org-plan-badge settings-plan-badge${organization.assinatura?.status === 'inadimplente' || organization.assinatura?.status === 'suspensa' ? ' is-alert' : ''}`} title="Plano da organização">{organization.plano.nome}{organization.assinatura ? ` · ${subscriptionNames[organization.assinatura.status]}` : ''}</span>}</h1><p>{siteAdmin ? 'Essas informações aparecem nos contatos da área pública.' : 'Dados da sua organização.'}</p></div></div>
           {/* Site, portais, YouTube e notificações: administração geral da RDS. */}
           {siteAdmin && <>
           <AdminPushSettings />

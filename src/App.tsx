@@ -56,6 +56,9 @@ function reloadOnce(reason: unknown): never {
 const AdminPage = lazy(() => import('./AdminPage').then((module) => { sessionStorage.removeItem('rds:recarregou'); return module }, reloadOnce))
 // Link do proprietário (Central de Acompanhamento): carregado só por quem abre o link.
 const OwnerTrackingPage = lazy(() => import('./OwnerTracking').then((module) => { sessionStorage.removeItem('rds:recarregou'); return module }, reloadOnce))
+// Planos e assinatura: carregados só quando abertos.
+const PlansPage = lazy(() => import('./PlansPage').then((module) => ({ default: module.PlansPage }), reloadOnce))
+const SignupPage = lazy(() => import('./PlansPage').then((module) => ({ default: module.SignupPage }), reloadOnce))
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -74,6 +77,7 @@ function Header() {
       <Link to="/#regioes" onClick={() => setMenuOpen(false)}>Regiões</Link>
       <Link to="/#sobre" onClick={() => setMenuOpen(false)}>Sobre</Link>
       <Link to="/#contato" onClick={() => setMenuOpen(false)}>Contato</Link>
+      <Link to="/planos" onClick={() => setMenuOpen(false)}>Para imobiliárias</Link>
       <Link className="admin-link" to="/admin">Acesso Restrito <ArrowUpRight size={14} /></Link>
       <InstallAppButton className="nav-install-app" />
       <SocialLinks className="social-nav-links" />
@@ -429,6 +433,7 @@ function HomePage() {
         <div className="region-grid">{regionCards.map(({ region, count, photo, watermark }, index) => <Link key={region} to={`/imoveis?q=${encodeURIComponent(region)}`} className="region-tile" data-reveal style={{ ['--reveal-delay' as string]: `${(index % 3) * 70}ms` }}>{photo && <SizedPhoto url={photo} sizes="(max-width: 760px) 160px, 300px" className="region-photo" />}<WatermarkOverlay settings={watermark} /><span>{count ? `${count} IMÓVEIS` : `DF · ${String(index + 1).padStart(2, '0')}`}</span><strong>{region}</strong><ArrowUpRight size={18} /></Link>)}</div>
       </section>
       <section className="editorial section" id="sobre"><div className="editorial-image" data-reveal><img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=85" alt="Sala ampla com luz natural" loading="lazy" /><div className="editorial-badge" aria-hidden="true"><strong>RD&amp;S</strong><span>Curadoria de imóveis<br />em Brasília e Goiás</span></div></div><div className="editorial-copy" data-reveal><span className="eyebrow gold">MAIS DO QUE UM IMÓVEL</span><h2>Seu próximo capítulo começa com um <em>endereço.</em></h2><p>Acreditamos que encontrar um imóvel é encontrar um jeito de viver. Por isso, cada espaço da nossa curadoria é escolhido com atenção aos detalhes, à localização e às possibilidades que ele oferece.</p><Link to="/imoveis" className="button button-outline">Encontre seu lugar <ArrowRight size={16} /></Link></div></section>
+      <section className="plans-cta" data-reveal aria-labelledby="plans-cta-title"><div><span className="eyebrow">PARA IMOBILIÁRIAS E CORRETORES</span><h2 id="plans-cta-title">Anuncie seus imóveis com a<br /><em>estrutura da RDS.</em></h2><p>Cadastre a sua carteira, acompanhe os contatos de cada imóvel e mostre resultados ao proprietário. Conheça os planos.</p></div><Link className="button button-gold" to="/planos">Ver os planos <ArrowRight size={16} /></Link></section>
       <section className="contact-banner"><div className="contact-banner-inner" data-reveal><span className="eyebrow">ESTAMOS AQUI PARA AJUDAR</span><h2>O próximo passo é seu.</h2><p>Conte para a gente o que procura. Vamos encontrar juntos.</p><div className="contact-banner-actions">{contactSettings.whatsapp && <a className="button button-gold" href={whatsappContactUrl(contactSettings.whatsapp)} target="_blank" rel="noreferrer"><MessageCircle size={16} />Falar no WhatsApp</a>}<Link className="button button-ghost-light" to="/imoveis">Ver todos os imóveis <ArrowRight size={16} /></Link></div></div></section>
     </main>
     <Footer />
@@ -741,5 +746,5 @@ export default function App() {
   useEffect(() => { recordPageView(pathname) }, [pathname])
   const isOwnerPage = pathname.startsWith('/acompanhamento/')
   const isPublicPage = !pathname.startsWith('/admin') && !isOwnerPage
-  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/acompanhamento/:token" element={<Suspense fallback={<Loading message="Abrindo o acompanhamento" />}><OwnerTrackingPage /></Suspense>} /><Route path="/admin/*" element={<Suspense fallback={<Loading message="Abrindo o painel" />}><AdminPage /></Suspense>} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus />{!isOwnerPage && <InstallBanner />}</>
+  return <><ScrollManager /><Routes><Route path="/" element={<HomePage />} /><Route path="/imoveis" element={<ResultsPage />} /><Route path="/imoveis/:id" element={<DetailPage />} /><Route path="/privacidade" element={<PrivacyPage />} /><Route path="/planos" element={<><Header /><Suspense fallback={<Loading message="Carregando os planos" />}><PlansPage /></Suspense><Footer /></>} /><Route path="/planos/assinar" element={<><Header /><Suspense fallback={<Loading message="Abrindo a assinatura" />}><SignupPage /></Suspense><Footer /></>} /><Route path="/acompanhamento/:token" element={<Suspense fallback={<Loading message="Abrindo o acompanhamento" />}><OwnerTrackingPage /></Suspense>} /><Route path="/admin/*" element={<Suspense fallback={<Loading message="Abrindo o painel" />}><AdminPage /></Suspense>} /><Route path="*" element={<HomePage />} /></Routes>{isPublicPage && <SocialLinks className="social-floating-links" />}<ConfirmDialogHost /><AppStatus />{!isOwnerPage && <InstallBanner />}</>
 }
