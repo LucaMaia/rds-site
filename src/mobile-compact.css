@@ -627,3 +627,30 @@
 }
 
 @media (prefers-reduced-motion:reduce){.admin-menu-sheet{animation:none}}
+
+/*
+ * Barra de navegação flutuante (celular): solta das bordas, cantos arredondados, vidro fosco e sombra
+ * suave, para um aspecto mais premium. --tabbar-space = altura da barra + respiro + área do gesto do iPhone.
+ */
+@media (max-width:760px){
+  :root{--tabbar-gap:max(12px,env(safe-area-inset-bottom));--tabbar-space:calc(62px + 10px + var(--tabbar-gap))}
+  .admin-shell.admin-shell .admin-tabbar,.site-tabbar{
+    left:12px;right:12px;bottom:var(--tabbar-gap);
+    max-width:520px;margin:0 auto;padding:3px;gap:2px;
+    border:1px solid rgba(255,255,255,.7);border-radius:22px;
+    background:rgba(255,255,255,.96);
+    -webkit-backdrop-filter:saturate(1.4) blur(22px);backdrop-filter:saturate(1.4) blur(22px);
+    box-shadow:0 18px 40px -16px rgba(31,32,27,.42),0 4px 12px -6px rgba(31,32,27,.18),inset 0 1px 0 rgba(255,255,255,.9),0 0 0 .5px rgba(31,32,27,.08);
+  }
+  .admin-shell.admin-shell .admin-tabbar button,.site-tabbar a{height:56px;border-radius:18px;transition:color .18s ease,background-color .18s ease,transform .12s ease}
+  .admin-shell.admin-shell .admin-tabbar button:active,.site-tabbar a:active{transform:scale(.96)}
+  .admin-shell.admin-shell .admin-tabbar button.is-active,.site-tabbar a.is-active{background:linear-gradient(180deg,#f7f0e1,#f1e7d1);box-shadow:inset 0 0 0 1px rgba(138,108,58,.14)}
+  .admin-shell.admin-shell .admin-tabbar button.is-active svg,.site-tabbar a.is-active svg{padding:0;width:auto;height:auto;background:none}
+
+  /* O que fica acima da barra e o espaço no fim das páginas acompanham a nova altura. */
+  .admin-shell.admin-shell{padding-bottom:var(--tabbar-space)}
+  body:has(.site-tabbar) .site-footer{padding-bottom:var(--tabbar-space)}
+  body:has(.admin-tabbar) .install-banner,body:has(.admin-tabbar) .editor-tool-toast,body:has(.admin-tabbar) .voice-fill,
+  body:has(.site-tabbar):not(:has(.detail-contact-bar)) .social-floating-links,body:has(.site-tabbar):not(:has(.detail-contact-bar)) .install-banner{bottom:var(--tabbar-space)}
+}
+@media (max-width:760px) and (prefers-reduced-motion:reduce){.admin-tabbar button,.site-tabbar a{transition:none}}
