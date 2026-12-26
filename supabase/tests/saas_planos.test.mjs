@@ -46,5 +46,19 @@ ok((await db.query(`select public.login_disponivel('nova@rds.local') d`)).rows[0
 ok((await db.query(`select status from public.cadastros_pendentes`)).rows[0].status === 'expirado', 'pedido vencido fica como expirado')
 ok((await db.query('select count(*)::int n from public.organizacoes')).rows[0].n === 1 && (await db.query('select count(*)::int n from auth.users')).rows[0].n === 1, 'nenhuma conta nem organização criada antes do pagamento')
 
+
+// Preços e limites definidos (20261230120000)
+const limites = file('../migrations/20261230120000_saas_planos_limites.sql')
+await db.exec(limites); await db.exec(limites)
+const p2 = (await as(null, 'select id, preco_mensal_centavos p, limite_imoveis_ativos i, limite_usuarios u, limite_captadores c from public.planos order by ordem')).rows
+ok(JSON.stringify(p2.map((p) => [p.p, p.i, p.u, p.c])) === JSON.stringify([[9900, 15, 1, 1], [25000, 30, 1, 8], [50000, 50, 1, null]]), 'Start 99/15/1/1, Pro 250/30/1/8, Business 500/50/1/sem limite')
+await db.exec(`insert into public.organizacoes (id, nome, slug, tipo) values ('00000000-0000-0000-0000-0000000000bb', 'Corretor', 'corretor', 'autonomo');
+  insert into public.assinaturas (organizacao_id, plano_id, status) values ('00000000-0000-0000-0000-0000000000bb', 'start', 'ativa');
+  insert into public.captors (name, organizacao_id) values ('Primeiro', '00000000-0000-0000-0000-0000000000bb')`)
+try { await db.exec(`insert into public.captors (name, organizacao_id) values ('Segundo', '00000000-0000-0000-0000-0000000000bb')`); ok(false, 'limite de captadores') } catch (e) { ok(/Limite do plano atingido: 1 captador/.test(e.message), 'Start barra o 2º captador') }
+await db.exec(`insert into public.captors (name) values ('RDS 1'), ('RDS 2'), ('RDS 3')`)
+ok((await db.query(`select count(*)::int n from public.captors where organizacao_id = public.organizacao_padrao()`)).rows[0].n === 3, 'RDS (cortesia) cadastra captadores sem limite')
+await db.exec(`update public.assinaturas set plano_id = 'business' where organizacao_id = '00000000-0000-0000-0000-0000000000bb'; insert into public.captors (name, organizacao_id) values ('Segundo', '00000000-0000-0000-0000-0000000000bb')`)
+ok(true, 'Business cadastra captadores sem limite')
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK')
 process.exit(fails ? 1 : 0)
