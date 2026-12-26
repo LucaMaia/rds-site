@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ExternalLink, LogOut, RotateCw, X } from 'lucide-react'
+import { ExternalLink, LogOut, Menu, RotateCw, X } from 'lucide-react'
 
 export interface AdminNavItem { key: string; label: string; short?: string; icon: React.ReactNode; active: boolean; badge?: number; open: () => void }
 
 /** Navegação do painel no celular: atalhos fixos embaixo e o menu completo em uma folha. No computador não aparece (CSS). */
-export function AdminMobileNav({ items, shortcuts, menuOpen, onCloseMenu, userName, roleName, onLogout }: {
+export function AdminMobileNav({ items, shortcuts, menuOpen, onOpenMenu, onCloseMenu, userName, roleName, onLogout }: {
   items: AdminNavItem[]
   shortcuts: string[]
   menuOpen: boolean
+  onOpenMenu: () => void
   onCloseMenu: () => void
   userName: string
   roleName: string
@@ -41,6 +42,8 @@ export function AdminMobileNav({ items, shortcuts, menuOpen, onCloseMenu, userNa
   return <>
     <nav className="admin-tabbar" aria-label="Atalhos">
       {shortcuts.map((key) => items.find((item) => item.key === key)).filter((item): item is AdminNavItem => Boolean(item)).map((item) => <button key={item.key} type="button" className={item.active ? 'is-active' : ''} aria-current={item.active ? 'page' : undefined} onClick={item.open}>{item.icon}<span>{item.short ?? item.label}</span></button>)}
+      {/* O menu completo do painel fica aqui embaixo, ao alcance do polegar. */}
+      <button type="button" className={menuOpen ? 'is-active' : ''} aria-expanded={menuOpen} aria-haspopup="dialog" onClick={onOpenMenu}><Menu size={19} /><span>Menu</span></button>
     </nav>
     {menuOpen && createPortal(<div className="admin-menu-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onCloseMenu() }}>
       <div className="admin-menu-sheet" role="dialog" aria-modal="true" aria-label="Menu do painel">
