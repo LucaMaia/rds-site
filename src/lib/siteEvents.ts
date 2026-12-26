@@ -24,6 +24,8 @@ function allowed(): boolean {
   return Boolean(supabase) && !browser.webdriver && !browser.globalPrivacyControl && browser.doNotTrack !== '1'
 }
 
+const PORTAL_HOSTS: Array<[string, string]> = [['zapimoveis', 'zap'], ['vivareal', 'vivareal'], ['olx', 'olx'], ['wimoveis', 'wimoveis'], ['dfimoveis', 'dfimoveis']]
+
 /** De onde veio a visita: ?origem= do link ou só o nome do site anterior, nunca o endereço completo. */
 function visitSource(): string {
   const marked = currentVisitOrigin()
@@ -31,6 +33,9 @@ function visitSource(): string {
   try {
     const host = document.referrer ? new URL(document.referrer).hostname : ''
     if (!host || host === window.location.hostname) return 'direto'
+    // Portais imobiliários primeiro (alimentam Métricas / Portais); depois buscadores e redes sociais.
+    const portal = PORTAL_HOSTS.find(([part]) => host.includes(part))
+    if (portal) return portal[1]
     return ['google', 'bing', 'instagram', 'facebook', 'whatsapp', 'youtube'].find((name) => host.includes(name)) ?? 'outro-site'
   } catch { return 'direto' }
 }

@@ -23,7 +23,7 @@ interface SiteMetricsData {
 
 const PERIODS: Array<[string, string]> = [['hoje', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['365', '1 ano']]
 const pageNames: Record<string, string> = { inicio: 'Página inicial', resultados: 'Busca de imóveis', imovel: 'Página de imóvel', privacidade: 'Privacidade', acompanhamento: 'Acompanhamento do proprietário', outra: 'Outra página' }
-const originNames: Record<string, string> = { direto: 'Direto (digitou ou favorito)', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', youtube: 'YouTube', 'outro-site': 'Outro site' }
+const originNames: Record<string, string> = { direto: 'Direto (digitou ou favorito)', google: 'Google', bing: 'Bing', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', youtube: 'YouTube', olx: 'OLX', zap: 'ZAP Imóveis', vivareal: 'Viva Real', wimoveis: 'Wimóveis', dfimoveis: 'DF Imóveis', 'outro-site': 'Outro site' }
 const deviceNames: Record<string, string> = { celular: 'Celular', computador: 'Computador', tablet: 'Tablet', desconhecido: 'Não identificado' }
 const REFRESH_SECONDS = 60
 
