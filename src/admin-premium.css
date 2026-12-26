@@ -231,3 +231,15 @@
 @media (prefers-reduced-motion:reduce){
   .admin-shell *,.admin-shell *::before,.admin-shell *::after{animation:none!important;transition:none!important}
 }
+
+/* Organização e plano (Configurações) */
+.org-plan .panel-heading h2{display:flex;align-items:center;gap:8px}
+.org-plan-badge{flex:none;align-self:flex-start;padding:5px 12px;border-radius:999px;background:#f3ecdc;color:#6d5428;font-size:12px;font-weight:700;letter-spacing:.02em}
+.org-plan-badge.is-alert{background:#fbe4df;color:#9a3324}
+.org-usage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:4px 22px 22px}
+.org-usage{display:grid;gap:8px;padding:14px 16px;border:1px solid #ece8de;border-radius:12px;background:#fcfbf8}
+.org-usage>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;color:#6c6d65}
+.org-usage strong{color:#1f201b;font-size:18px;font-variant-numeric:tabular-nums}
+.org-usage small{color:#8a8b83;font-size:12px}
+.org-usage .bar-fill.is-near{background:#c4693f}
+@media (max-width:760px){.org-usage-grid{padding:4px 14px 16px}}

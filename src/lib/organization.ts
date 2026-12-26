@@ -1,0 +1,35 @@
+// Organização (imobiliária ou corretor autônomo) do usuário logado, com papel, plano e uso. Tudo calculado no banco.
+import { supabase } from './supabase'
+
+export type OrganizationRole = 'proprietario' | 'administrador' | 'gerente' | 'corretor' | 'leitura'
+export type SubscriptionStatus = 'teste' | 'ativa' | 'inadimplente' | 'suspensa' | 'cancelada' | 'cortesia'
+
+export interface MyOrganization {
+  id: string
+  nome: string
+  slug: string
+  tipo: 'imobiliaria' | 'autonomo'
+  papel: OrganizationRole | null
+  plano: { id: string; nome: string; limite_imoveis_ativos: number | null; limite_usuarios: number | null } | null
+  assinatura: { status: SubscriptionStatus; teste_ate: string | null; periodo_fim: string | null } | null
+  uso: { imoveis_ativos: number; imoveis_total: number; usuarios: number }
+}
+
+export const roleNames: Record<OrganizationRole, string> = {
+  proprietario: 'Proprietário', administrador: 'Administrador', gerente: 'Gerente', corretor: 'Corretor', leitura: 'Somente leitura',
+}
+
+export const subscriptionNames: Record<SubscriptionStatus, string> = {
+  teste: 'Período de teste', ativa: 'Ativa', inadimplente: 'Pagamento em atraso', suspensa: 'Suspensa', cancelada: 'Cancelada', cortesia: 'Cortesia',
+}
+
+/** null quando o banco ainda não tem a estrutura de organizações (migration 20261227120000) ou o usuário não é membro. */
+export async function getMyOrganization(): Promise<MyOrganization | null> {
+  if (!supabase) return null
+  const { data, error } = await supabase.rpc('minha_organizacao')
+  if (error) {
+    if (['PGRST202', '42883'].includes(error.code ?? '')) return null
+    throw new Error(`Não foi possível carregar a organização: ${error.message}`)
+  }
+  return (data as unknown as MyOrganization | null) ?? null
+}

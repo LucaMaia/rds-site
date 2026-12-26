@@ -55,6 +55,8 @@ export interface Property {
   purpose: Purpose
   status: PropertyStatus
   captor_id: string | null
+  /** Imobiliária ou corretor autônomo dono do imóvel (SaaS). O banco preenche ao cadastrar. */
+  organizacao_id?: string
   broker_id: string | null
   zip_code: string | null
   state: string
@@ -232,6 +234,8 @@ export interface PropertyInput {
   purpose: Purpose
   status: PropertyStatus
   captor_id: string | null
+  /** Imobiliária ou corretor autônomo dono do imóvel (SaaS). O banco preenche ao cadastrar. */
+  organizacao_id?: string
   broker_id: string | null
   zip_code: string | null
   state: string
@@ -434,6 +438,10 @@ export interface Database {
           p_active: boolean
         }
         Returns: undefined
+      }
+      minha_organizacao: {
+        Args: Record<string, never>
+        Returns: Record<string, unknown> | null
       }
     }
     Enums: Record<string, never>
