@@ -2,7 +2,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, BadgeCheck, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, Download, Filter, Globe, Home, Eye, EyeOff, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MessageCircle, Pencil, Plus, Search, SlidersHorizontal, BarChart3, ChartNoAxesCombined, RotateCcw, Square, Trash2, Upload, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpRight, BadgeCheck, Building2, Check, CreditCard, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clipboard, Clock, Download, Filter, Globe, Home, Eye, EyeOff, KeyRound, LayoutDashboard, LogOut, Mail, MapPin, MessageCircle, Pencil, Plus, Search, SlidersHorizontal, BarChart3, ChartNoAxesCombined, RotateCcw, Square, Trash2, Upload, Users, X } from 'lucide-react'
 import { deleteProperty, setTeamPhotoFolder, deleteTeamMember, getAdminProperties, getDfImoveisCustomerCode, getOlxContactEmail, saveOlxContactEmail, getPortalListings, getPropertyInteractions, getSiteSettings, getTeam, deleteOrphanInteractions, saveSiteLogo, uploadSiteLogo, isSupabaseConfigured, saveDfImoveisCustomerCode, saveProperty, savePropertyVideos, saveSiteSettings, saveTeamMember, updatePortalHighlightLevel, updatePropertyStatus, updateTeamMember } from './lib/data'
 import type { PortalListing } from './lib/data'
 // KENLO-OFF: importar também getKenloSyncStatus, runKenloSync, copyExternalImages (./lib/data) e o tipo KenloSyncStatus ao reativar.
@@ -694,15 +694,19 @@ function PropertyEditor({ property, userId, captors, brokers, onCancel, onSaved,
 // Carregada só quando a tela é aberta.
 const IntelligenceHub = lazy(() => import('./components/IntelligenceHub'))
 const PropertyTracking = lazy(() => import('./components/PropertyTracking'))
+const SubscriptionPanel = lazy(() => import('./components/SubscriptionPanel'))
 // tracking: Central de Acompanhamento, único fluxo em que o consultor cadastra algo (propostas e visitas).
 const CONSULTOR_VIEWS = ['properties', 'emails', 'whatsapp', 'portals', 'reports', 'intelligence', 'youtube', 'site', 'tracking']
 // Módulos ligados ao site, às contas de portais e ao YouTube da RDS: outras organizações ainda não têm.
 const DEFAULT_ORG_VIEWS = ['portals', 'intelligence', 'youtube', 'site']
 // Equipe e configurações: proprietário, administrador e gerente.
 const MANAGE_VIEWS = ['team', 'settings']
+// Assinaturas dos corretores parceiros: só o administrador geral da RDS.
+const SITE_ADMIN_VIEWS = ['subscriptions']
 
 function viewAllowed(view: string, access: PanelAccess | null): boolean {
-  if (!access) return true
+  if (!access) return !SITE_ADMIN_VIEWS.includes(view)
+  if (SITE_ADMIN_VIEWS.includes(view) && !access.siteAdmin) return false
   if (!access.defaultOrg && DEFAULT_ORG_VIEWS.includes(view)) return false
   if (!access.canEdit) return CONSULTOR_VIEWS.includes(view)
   if (!access.canManage && MANAGE_VIEWS.includes(view)) return false
@@ -1346,6 +1350,7 @@ export default function AdminPage() {
     navItem('reports', 'Relatórios', <Filter size={19} />),
     ...(defaultOrg ? [navItem('intelligence', 'Inteligência Imobiliária', <ChartNoAxesCombined size={19} />, { short: 'Mercado' })] : []),
     ...(defaultOrg ? [navItem('metrics', 'Métricas', <BarChart3 size={19} />, { active: view === 'youtube' || view === 'site', open: () => changeView(metricsView()) })] : []),
+    ...(siteAdmin ? [navItem('subscriptions', 'Assinaturas', <CreditCard size={19} />)] : []),
     ...(canManage ? [navItem('settings', 'Configurações', <SlidersHorizontal size={19} />)] : []),
   ]
   return <div className={view === 'editor' ? 'admin-shell is-editing' : 'admin-shell'}>
@@ -1361,10 +1366,11 @@ export default function AdminPage() {
       <button className={view === 'reports' ? 'side-link active' : 'side-link'} onClick={() => changeView('reports')}><Filter size={17} /> Relatórios</button>
       {defaultOrg && <button className={view === 'intelligence' ? 'side-link active' : 'side-link'} onClick={() => changeView('intelligence')}><ChartNoAxesCombined size={17} /> Inteligência Imobiliária</button>}
       {defaultOrg && <button className={view === 'youtube' || view === 'site' ? 'side-link active' : 'side-link'} onClick={() => changeView(metricsView())}><BarChart3 size={17} /> Métricas</button>}
+      {siteAdmin && <button className={view === 'subscriptions' ? 'side-link active' : 'side-link'} onClick={() => changeView('subscriptions')}><CreditCard size={17} /> Assinaturas</button>}
       {canManage && <button className={view === 'settings' ? 'side-link active' : 'side-link'} onClick={() => changeView('settings')}><SlidersHorizontal size={17} /> Configurações</button>}
     </nav><div className="sidebar-bottom"><span className="admin-user"><span className="user-avatar">R</span><span><strong>{user.email?.split('@')[0] ?? 'Administrador'}</strong><small>{access ? roleNames[access.role] : 'Administrador'}</small></span></span><button className="side-link logout-link" onClick={() => void logout()}><LogOut size={17} /> Sair</button><Link to="/" className="view-site-link">← Voltar ao site</Link></div></aside>
     <main className="admin-main">
-      <header className="admin-topbar"><Link className="topbar-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails recebidos' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'tracking' ? 'Acompanhamento' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'site' ? 'Métricas / Site' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
+      <header className="admin-topbar"><Link className="topbar-brand" to="/" aria-label="RDS Imóveis, início"><SiteLogo /></Link><div className="admin-topcrumb">RDS Imóveis <span>/</span> <strong>{view === 'overview' ? 'Visão geral' : view === 'properties' ? 'Imóveis' : view === 'editor' ? (selectedProperty ? 'Editar imóvel' : 'Novo imóvel') : view === 'team' ? 'Equipe' : view === 'emails' ? 'E-mails recebidos' : view === 'whatsapp' ? 'Cliques no WhatsApp' : view === 'portals' ? 'Portais' : view === 'tracking' ? 'Acompanhamento' : view === 'reports' ? 'Relatórios' : view === 'intelligence' ? 'Inteligência Imobiliária' : view === 'youtube' ? 'Métricas / YouTube' : view === 'site' ? 'Métricas / Site' : view === 'subscriptions' ? 'Assinaturas' : 'Configurações'}</strong></div><button type="button" className="view-public-link logout-topbar-button" onClick={() => void logout()}><LogOut size={15} /><span>Sair</span></button></header>
       <div className="admin-content">
         {dataError && <div className="admin-alert error-alert">{dataError}<button onClick={() => setDataError('')} aria-label="Fechar"><X size={15} /></button></div>}
         {loadingData && <div className="admin-loading-inline"><span className="spinner" />Atualizando dados...</div>}
@@ -1595,6 +1601,7 @@ export default function AdminPage() {
         </section>}
         {view === 'intelligence' && <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo a análise...</div>}><IntelligenceHub statusNames={statusNames} readOnly={readOnly} /></Suspense>}
         {view === 'portals' && <PortalTransmissions readOnly={readOnly} />}
+        {view === 'subscriptions' && siteAdmin && <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo as assinaturas...</div>}><SubscriptionPanel /></Suspense>}
         {view === 'tracking' && (searchParams.get('id') ? <Suspense fallback={<div className="admin-loading-inline"><span className="spinner" />Abrindo o acompanhamento...</div>}><PropertyTracking key={searchParams.get('id')!} propertyId={searchParams.get('id')!} onBack={() => changeView('properties')} canManage={!readOnly} onEdit={readOnly ? undefined : () => changeView('editor', searchParams.get('id')!)} onView={readOnly ? () => { const item = properties.find((property) => property.id === searchParams.get('id')); if (item) viewProperty(item) } : undefined} /></Suspense> : <div className="admin-alert error-alert">Escolha um imóvel na lista para abrir o acompanhamento.</div>)}
         {(view === 'youtube' || view === 'site') && <section className="metrics-hub">
           {/* Métricas separadas por plataforma; cada aba tem o seu seletor de perfil (independentes). */}

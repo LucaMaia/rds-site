@@ -20,10 +20,15 @@ export interface SignupInput {
   nome: string
   login: string
   senha: string
+  email: string
+  /** CPF ou CNPJ: vai só para o Asaas (emissão das faturas), não fica no banco da RDS. */
+  documento: string
+  telefone: string
   aceite: boolean
 }
 
 export interface SignupOrder {
+  id: string
   numero: number
   expira_em: string
   plano: string
@@ -59,4 +64,29 @@ export async function startSignup(input: SignupInput): Promise<SignupResult> {
   }
   if (!data?.pedido) throw new Error('Não foi possível registrar o pedido. Tente novamente.')
   return data as SignupResult
+}
+
+export interface OrderStatus {
+  numero: number
+  status: 'aguardando_pagamento' | 'pago' | 'cancelado' | 'expirado'
+  plano: string
+  valor_centavos: number
+  login: string
+  fatura_url: string | null
+  expira_em: string
+}
+
+/** Situação do pedido (para acompanhar o pagamento e voltar à página depois). */
+export async function getOrderStatus(id: string): Promise<OrderStatus | null> {
+  if (!supabase) return null
+  const { data, error } = await (supabase as unknown as SupabaseClient).rpc('status_do_pedido', { p_pedido: id })
+  if (error) throw new Error('Não foi possível consultar o pedido.')
+  return (data as OrderStatus | null) ?? null
+}
+
+/** 000.000.000-00 ou 00.000.000/0000-00 enquanto digita. */
+export function formatDocument(value: string): string {
+  const digits = value.replace(/\D/g, '').slice(0, 14)
+  if (digits.length <= 11) return digits.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+  return digits.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2')
 }

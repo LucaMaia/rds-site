@@ -69,5 +69,58 @@ ok(JSON.stringify(p3.map((p) => [p.p, p.i, p.u, p.c])) === JSON.stringify([[9900
 ok(p3[0].recursos.itens[0] === 'Até 10 imóveis publicados' && p3[2].recursos.itens[2] === 'Até 30 captadores' && p3[0].recursos.itens.length === 7, 'textos dos planos atualizados sem perder itens')
 for (let i = 3; i <= 30; i++) await db.exec(`insert into public.captors (name, organizacao_id) values ('C${i}', '00000000-0000-0000-0000-0000000000bb')`)
 try { await db.exec(`insert into public.captors (name, organizacao_id) values ('C31', '00000000-0000-0000-0000-0000000000bb')`); ok(false, 'Business barra o 31º') } catch (e) { ok(/Limite do plano atingido: 30 captadores/.test(e.message), 'Business barra o 31º captador') }
+
+// Pagamento pelo Asaas (20261231120000): pedido pago → conta, organização e assinatura
+const asaas = file('../migrations/20261231120000_saas_pagamento_asaas.sql')
+await db.exec(asaas); await db.exec(asaas)
+const PED = '00000000-0000-0000-0000-00000000aaaa', U = '00000000-0000-0000-0000-00000000cccc'
+await db.exec(`insert into public.cadastros_pendentes (id, plano_id, tipo, nome_organizacao, nome_responsavel, login, email, senha_hash, valor_centavos, gateway, gateway_cliente_id, gateway_pedido_id, fatura_url)
+  values ('${PED}', 'start', 'autonomo', 'Ana Souza Corretora', 'Ana', 'ana@rds.local', 'ana@exemplo.com', '$2a$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz12345', 9900, 'asaas', 'cus_1', 'sub_1', 'https://sandbox.asaas.com/i/abc')`)
+const st = (await as(null, `select public.status_do_pedido('${PED}') s`)).rows[0].s
+ok(st.status === 'aguardando_pagamento' && st.login === 'ana' && st.fatura_url, 'visitante consulta a situação do pedido pelo id (com link da fatura)')
+ok(await fails_with(null, `select public.ativar_cadastro('${PED}', '${U}')`) && await fails_with(A, `select public.ativar_cadastro('${PED}', '${U}')`), 'ninguém ativa pedido pela API (só o aviso do Asaas, no servidor)')
+await db.exec(`insert into auth.users (id, email) values ('${U}', 'ana@rds.local')`)
+const org = (await db.query(`select public.ativar_cadastro('${PED}', '${U}')::text o`)).rows[0].o
+ok(org && (await db.query(`select public.ativar_cadastro('${PED}', '${U}')::text o`)).rows[0].o === org, 'pagamento confirmado cria a organização (aviso repetido não duplica)')
+const resumo = (await as(U, 'select public.minha_organizacao() r')).rows[0].r
+ok(resumo.nome === 'Ana Souza Corretora' && resumo.tipo === 'autonomo' && resumo.papel === 'proprietario' && resumo.padrao === false && resumo.plano.id === 'start' && resumo.assinatura.status === 'ativa', 'cliente entra como proprietário da própria organização, plano Start ativo')
+ok((await as(U, 'select count(*)::int n from public.properties')).rows[0].n === 0, 'cliente não vê os imóveis da RDS')
+ok((await as(U, `insert into public.properties (code, title, type, status, state, city, neighborhood) values ('A-1', 'Apto', 'Apartamento', 'PUBLICADO', 'DF', 'Brasília', 'Asa Sul') returning id`)).rows.length === 1, 'cliente cadastra e publica o próprio imóvel')
+ok((await as(null, `select public.status_do_pedido('${PED}') s`)).rows[0].s.status === 'pago' && !(await as(null, `select public.status_do_pedido('${PED}') s`)).rows[0].s.fatura_url, 'pedido aparece como pago (sem link de fatura)')
+await db.exec(`select public.registrar_pagamento_asaas('sub_1', 'pay_1', 9900, 'pago', current_date, now(), 'PIX')`)
+await db.exec(`select public.registrar_pagamento_asaas('sub_1', 'pay_1', 9900, 'pago', current_date, now(), 'PIX')`)
+ok((await db.query(`select count(*)::int n from public.pagamentos`)).rows[0].n === 1, 'pagamento registrado uma vez (aviso repetido não duplica)')
+await db.exec(`select public.registrar_pagamento_asaas('sub_1', 'pay_2', 9900, 'atrasado', current_date + 30, null, null)`)
+ok((await db.query(`select status from public.assinaturas where organizacao_id = '${org}'`)).rows[0].status === 'inadimplente', 'mensalidade vencida → inadimplente')
+await db.exec(`select public.registrar_pagamento_asaas('sub_1', 'pay_2', 9900, 'pago', current_date + 30, now(), 'BOLETO')`)
+ok((await db.query(`select status from public.assinaturas where organizacao_id = '${org}'`)).rows[0].status === 'ativa', 'pagou a vencida → volta a ativa')
+await db.exec(`select public.cancelar_assinatura_asaas('sub_1')`)
+ok((await db.query(`select status from public.assinaturas where organizacao_id = '${org}'`)).rows[0].status === 'cancelada', 'assinatura cancelada no Asaas → cancelada')
+await db.exec(`select public.registrar_pagamento_asaas('qualquer', 'pay_x', 1, 'pago', current_date, now(), 'PIX')`)
+ok((await db.query(`select status from public.assinaturas where organizacao_id = public.organizacao_padrao()`)).rows[0].status === 'cortesia', 'aviso de outra assinatura não mexe na RDS')
+// Painel de assinaturas (20261231140000): só o administrador geral da RDS
+const painel = file('../migrations/20261231140000_saas_painel_assinaturas.sql')
+await db.exec(painel); await db.exec(painel)
+const CONS = '00000000-0000-0000-0000-00000000dddd'
+await db.exec(`insert into auth.users (id, email) values ('${CONS}', 'consulta@rds.local'); insert into public.profiles (id, role) values ('${CONS}', 'consultor')`)
+const hash = '$2a$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz12345'
+await db.exec(`insert into public.cadastros_pendentes (plano_id, tipo, nome_organizacao, nome_responsavel, login, senha_hash, valor_centavos) values
+  ('pro', 'imobiliaria', 'Aberta', 'Bruno', 'b@rds.local', '${hash}', 25000),
+  ('business', 'imobiliaria', 'Vencida', 'Carla', 'c@rds.local', '${hash}', 50000)`)
+await db.exec(`update public.cadastros_pendentes set expira_em = now() - interval '1 day', criado_em = now() - interval '8 days' where login = 'c@rds.local'`)
+const lista = (await as(A, 'select public.painel_assinaturas() l')).rows[0].l
+const sit = Object.fromEntries(lista.map((item) => [item.nome_organizacao, item.situacao]))
+ok(lista.length === 4 && sit['Aberta'] === 'solicitacao' && sit['Vencida'] === 'solicitacao_expirada' && sit['Ana Souza Corretora'] === 'expirada', 'admin vê solicitação aberta, vencida e assinatura encerrada')
+ok(lista.find((item) => item.nome_organizacao === 'Ana Souza Corretora').login === 'ana' && !('senha_hash' in lista[0]), 'login sem @rds.local e sem hash de senha')
+ok(lista.find((item) => item.nome_organizacao === 'Ana Souza Corretora').ultimo_pagamento.status === 'pago', 'mostra o último pagamento')
+await db.exec(`update public.assinaturas set status = 'ativa', periodo_fim = current_date + 20 where organizacao_id = '${org}'`)
+ok((await as(A, 'select public.painel_assinaturas() l')).rows[0].l.find((item) => item.nome_organizacao === 'Ana Souza Corretora').situacao === 'ativa', 'paga e no período → ativa')
+await db.exec(`update public.assinaturas set periodo_fim = current_date - 1 where organizacao_id = '${org}'`)
+ok((await as(A, 'select public.painel_assinaturas() l')).rows[0].l.find((item) => item.nome_organizacao === 'Ana Souza Corretora').situacao === 'pendente', 'período acabou sem renovar → pendente')
+await db.exec(`update public.assinaturas set status = 'suspensa' where organizacao_id = '${org}'`)
+ok((await as(A, 'select public.painel_assinaturas() l')).rows[0].l.find((item) => item.nome_organizacao === 'Ana Souza Corretora').situacao === 'bloqueada', 'suspensa → bloqueada')
+ok(await fails_with(CONS, 'select public.painel_assinaturas()'), 'consultor (consulta) não vê o painel')
+ok(await fails_with(U, 'select public.painel_assinaturas()'), 'cliente não vê o painel')
+ok(await fails_with(null, 'select public.painel_assinaturas()'), 'visitante não vê o painel')
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK')
 process.exit(fails ? 1 : 0)

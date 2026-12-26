@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Building2, Check, CreditCard, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
-import { formatPrice, getPlans, startSignup, type Plan, type SignupResult } from './lib/plans'
+import { ArrowLeft, ArrowRight, Building2, Check, CircleCheck, CreditCard, ExternalLink, Eye, EyeOff, KeyRound, LoaderCircle, UserRound } from 'lucide-react'
+import { formatDocument, formatPrice, getOrderStatus, getPlans, startSignup, type OrderStatus, type Plan } from './lib/plans'
 import './plans.css'
 
 function usePlans() {
@@ -49,18 +49,40 @@ export function SignupPage() {
   const { plans, error: plansError } = usePlans()
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  const [step, setStep] = useState<Step>(searchParams.get('plano') ? 'dados' : 'plano')
-  const [form, setForm] = useState({ tipo: 'imobiliaria' as 'imobiliaria' | 'autonomo', organizacao: '', nome: '', login: '', senha: '', confirmacao: '', aceite: false })
+  const orderId = searchParams.get('pedido')
+  const [step, setStep] = useState<Step>(orderId ? 'pagamento' : searchParams.get('plano') ? 'dados' : 'plano')
+  const [form, setForm] = useState({ tipo: 'imobiliaria' as 'imobiliaria' | 'autonomo', organizacao: '', nome: '', login: '', senha: '', confirmacao: '', email: '', documento: '', telefone: '', aceite: false })
   const [showPassword, setShowPassword] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  const [result, setResult] = useState<SignupResult | null>(null)
+  const [order, setOrder] = useState<OrderStatus | null>(null)
+  const [orderError, setOrderError] = useState('')
   useEffect(() => { document.title = 'Assinar · RDS Imóveis' }, [])
 
   const planId = searchParams.get('plano') ?? ''
   const plan = useMemo(() => plans?.find((item) => item.id === planId) ?? null, [plans, planId])
   // Plano inexistente no link: volta para a escolha.
-  useEffect(() => { if (plans && planId && !plan && step !== 'plano') setStep('plano') }, [plans, planId, plan, step])
+  useEffect(() => { if (plans && planId && !plan && step === 'dados') setStep('plano') }, [plans, planId, plan, step])
+
+  // Pagamento: acompanha o pedido (o Asaas avisa o servidor; a conta é criada lá) até ficar pago, cancelado ou vencido.
+  useEffect(() => {
+    if (step !== 'pagamento' || !orderId) return
+    let active = true
+    let timer = 0
+    const check = async () => {
+      try {
+        const status = await getOrderStatus(orderId)
+        if (!active) return
+        if (!status) { setOrderError('Pedido não encontrado.'); return }
+        setOrder(status); setOrderError('')
+        if (status.status === 'aguardando_pagamento') timer = window.setTimeout(() => void check(), 5000)
+      } catch (reason) {
+        if (active) { setOrderError(reason instanceof Error ? reason.message : 'Não foi possível consultar o pedido.'); timer = window.setTimeout(() => void check(), 10000) }
+      }
+    }
+    void check()
+    return () => { active = false; window.clearTimeout(timer) }
+  }, [step, orderId])
 
   function choose(id: string) {
     setSearchParams({ plano: id }, { replace: true })
@@ -77,10 +99,12 @@ export function SignupPage() {
     if (form.senha !== form.confirmacao) { setError('As senhas não conferem.'); return }
     setSending(true); setError('')
     try {
-      const response = await startSignup({ plano: plan.id, tipo: form.tipo, organizacao: form.organizacao, nome: form.nome, login: form.login, senha: form.senha, aceite: form.aceite })
-      setForm((current) => ({ ...current, senha: '', confirmacao: '' }))
-      setResult(response)
+      const response = await startSignup({ plano: plan.id, tipo: form.tipo, organizacao: form.organizacao, nome: form.nome, login: form.login, senha: form.senha, email: form.email, documento: form.documento, telefone: form.telefone, aceite: form.aceite })
+      setForm((current) => ({ ...current, senha: '', confirmacao: '', documento: '' }))
+      // O pedido fica no endereço: dá para fechar e voltar depois para acompanhar o pagamento.
+      setSearchParams({ pedido: response.pedido.id }, { replace: true })
       setStep('pagamento')
+      if (response.pagamento.url) window.open(response.pagamento.url, '_blank', 'noopener')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Não foi possível registrar o pedido.')
     } finally { setSending(false) }
@@ -117,6 +141,11 @@ export function SignupPage() {
           <label className="admin-field">Senha<span className="password-wrap"><input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={72} value={form.senha} onChange={(event) => setForm({ ...form, senha: event.target.value })} placeholder="Mínimo 8 caracteres" /><button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>{showPassword ? <EyeOff size={15} /> : <Eye size={15} />}</button></span></label>
           <label className="admin-field">Confirme a senha<input required type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} maxLength={72} value={form.confirmacao} onChange={(event) => setForm({ ...form, confirmacao: event.target.value })} aria-invalid={passwordMismatch} />{passwordMismatch && <small className="signup-error-text">As senhas não conferem.</small>}</label>
         </div>
+        <div className="signup-row">
+          <label className="admin-field">E-mail<input required type="email" autoComplete="email" maxLength={120} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value.trim() })} /><small>As faturas mensais chegam neste e-mail.</small></label>
+          <label className="admin-field">Celular (opcional)<input type="tel" autoComplete="tel" inputMode="tel" maxLength={16} placeholder="(61) 90000-0000" value={form.telefone} onChange={(event) => setForm({ ...form, telefone: event.target.value })} /></label>
+        </div>
+        <label className="admin-field">{form.tipo === 'imobiliaria' ? 'CNPJ (ou CPF do responsável)' : 'CPF'}<input required inputMode="numeric" autoComplete="off" maxLength={18} value={form.documento} onChange={(event) => setForm({ ...form, documento: formatDocument(event.target.value) })} placeholder={form.tipo === 'imobiliaria' ? '00.000.000/0000-00' : '000.000.000-00'} /><small>Exigido para emitir a cobrança. Vai só para o Asaas, nosso parceiro de pagamento.</small></label>
         <label className="signup-accept"><input type="checkbox" required checked={form.aceite} onChange={(event) => setForm({ ...form, aceite: event.target.checked })} /><span>Li e aceito a <Link to="/privacidade" target="_blank">Política de privacidade</Link>.</span></label>
         {error && <div className="plans-alert" role="alert">{error}</div>}
         <button className="button button-dark full-button" disabled={sending || passwordMismatch}><CreditCard size={16} />{sending ? 'Registrando...' : 'Continuar para o pagamento'}</button>
@@ -130,18 +159,31 @@ export function SignupPage() {
       </aside>
     </div>}
 
-    {step === 'pagamento' && result && <section className="signup-card signup-payment">
-      <span className="eyebrow gold">PEDIDO Nº {result.pedido.numero}</span>
-      <h1 className="signup-title">Falta só o pagamento</h1>
-      <dl className="signup-order">
-        <div><dt>Plano</dt><dd>{result.pedido.plano}</dd></div>
-        <div><dt>Valor</dt><dd>{formatPrice(result.pedido.valor_centavos)}/mês</dd></div>
-        <div><dt>Login</dt><dd>{result.pedido.login}</dd></div>
-        <div><dt>Reservado até</dt><dd>{new Date(result.pedido.expira_em).toLocaleDateString('pt-BR')}</dd></div>
-      </dl>
-      {result.pagamento.disponivel && result.pagamento.url
-        ? <a className="button button-gold full-button" href={result.pagamento.url}><CreditCard size={16} />Pagar agora</a>
-        : <div className="plans-alert is-info" role="status"><KeyRound size={16} /> O pagamento online ainda está sendo ativado. Seu pedido e o seu login ficam reservados até a data acima; a conta é criada quando o pagamento for confirmado.</div>}
+    {step === 'pagamento' && <section className="signup-card signup-payment">
+      {!order && !orderError && <div className="signup-waiting"><LoaderCircle className="spin" size={22} /> Abrindo o pedido...</div>}
+      {orderError && !order && <div className="plans-alert" role="alert">{orderError}</div>}
+      {order && <>
+        <span className="eyebrow gold">PEDIDO Nº {order.numero}</span>
+        {order.status === 'pago'
+          ? <><h1 className="signup-title"><CircleCheck className="signup-ok" size={30} /> Pagamento confirmado</h1>
+              <p className="signup-lead">Sua conta foi criada. Entre no painel com o login <strong>{order.login}</strong> e a senha que você escolheu.</p>
+              <Link className="button button-gold full-button" to="/admin"><KeyRound size={16} />Entrar no painel</Link></>
+          : order.status === 'aguardando_pagamento'
+            ? <><h1 className="signup-title">Falta só o pagamento</h1>
+                <dl className="signup-order">
+                  <div><dt>Plano</dt><dd>{order.plano}</dd></div>
+                  <div><dt>Valor</dt><dd>{formatPrice(order.valor_centavos)}/mês</dd></div>
+                  <div><dt>Login</dt><dd>{order.login}</dd></div>
+                  <div><dt>Reservado até</dt><dd>{new Date(order.expira_em).toLocaleDateString('pt-BR')}</dd></div>
+                </dl>
+                {order.fatura_url
+                  ? <><a className="button button-gold full-button" href={order.fatura_url} target="_blank" rel="noopener noreferrer"><CreditCard size={16} />Pagar agora (Pix, boleto ou cartão) <ExternalLink size={14} /></a>
+                      <div className="signup-waiting" role="status"><LoaderCircle className="spin" size={18} /> Aguardando a confirmação do pagamento. Esta página atualiza sozinha.</div></>
+                  : <div className="plans-alert is-info" role="status"><KeyRound size={16} /> O pagamento online ainda está sendo ativado. Seu pedido e o seu login ficam reservados até a data acima; a conta é criada quando o pagamento for confirmado.</div>}</>
+            : <><h1 className="signup-title">Pedido {order.status === 'expirado' ? 'vencido' : 'cancelado'}</h1>
+                <p className="signup-lead">Este pedido não foi pago a tempo ou foi cancelado. Você pode escolher o plano de novo.</p>
+                <Link className="button button-dark full-button" to="/planos">Ver os planos</Link></>}
+      </>}
       <button type="button" className="button button-outline full-button" onClick={() => navigate('/')}>Voltar ao site</button>
     </section>}
   </main>

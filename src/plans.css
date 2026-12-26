@@ -73,3 +73,7 @@
   .signup-card{padding:22px 18px}
   .signup-row,.signup-type,.signup-order{grid-template-columns:1fr}
 }
+.signup-waiting{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;line-height:1.5}
+.signup-waiting .spin{flex:none;color:var(--gold);animation:plans-spin 1s linear infinite}
+@keyframes plans-spin{to{transform:rotate(360deg)}}
+.signup-title .signup-ok{color:var(--green);vertical-align:-4px;margin-right:6px}
