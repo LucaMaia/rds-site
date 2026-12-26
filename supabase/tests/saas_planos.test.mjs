@@ -60,5 +60,14 @@ await db.exec(`insert into public.captors (name) values ('RDS 1'), ('RDS 2'), ('
 ok((await db.query(`select count(*)::int n from public.captors where organizacao_id = public.organizacao_padrao()`)).rows[0].n === 3, 'RDS (cortesia) cadastra captadores sem limite')
 await db.exec(`update public.assinaturas set plano_id = 'business' where organizacao_id = '00000000-0000-0000-0000-0000000000bb'; insert into public.captors (name, organizacao_id) values ('Segundo', '00000000-0000-0000-0000-0000000000bb')`)
 ok(true, 'Business cadastra captadores sem limite')
+
+// Ajuste de limites (20261231130000): Start 10 imóveis, Business 30 captadores
+const ajuste = file('../migrations/20261231130000_saas_planos_limites_ajuste.sql')
+await db.exec(ajuste); await db.exec(ajuste)
+const p3 = (await as(null, 'select id, preco_mensal_centavos p, limite_imoveis_ativos i, limite_usuarios u, limite_captadores c, recursos from public.planos order by ordem')).rows
+ok(JSON.stringify(p3.map((p) => [p.p, p.i, p.u, p.c])) === JSON.stringify([[9900, 10, 1, 1], [25000, 30, 1, 8], [50000, 50, 1, 30]]), 'Start 99/10/1/1, Pro 250/30/1/8, Business 500/50/1/30')
+ok(p3[0].recursos.itens[0] === 'Até 10 imóveis publicados' && p3[2].recursos.itens[2] === 'Até 30 captadores' && p3[0].recursos.itens.length === 7, 'textos dos planos atualizados sem perder itens')
+for (let i = 3; i <= 30; i++) await db.exec(`insert into public.captors (name, organizacao_id) values ('C${i}', '00000000-0000-0000-0000-0000000000bb')`)
+try { await db.exec(`insert into public.captors (name, organizacao_id) values ('C31', '00000000-0000-0000-0000-0000000000bb')`); ok(false, 'Business barra o 31º') } catch (e) { ok(/Limite do plano atingido: 30 captadores/.test(e.message), 'Business barra o 31º captador') }
 console.log(fails ? `\n${fails} FALHA(S)` : '\nTUDO OK')
 process.exit(fails ? 1 : 0)
