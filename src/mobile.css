@@ -10,7 +10,7 @@
   .login-back{padding:10px 0;font-size:13px}
   .detail-topline{font-size:12px}
   .detail-topline a{padding:10px 0}
-  .gallery-video-button{min-height:38px;font-size:12px}
+  .gallery-video-button,.gallery-tour-button{min-height:38px;font-size:12px}
   .gallery-count{font-size:11px}
   .more-photos span{font-size:11px}
 

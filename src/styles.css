@@ -209,6 +209,8 @@ h1,h2,h3,p{margin-top:0}
 .gallery-count{padding:9px 12px;background:rgba(30,31,27,.73);color:white;display:flex;align-items:center;gap:8px;font-size:10px}
 .gallery-video-button{pointer-events:auto;border:0;cursor:pointer;padding:9px 13px;background:var(--gold);color:white;display:flex;align-items:center;gap:7px;font:inherit;font-size:10px;font-weight:600;letter-spacing:.04em;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:background .2s,transform .2s}
 .gallery-video-button:hover{background:#262722;transform:translateY(-1px)}
+.gallery-tour-button{pointer-events:auto;border:0;cursor:pointer;padding:9px 13px;background:#262722;color:white;display:flex;align-items:center;gap:7px;font:inherit;font-size:10px;font-weight:600;letter-spacing:.04em;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:background .2s,transform .2s}
+.gallery-tour-button:hover{background:var(--gold);transform:translateY(-1px)}
 .gallery-thumbs{display:grid;grid-template-rows:repeat(4,1fr);gap:9px;min-height:0}
 .thumb{border:0;padding:0;background:#e6e4dd;overflow:hidden;position:relative}
 .thumb img{height:100%;width:100%;object-fit:cover}
@@ -729,7 +731,7 @@ button,.button,.admin-link,.round-arrow,.filter-toggle,.clear-button,.member-sta
 .search-fields .search-submit,.full-button,.editor-actions .button,.editor-bottom .button,.admin-page-heading>.button,.member-form>.button,.settings-submit .button{border-radius:999px}
 .property-card{overflow:hidden}
 .table-property>img{border-radius:var(--radius-small)}
-.featured-label,.card-code,.gallery-count,.gallery-video-button{border-radius:999px}
+.featured-label,.card-code,.gallery-count,.gallery-video-button,.gallery-tour-button{border-radius:999px}
 .feature-option,.feature-tags span,.external-links a,.admin-alert{border-radius:var(--radius-small)}
 .upload-zone{border-radius:var(--radius-control)}
 .team-select,.team-row{border-radius:var(--radius-small)}

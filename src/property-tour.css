@@ -1,0 +1,27 @@
+/* Passeio 3D do imóvel (só no detalhe): sala circular com as fotos nas paredes. */
+.tour3d{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;background:radial-gradient(120% 80% at 50% 40%,#2a2b26 0,#141512 60%,#0c0d0b 100%);color:#fff;animation:tour3d-in .35s ease}
+@keyframes tour3d-in{from{opacity:0}}
+.tour3d-top{display:flex;align-items:center;gap:14px;padding:18px 22px}
+.tour3d-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--gold);font-size:11px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.tour3d-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 18px/1.2 var(--serif)}
+.tour3d-close,.tour3d-arrow{display:grid;place-items:center;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;transition:background .2s}
+.tour3d-close{width:42px;height:42px;flex:none}
+.tour3d-close:hover,.tour3d-arrow:hover{background:rgba(255,255,255,.22)}
+.tour3d-stage{position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.tour3d-stage:active{cursor:grabbing}
+.tour3d-panel{position:absolute;top:44%;left:50%;width:var(--panel-w,600px);aspect-ratio:3/2;-webkit-box-reflect:below 10px linear-gradient(transparent 62%,rgba(255,255,255,.16));padding:0;border:0;border-radius:10px;overflow:hidden;background:#1d1e1a;box-shadow:0 30px 70px rgba(0,0,0,.55);cursor:inherit;will-change:transform}
+.tour3d-panel img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.tour3d-panel.is-wall{background:linear-gradient(160deg,#2c2d28,#1b1c18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+.tour3d-floor{position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(180deg,transparent,rgba(168,142,96,.10) 60%,rgba(168,142,96,.16));pointer-events:none}
+.tour3d-bottom{display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 22px 26px}
+.tour3d-arrow{width:46px;height:46px}
+.tour3d-hint{display:grid;justify-items:center;gap:2px;min-width:180px;text-align:center}
+.tour3d-hint strong{font-size:14px;font-weight:600}
+.tour3d-hint span{font-size:11px;color:rgba(255,255,255,.62);letter-spacing:.03em}
+@media (max-width:760px){
+  .tour3d-top{padding:12px 14px;gap:10px}
+  .tour3d-title{font-size:15px}
+  .tour3d-panel{top:42%;aspect-ratio:4/3}
+  .tour3d-bottom{padding:12px 14px calc(18px + env(safe-area-inset-bottom))}
+}
+@media (prefers-reduced-motion:reduce){.tour3d{animation:none}}

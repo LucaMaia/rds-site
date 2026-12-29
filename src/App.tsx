@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, DoorOpen, KeyRound, Filter, Home, Instagram, MapPin, Menu, MessageCircle, Play, Search, SlidersHorizontal, Square, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, Bath, BedDouble, Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, DoorOpen, KeyRound, Filter, Home, Instagram, MapPin, Menu, MessageCircle, Play, Rotate3d, Search, SlidersHorizontal, Square, X } from 'lucide-react'
 import { AppStatus, InstallAppButton, InstallBanner } from './components/AppInstall'
 import { PropertyShare } from './components/PropertyShare'
 import { getAdminProperties, getPublicProperties, getSiteSettings, sendPropertyInquiry, trackPropertyWhatsAppClick } from './lib/data'
@@ -59,6 +59,8 @@ const OwnerTrackingPage = lazy(() => import('./OwnerTracking').then((module) => 
 // Planos e assinatura: carregados só quando abertos.
 const PlansPage = lazy(() => import('./PlansPage').then((module) => ({ default: module.PlansPage }), reloadOnce))
 const SignupPage = lazy(() => import('./PlansPage').then((module) => ({ default: module.SignupPage }), reloadOnce))
+// Passeio 3D do imóvel: carregado só quando a pessoa abre (não pesa no detalhe).
+const PropertyTour3D = lazy(() => import('./components/PropertyTour3D').then((module) => ({ default: module.PropertyTour3D }), reloadOnce))
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -558,6 +560,7 @@ function DetailPage() {
   const [settings, setSettings] = useState({ company_name: 'RDS Imóveis', whatsapp: '', contact_email: '', instagram_url: '' })
   const [photo, setPhoto] = useState(0)
   const [lightbox, setLightbox] = useState(false)
+  const [tour, setTour] = useState(false)
   const [inquiry, setInquiry] = useState({ name: '', email: '', whatsapp: '' })
   const [inquiryConsent, setInquiryConsent] = useState(false)
   const [inquirySending, setInquirySending] = useState(false)
@@ -664,6 +667,7 @@ function DetailPage() {
         <button className="gallery-main" {...swipe.handlers} onClick={() => { if (!swipe.wasSwipe()) setLightbox(true) }} aria-label="Ampliar foto"><SizedPhoto url={images[photo].url} sizes="(max-width: 760px) 333px, 1200px" full eager alt={`${property.title} — foto ${photo + 1}`} /><WatermarkOverlay settings={watermark} /></button>
         <div className="gallery-badges">
           <span className="gallery-count">{photo + 1} / {images.length} <ArrowUpRight size={14} /></span>
+          {(property.property_images?.length ?? 0) >= 2 && <button type="button" className="gallery-tour-button" onClick={() => setTour(true)}><Rotate3d size={13} /> Passeio 3D</button>}
           {hasVideo && <button type="button" className="gallery-video-button" onClick={() => document.getElementById('video-do-imovel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Play size={13} fill="currentColor" /> Ver vídeo</button>}
         </div>
       </div>
@@ -733,6 +737,7 @@ function DetailPage() {
         </form>
       </section>
     </div>}
+    {tour && <Suspense fallback={null}><PropertyTour3D images={images} title={property.title} watermark={watermark} start={photo} onClose={() => setTour(false)} /></Suspense>}
     {lightbox && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Galeria de fotos"><button className="lightbox-close" onClick={() => setLightbox(false)} aria-label="Fechar"><X /></button><button className="lightbox-arrow prev" onClick={() => shiftPhoto(-1)} aria-label="Foto anterior"><ChevronLeft /></button><div className="lightbox-photo" {...swipe.handlers}><img src={images[photo].url} alt={property.title} /><WatermarkOverlay settings={watermark} /></div><button className="lightbox-arrow next" onClick={() => shiftPhoto(1)} aria-label="Próxima foto"><ChevronRight /></button><span>{photo + 1} / {images.length}</span></div>}
   </main><Footer /></>
 }
