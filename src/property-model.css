@@ -1,0 +1,35 @@
+/* Maquete 3D do imóvel (só no detalhe): planta montada com os dados do anúncio, vista de cima. */
+.model3d{position:fixed;inset:0;z-index:40;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;color:var(--ink,#22231f);background:
+  radial-gradient(90% 70% at 50% 45%,rgba(255,255,255,.9) 0,rgba(255,255,255,0) 70%),
+  linear-gradient(rgba(168,142,96,.07) 1px,transparent 1px) 0 0/28px 28px,
+  linear-gradient(90deg,rgba(168,142,96,.07) 1px,transparent 1px) 0 0/28px 28px,
+  #efece4;animation:model3d-in .35s ease}
+@keyframes model3d-in{from{opacity:0}}
+.model3d-top{display:flex;align-items:center;gap:14px;padding:18px 22px}
+.model3d-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;background:var(--gold,#a88e60);color:#fff;font-size:11px;font-weight:600;letter-spacing:.04em;white-space:nowrap}
+.model3d-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 18px/1.2 var(--serif)}
+.model3d-close{display:grid;place-items:center;width:42px;height:42px;flex:none;border:0;border-radius:999px;background:#262722;color:#fff;cursor:pointer;transition:background .2s}
+.model3d-close:hover{background:var(--gold,#a88e60)}
+.model3d-stage{position:relative;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.model3d-stage:active{cursor:grabbing}
+.model3d-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.model3d-summary{position:absolute;left:22px;top:6px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.model3d-summary span{padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.78);box-shadow:0 1px 0 rgba(34,35,31,.06);font-size:11px;font-weight:600;letter-spacing:.02em}
+.model3d-bottom{display:grid;justify-items:center;gap:10px;padding:12px 22px 22px}
+.model3d-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.model3d-controls button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border:1px solid rgba(34,35,31,.12);border-radius:999px;background:#fff;color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.model3d-controls button:hover{border-color:var(--gold,#a88e60)}
+.model3d-controls button[aria-pressed="true"]{background:#262722;border-color:#262722;color:#fff}
+.model3d-note{display:flex;gap:8px;align-items:flex-start;max-width:720px;margin:0;font-size:12px;line-height:1.45;color:#5d5e57}
+.model3d-note svg{flex:none;margin-top:2px;color:var(--gold,#a88e60)}
+.model3d-hint{margin:0;font-size:11px;color:#8b8b83;letter-spacing:.02em}
+@media (max-width:760px){
+  .model3d-top{padding:12px 14px;gap:10px}
+  .model3d-title{font-size:15px}
+  .model3d-summary{left:14px}
+  .model3d-bottom{gap:8px;padding:10px 14px calc(14px + env(safe-area-inset-bottom))}
+  .model3d-controls button{min-height:38px;padding:0 12px}
+  .model3d-note{font-size:11px}
+  .model3d-hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){.model3d{animation:none}}
